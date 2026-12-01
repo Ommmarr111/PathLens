@@ -1,0 +1,41 @@
+# --- .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+coverage*/
+
+# --- Node / frontend
+node_modules/
+dist/
+build/
+.npm/
+*.log
+
+# --- Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# --- Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- IDE / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# --- Local data
+*.db
+data/

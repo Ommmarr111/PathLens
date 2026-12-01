@@ -1,0 +1,88 @@
+# PathLens lab topology v6 (client -> checkout -> database)
+#
+# v6 = v5 minus gateway, cache and their links L1, L8. Link IDs and IPs are unchanged,
+# so gaps in the numbering (no L1, no L8) are intentional.
+#
+# Rules:
+#   - interface id = Device:ifname, unique across the file
+#   - every link has capacity_mbps; it MUST equal the rate applied with
+#     `tc tbf` on both ends of the link when the lab starts (L2 and L3 are
+#     shaped to 10 Mbit; the other links are 100 Mbit)
+#   - aliases = node id, container name, every IP of the node
+#   - service names under `services` are the exact from/to names in traces (R5)
+#   - `subnet` on links is informational (LN = 10.0.N.0/24)
+#   - monitoring (Prometheus, Grafana, back end) runs on a separate management
+#     network and is NOT part of this graph
+#
+# Interface names: eth0, eth1, ... follow the order Docker attaches the link
+# networks (by link name). Because L1 is gone, R1's interfaces are now
+# eth0..eth3, NOT eth1..eth4 as in the v6 draft. R2 and R3 are unchanged.
+#
+# Paths:
+#   client   -> checkout : L7, L2, L5       (crosses R1, R2)
+#   checkout -> database : L5, L2, L3, L6   (crosses R2, R1, R3)
+
+version: 1
+
+nodes:
+  # ------------------------------------------------------------- routers
+  - id: R1
+    type: router
+    aliases: [R1, r1, 10.0.2.1, 10.0.3.1, 10.0.4.1, 10.0.7.1]
+    interfaces:
+      - {id: "R1:eth0", ip: 10.0.2.1, link: L2}
+      - {id: "R1:eth1", ip: 10.0.3.1, link: L3}
+      - {id: "R1:eth2", ip: 10.0.4.1, link: L4}
+      - {id: "R1:eth3", ip: 10.0.7.1, link: L7}
+
+  - id: R2
+    type: router
+    aliases: [R2, r2, 10.0.2.2, 10.0.5.1]
+    interfaces:
+      - {id: "R2:eth0", ip: 10.0.2.2, link: L2}
+      - {id: "R2:eth1", ip: 10.0.5.1, link: L5}
+
+  - id: R3
+    type: router
+    aliases: [R3, r3, 10.0.3.2, 10.0.6.1]
+    interfaces:
+      - {id: "R3:eth0", ip: 10.0.3.2, link: L3}
+      - {id: "R3:eth1", ip: 10.0.6.1, link: L6}
+
+  # ------------------------------------------------- application servers
+  - id: checkout
+    type: host
+    services: [checkout]
+    aliases: [checkout, 10.0.5.10]
+    interfaces:
+      - {id: "checkout:eth0", ip: 10.0.5.10, link: L5}
+
+  - id: database
+    type: host
+    services: [database]
+    aliases: [database, 10.0.6.10]
+    interfaces:
+      - {id: "database:eth0", ip: 10.0.6.10, link: L6}
+
+  # --------------------------------------------------------------- client
+  # not a traced service: it generates user load and the uptime probe
+  - id: client
+    type: host
+    aliases: [client, 10.0.7.10]
+    interfaces:
+      - {id: "client:eth0", ip: 10.0.7.10, link: L7}
+
+  # ----------------------------------------------------------------- dns
+  - id: dns
+    type: host
+    aliases: [dns, dnsmasq, 10.0.4.10]
+    interfaces:
+      - {id: "dns:eth0", ip: 10.0.4.10, link: L4}
+
+links:
+  - {id: L2, a: "R1:eth0",       b: "R2:eth0",       capacity_mbps: 10,  subnet: 10.0.2.0/24}
+  - {id: L3, a: "R1:eth1",       b: "R3:eth0",       capacity_mbps: 10,  subnet: 10.0.3.0/24}
+  - {id: L4, a: "R1:eth2",       b: "dns:eth0",      capacity_mbps: 100, subnet: 10.0.4.0/24}
+  - {id: L5, a: "R2:eth1",       b: "checkout:eth0", capacity_mbps: 100, subnet: 10.0.5.0/24}
+  - {id: L6, a: "R3:eth1",       b: "database:eth0", capacity_mbps: 100, subnet: 10.0.6.0/24}
+  - {id: L7, a: "R1:eth3",       b: "client:eth0",   capacity_mbps: 100, subnet: 10.0.7.0/24}

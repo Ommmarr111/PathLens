@@ -1,0 +1,18 @@
+# Replace every placeholder (OMAR_GH, RAGHAD_GH, ...) with the real GitHub username before pushing.
+# Rules follow the PathLens Phase 1 Execution Plan §6. The LAST matching pattern wins.
+
+*                   @OMAR_GH
+
+/backend/           @OMAR_GH
+/demo/              @OMAR_GH
+/contracts/         @OMAR_GH
+/contracts/ai/      @RAGHAD_GH @ABDALTWAB_GH
+/db/demo/           @OMAR_GH
+/db/platform/       @RAGHAD_GH @ABDALTWAB_GH @OMAR_GH
+/frontend/          @ABDALTWAB_GH @RAGHAD_GH
+/lab/               @GEORGE_GH @ALI_GH
+/ops/               @ALI_GH @GEORGE_GH
+/scripts/           @GEORGE_GH @RAGHAD_GH @ABDALTWAB_GH
+/docs/              @OMAR_GH
+/.github/           @ALI_GH @OMAR_GH
+/compose.yaml       @ALI_GH @OMAR_GH
