@@ -1,0 +1,776 @@
+openapi: 3.0.3
+info:
+  title: PathLens API
+  version: 1.0.0
+  description: |
+    PathLens Phase 1 API contract, version 1.0 (Dec 1, 2026).
+    To change it, open a PR with the `contract-change` label. The back-end lead approves it (Execution Plan §6).
+
+    Conventions
+    - JSON field names: snake_case.
+    - Timestamps: ISO-8601 UTC (`date-time`).
+    - Durations: milliseconds, float, 3 decimals, names end in `_ms`.
+    - Missing data is `null` with a status field. A missing value is never reported as 0.
+    - Errors: `application/problem+json` (ProblemDetails) with a fixed `code`.
+    - An endpoint returns an error (5xx) only when its main data source fails
+      (Prometheus for metrics and topology health, Tempo for trace records, platform database for topology and paths).
+      If a secondary source fails, the endpoint returns 200 with `null` values.
+    - Edge cases: Technical Baseline §5.
+    - Operations marked `x-phase2: true` are Phase 2 placeholders. The back-end does not implement them in Phase 1.
+
+    All example values are illustrative, not lab results.
+servers:
+  - url: /
+tags:
+  - name: health
+  - name: topology
+  - name: paths
+  - name: links
+  - name: traces
+  - name: auth
+  - name: phase2
+    description: Phase 2 placeholders (x-phase2). Not implemented in Phase 1.
+
+paths:
+  /api/health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Back-end status and dependency status
+      description: |
+        200 while the back-end and the platform DB are up, even if Prometheus or Tempo are down
+        (they are reported in `components`). 503 `platform_db_unavailable` if the platform DB is down.
+      responses:
+        '200':
+          description: Back-end is up
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              example:
+                status: degraded
+                time: '2026-12-10T14:00:00Z'
+                components:
+                  platform_db: ok
+                  prometheus: ok
+                  tempo: unavailable
+                  server_time_source: { active: estimated, status: ok }
+                topology: { version_label: v6, source_hash: 'sha256:…', loaded_at: '2026-12-10T13:58:00Z' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/topology:
+    get:
+      tags: [topology]
+      operationId: getTopology
+      summary: Static topology graph (seeded from Topology.yaml)
+      responses:
+        '200':
+          description: Topology
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Topology' }
+              example:
+                version_label: v6
+                nodes:
+                  - { id: R1, type: router, services: [], interfaces: [
+                      { id: 'R1:eth0', ifname: eth0, ip: 10.0.2.1, link_id: L2 },
+                      { id: 'R1:eth1', ifname: eth1, ip: 10.0.3.1, link_id: L3 },
+                      { id: 'R1:eth2', ifname: eth2, ip: 10.0.4.1, link_id: L4 },
+                      { id: 'R1:eth3', ifname: eth3, ip: 10.0.7.1, link_id: L7 } ] }
+                  - { id: R2, type: router, services: [], interfaces: [
+                      { id: 'R2:eth0', ifname: eth0, ip: 10.0.2.2, link_id: L2 },
+                      { id: 'R2:eth1', ifname: eth1, ip: 10.0.5.1, link_id: L5 } ] }
+                  - { id: R3, type: router, services: [], interfaces: [
+                      { id: 'R3:eth0', ifname: eth0, ip: 10.0.3.2, link_id: L3 },
+                      { id: 'R3:eth1', ifname: eth1, ip: 10.0.6.1, link_id: L6 } ] }
+                  - { id: checkout, type: host, services: [checkout], interfaces: [
+                      { id: 'checkout:eth0', ifname: eth0, ip: 10.0.5.10, link_id: L5 } ] }
+                  - { id: database, type: host, services: [database], interfaces: [
+                      { id: 'database:eth0', ifname: eth0, ip: 10.0.6.10, link_id: L6 } ] }
+                  - { id: client, type: host, services: [], interfaces: [
+                      { id: 'client:eth0', ifname: eth0, ip: 10.0.7.10, link_id: L7 } ] }
+                  - { id: dns, type: host, services: [], interfaces: [
+                      { id: 'dns:eth0', ifname: eth0, ip: 10.0.4.10, link_id: L4 } ] }
+                links:
+                  - { id: L2, a: 'R1:eth0', b: 'R2:eth0', capacity_mbps: 10, subnet: 10.0.2.0/24 }
+                  - { id: L3, a: 'R1:eth1', b: 'R3:eth0', capacity_mbps: 10, subnet: 10.0.3.0/24 }
+                  - { id: L4, a: 'R1:eth2', b: 'dns:eth0', capacity_mbps: 100, subnet: 10.0.4.0/24 }
+                  - { id: L5, a: 'R2:eth1', b: 'checkout:eth0', capacity_mbps: 100, subnet: 10.0.5.0/24 }
+                  - { id: L6, a: 'R3:eth1', b: 'database:eth0', capacity_mbps: 100, subnet: 10.0.6.0/24 }
+                  - { id: L7, a: 'R1:eth3', b: 'client:eth0', capacity_mbps: 100, subnet: 10.0.7.0/24 }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/topology/health:
+    get:
+      tags: [topology]
+      operationId: getTopologyHealth
+      summary: Live health status per link and node (map colours)
+      description: |
+        Display only, not detection. Rules (Technical Baseline §4.3):
+        - Link `critical` if any fresh signal shows loss ≥ 5 %, util_pct_max ≥ 95 %, or the a-end probe failed for the whole window.
+        - Link `warning` if any fresh signal shows loss > 0 or util_pct_max ≥ 80 %.
+        - Link `ok` only if all required signals (a-end util both directions + a-end probe) are present, fresh and below warning.
+        - Otherwise `unknown`.
+        - Node `reachable` / `unreachable` from fresh probes whose `dst` is the node, else `unknown`.
+        Prometheus unreachable → 503, timeout → 504 (the UI renders the map grey).
+      responses:
+        '200':
+          description: Health per link and node
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TopologyHealth' }
+              examples:
+                fault_on_L3:
+                  value:
+                    time: '2026-12-10T14:00:00Z'
+                    links:
+                      - { link_id: L2, status: ok, util_pct_max: 41.0, loss_pct_max: 0.0, reasons: [] }
+                      - { link_id: L3, status: critical, util_pct_max: 12.0, loss_pct_max: 6.7, reasons: [loss] }
+                      - { link_id: L4, status: unknown, util_pct_max: 0.3, loss_pct_max: null, reasons: [no_probe_data] }
+                    nodes:
+                      - { node_id: R3, status: reachable, reasons: [] }
+                      - { node_id: dns, status: unknown, reasons: [no_probe_data] }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '504': { $ref: '#/components/responses/UpstreamTimeout' }
+
+  /api/paths:
+    get:
+      tags: [paths]
+      operationId: getPath
+      summary: Directional path between two nodes
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: Path with ordered hops
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Path' }
+              example:
+                from: checkout
+                to: database
+                links: [L5, L2, L3, L6]
+                routers: [R2, R1, R3]
+                hops:
+                  - { hop_no: 1, link_id: L5, from_node: checkout, egress_interface: 'checkout:eth0', ingress_interface: 'R2:eth1', to_node: R2, capacity_mbps: 100 }
+                  - { hop_no: 2, link_id: L2, from_node: R2, egress_interface: 'R2:eth0', ingress_interface: 'R1:eth0', to_node: R1, capacity_mbps: 10 }
+                  - { hop_no: 3, link_id: L3, from_node: R1, egress_interface: 'R1:eth1', ingress_interface: 'R3:eth0', to_node: R3, capacity_mbps: 10 }
+                  - { hop_no: 4, link_id: L6, from_node: R3, egress_interface: 'R3:eth1', ingress_interface: 'database:eth0', to_node: database, capacity_mbps: 100 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/NoPath' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/links/metrics:
+    get:
+      tags: [links]
+      operationId: getLinkMetrics
+      summary: Current metrics per link (snapshot)
+      description: |
+        Measured at each link's a-end router interface: tx = a→b, rx = b→a.
+        util_pct = bps / (capacity_mbps × 1e6) × 100 per direction, not clamped.
+        Loss uses a 30 s window. Latency is the latest ICMP RTT.
+        Omitting `link_ids` returns all links.
+      parameters:
+        - $ref: '#/components/parameters/LinkIds'
+      responses:
+        '200':
+          description: Link metrics snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkMetricsSnapshot' }
+              example:
+                time: '2026-12-10T14:00:00Z'
+                rate_window_s: 5
+                loss_window_s: 30
+                links:
+                  - link_id: L2
+                    capacity_mbps: 10
+                    measured_at: 'R1:eth0'
+                    directions:
+                      - { from_node: R1, to_node: R2, bps: 8400000, util_pct: 84.0, status: ok }
+                      - { from_node: R2, to_node: R1, bps: 1200000, util_pct: 12.0, status: ok }
+                    util_pct_max: 84.0
+                    probes:
+                      - { src_if: 'R1:eth0', dst: R2, loss_pct: 0.0, latency_ms: 0.42, status: ok }
+                      - { src_if: 'R2:eth0', dst: R1, loss_pct: null, latency_ms: null, status: stale }
+                    qdisc_drops_per_s: null
+                    qdisc_status: not_available
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '504': { $ref: '#/components/responses/UpstreamTimeout' }
+
+  /api/links/{link_id}/metrics/range:
+    get:
+      tags: [links]
+      operationId: getLinkMetricsRange
+      summary: Utilisation time series for one link (nice-to-have, FE-5)
+      description: Optional in Phase 1 (FE-5). Implemented after all required tasks. Max range 60 minutes.
+      parameters:
+        - $ref: '#/components/parameters/LinkIdPath'
+        - $ref: '#/components/parameters/StartRequired'
+        - $ref: '#/components/parameters/EndRequired'
+        - $ref: '#/components/parameters/StepS'
+      responses:
+        '200':
+          description: Utilisation series per direction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkMetricsRange' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '504': { $ref: '#/components/responses/UpstreamTimeout' }
+
+  /api/trace-records:
+    get:
+      tags: [traces]
+      operationId: listTraceRecords
+      summary: Trace records (one per checkout→database DB call) in a time range
+      description: |
+        `start` and `end` are both given or both omitted (default: last 15 minutes). Max range 60 minutes.
+        Records whose span is invalid or whose peer cannot be resolved are excluded and counted in `skipped`.
+        No records in the range → 200 with an empty list.
+      parameters:
+        - $ref: '#/components/parameters/StartOptional'
+        - $ref: '#/components/parameters/EndOptional'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Trace records
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TraceRecordList' }
+              example:
+                records:
+                  - { trace_id: 4bf92f3577b34da6a3ce929d0e0e4736, span_id: 00f067aa0ba902b7, start_time: '2026-12-10T14:03:21.512Z',
+                      from: checkout, to: database, client_ms: 12.4, server_ms: 3.1, server_ms_source: pg_log,
+                      server_ms_status: measured, outside_db_ms: 9.3 }
+                  - { trace_id: 5c1e2f3577b34da6a3ce929d0e0e4736, span_id: 11f067aa0ba902b7, start_time: '2026-12-10T14:03:22.004Z',
+                      from: checkout, to: database, client_ms: 1.02, server_ms: null, server_ms_source: pg_log,
+                      server_ms_status: unmatched, outside_db_ms: null }
+                skipped: { invalid_span: 0, unresolved_peer: 0 }
+                truncated: false
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '504': { $ref: '#/components/responses/UpstreamTimeout' }
+
+  /api/trace-records/{trace_id}:
+    get:
+      tags: [traces]
+      operationId: getTraceRecords
+      summary: Trace records of one trace
+      description: |
+        Trace not found in Tempo → 404 `unknown_trace` (a very recent trace may not be searchable yet; retry after a few seconds).
+        Trace found but without DB CLIENT spans → 200 with an empty `records` list.
+      parameters:
+        - $ref: '#/components/parameters/TraceIdPath'
+      responses:
+        '200':
+          description: Records of the trace (possibly empty)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TraceRecordsForTrace' }
+              examples:
+                with_db_calls:
+                  value:
+                    trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+                    records:
+                      - { trace_id: 4bf92f3577b34da6a3ce929d0e0e4736, span_id: 00f067aa0ba902b7, start_time: '2026-12-10T14:03:21.512Z',
+                          from: checkout, to: database, client_ms: 12.4, server_ms: 9.0, server_ms_source: estimated,
+                          server_ms_status: estimated, outside_db_ms: null }
+                    skipped: { invalid_span: 0, unresolved_peer: 0 }
+                no_db_spans:
+                  value:
+                    trace_id: 7a0b2f3577b34da6a3ce929d0e0e4736
+                    records: []
+                    skipped: { invalid_span: 0, unresolved_peer: 0 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '504': { $ref: '#/components/responses/UpstreamTimeout' }
+
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Phase 1 fixed-user login stub
+      description: |
+        One user configured by environment variables (username, password, role).
+        The response shape is final; in Phase 2 `token_type` becomes a real bearer token type.
+        Other Phase 1 endpoints do not require the token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+              example: { access_token: 'stub-token', token_type: stub, user: { username: demo, role: admin } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ---------------- Phase 2 placeholders (not implemented in Phase 1)
+  /api/incidents:
+    get:
+      tags: [phase2]
+      operationId: listIncidents
+      x-phase2: true
+      summary: Phase 2 placeholder
+      responses:
+        '501': { $ref: '#/components/responses/NotImplementedPhase2' }
+  /api/uptime:
+    get:
+      tags: [phase2]
+      operationId: getUptime
+      x-phase2: true
+      summary: Phase 2 placeholder
+      responses:
+        '501': { $ref: '#/components/responses/NotImplementedPhase2' }
+  /api/mttr:
+    get:
+      tags: [phase2]
+      operationId: getMttr
+      x-phase2: true
+      summary: Phase 2 placeholder
+      responses:
+        '501': { $ref: '#/components/responses/NotImplementedPhase2' }
+  /api/sla/reports:
+    get:
+      tags: [phase2]
+      operationId: listSlaReports
+      x-phase2: true
+      summary: Phase 2 placeholder
+      responses:
+        '501': { $ref: '#/components/responses/NotImplementedPhase2' }
+  /api/analysis:
+    post:
+      tags: [phase2]
+      operationId: runAnalysis
+      x-phase2: true
+      summary: Phase 2 placeholder (evidence bundle in, ranked suspects out; schemas from AI-1)
+      responses:
+        '501': { $ref: '#/components/responses/NotImplementedPhase2' }
+
+components:
+  parameters:
+    From:
+      name: from
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/NodeId' }
+    To:
+      name: to
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/NodeId' }
+    LinkIds:
+      name: link_ids
+      in: query
+      required: false
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 20
+        items: { $ref: '#/components/schemas/LinkId' }
+    LinkIdPath:
+      name: link_id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/LinkId' }
+    TraceIdPath:
+      name: trace_id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/TraceId' }
+    StartOptional:
+      name: start
+      in: query
+      required: false
+      schema: { type: string, format: date-time }
+    EndOptional:
+      name: end
+      in: query
+      required: false
+      schema: { type: string, format: date-time }
+    StartRequired:
+      name: start
+      in: query
+      required: true
+      schema: { type: string, format: date-time }
+    EndRequired:
+      name: end
+      in: query
+      required: true
+      schema: { type: string, format: date-time }
+    StepS:
+      name: step_s
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, default: 5 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    BadRequest:
+      description: Validation failed (`validation_failed`) or invalid time range (`invalid_time_range`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { title: Validation failed, status: 400, code: validation_failed, errors: { to: ['must differ from from'] } }
+    Unauthorized:
+      description: Wrong credentials (`invalid_credentials`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { title: Invalid credentials, status: 401, code: invalid_credentials }
+    NotFound:
+      description: Unknown node, link or trace (`unknown_node`, `unknown_link`, `unknown_trace`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { title: Trace not found, status: 404, code: unknown_trace }
+    NoPath:
+      description: Valid nodes but no path between them (`no_path`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { title: No path, status: 422, code: no_path }
+    InternalError:
+      description: Topology not seeded (`topology_not_loaded`) or unexpected error (`internal_error`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { title: Topology not loaded, status: 500, code: topology_not_loaded }
+    UpstreamError:
+      description: Primary upstream returned an error (`upstream_error`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { title: Upstream error, status: 502, code: upstream_error }
+    ServiceUnavailable:
+      description: Platform DB unavailable (`platform_db_unavailable`) or primary upstream unreachable (`upstream_unavailable`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { title: Prometheus unreachable, status: 503, code: upstream_unavailable }
+    UpstreamTimeout:
+      description: Primary upstream timed out (`upstream_timeout`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { title: Tempo timeout, status: 504, code: upstream_timeout }
+    NotImplementedPhase2:
+      description: Phase 2 placeholder, not implemented in Phase 1
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { title: Not implemented in Phase 1, status: 501, code: internal_error }
+
+  schemas:
+    NodeId:
+      type: string
+      pattern: '^[A-Za-z0-9._-]{1,64}$'
+      example: checkout
+    LinkId:
+      type: string
+      pattern: '^L[0-9]+$'
+      example: L2
+    InterfaceId:
+      type: string
+      pattern: '^[A-Za-z0-9._-]+:[A-Za-z0-9._-]+$'
+      example: 'R1:eth0'
+    TraceId:
+      type: string
+      pattern: '^[0-9a-f]{32}$'
+    SpanId:
+      type: string
+      pattern: '^[0-9a-f]{16}$'
+
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code:
+          type: string
+          enum: [validation_failed, invalid_time_range, invalid_credentials, unknown_node, unknown_link,
+                 unknown_trace, no_path, topology_not_loaded, internal_error, upstream_error,
+                 upstream_unavailable, platform_db_unavailable, upstream_timeout]
+        errors:
+          type: object
+          description: Field-level validation messages (400 only)
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    ComponentStatus:
+      type: string
+      enum: [ok, unavailable]
+    Health:
+      type: object
+      required: [status, time, components, topology]
+      properties:
+        status: { type: string, enum: [ok, degraded], description: '`degraded` if any component is unavailable' }
+        time: { type: string, format: date-time }
+        components:
+          type: object
+          required: [platform_db, prometheus, tempo, server_time_source]
+          properties:
+            platform_db: { $ref: '#/components/schemas/ComponentStatus' }
+            prometheus: { $ref: '#/components/schemas/ComponentStatus' }
+            tempo: { $ref: '#/components/schemas/ComponentStatus' }
+            server_time_source:
+              type: object
+              required: [active, status]
+              properties:
+                active: { $ref: '#/components/schemas/ServerMsSource' }
+                status: { $ref: '#/components/schemas/ComponentStatus' }
+        topology:
+          allOf: [ { $ref: '#/components/schemas/TopologyMeta' } ]
+          nullable: true
+          description: '`null` if the topology is not seeded'
+    TopologyMeta:
+      type: object
+      required: [version_label, source_hash, loaded_at]
+      properties:
+        version_label: { type: string, nullable: true, example: v6 }
+        source_hash: { type: string }
+        loaded_at: { type: string, format: date-time }
+
+    Topology:
+      type: object
+      required: [version_label, nodes, links]
+      properties:
+        version_label: { type: string, nullable: true }
+        nodes: { type: array, items: { $ref: '#/components/schemas/Node' } }
+        links: { type: array, items: { $ref: '#/components/schemas/Link' } }
+    Node:
+      type: object
+      required: [id, type, services, interfaces]
+      properties:
+        id: { $ref: '#/components/schemas/NodeId' }
+        type: { type: string, enum: [router, host] }
+        services: { type: array, items: { type: string } }
+        interfaces: { type: array, items: { $ref: '#/components/schemas/Interface' } }
+    Interface:
+      type: object
+      required: [id, ifname, ip, link_id]
+      properties:
+        id: { $ref: '#/components/schemas/InterfaceId' }
+        ifname: { type: string }
+        ip: { type: string, format: ipv4 }
+        link_id: { $ref: '#/components/schemas/LinkId' }
+    Link:
+      type: object
+      required: [id, a, b, capacity_mbps, subnet]
+      properties:
+        id: { $ref: '#/components/schemas/LinkId' }
+        a: { $ref: '#/components/schemas/InterfaceId' }
+        b: { $ref: '#/components/schemas/InterfaceId' }
+        capacity_mbps: { type: integer, minimum: 1 }
+        subnet: { type: string, nullable: true }
+
+    HealthReason:
+      type: string
+      enum: [loss, utilisation, probe_failed, no_probe_data, no_util_data, stale_data]
+    TopologyHealth:
+      type: object
+      required: [time, links, nodes]
+      properties:
+        time: { type: string, format: date-time }
+        links:
+          type: array
+          items:
+            type: object
+            required: [link_id, status, util_pct_max, loss_pct_max, reasons]
+            properties:
+              link_id: { $ref: '#/components/schemas/LinkId' }
+              status: { type: string, enum: [ok, warning, critical, unknown] }
+              util_pct_max: { type: number, nullable: true }
+              loss_pct_max: { type: number, nullable: true }
+              reasons: { type: array, items: { $ref: '#/components/schemas/HealthReason' } }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [node_id, status, reasons]
+            properties:
+              node_id: { $ref: '#/components/schemas/NodeId' }
+              status: { type: string, enum: [reachable, unreachable, unknown] }
+              reasons: { type: array, items: { $ref: '#/components/schemas/HealthReason' } }
+
+    Path:
+      type: object
+      required: [from, to, links, routers, hops]
+      properties:
+        from: { $ref: '#/components/schemas/NodeId' }
+        to: { $ref: '#/components/schemas/NodeId' }
+        links: { type: array, items: { $ref: '#/components/schemas/LinkId' } }
+        routers: { type: array, items: { $ref: '#/components/schemas/NodeId' } }
+        hops: { type: array, items: { $ref: '#/components/schemas/Hop' } }
+    Hop:
+      type: object
+      required: [hop_no, link_id, from_node, egress_interface, ingress_interface, to_node, capacity_mbps]
+      properties:
+        hop_no: { type: integer, minimum: 1 }
+        link_id: { $ref: '#/components/schemas/LinkId' }
+        from_node: { $ref: '#/components/schemas/NodeId' }
+        egress_interface: { $ref: '#/components/schemas/InterfaceId' }
+        ingress_interface: { $ref: '#/components/schemas/InterfaceId' }
+        to_node: { $ref: '#/components/schemas/NodeId' }
+        capacity_mbps: { type: integer, minimum: 1 }
+
+    ValueStatus:
+      type: string
+      enum: [ok, no_data, stale, upstream_error, not_available]
+    LinkMetricsSnapshot:
+      type: object
+      required: [time, rate_window_s, loss_window_s, links]
+      properties:
+        time: { type: string, format: date-time }
+        rate_window_s: { type: integer }
+        loss_window_s: { type: integer }
+        links: { type: array, items: { $ref: '#/components/schemas/LinkMetrics' } }
+    LinkMetrics:
+      type: object
+      required: [link_id, capacity_mbps, measured_at, directions, util_pct_max, probes, qdisc_drops_per_s, qdisc_status]
+      properties:
+        link_id: { $ref: '#/components/schemas/LinkId' }
+        capacity_mbps: { type: integer, minimum: 1 }
+        measured_at: { $ref: '#/components/schemas/InterfaceId' }
+        directions:
+          type: array
+          items:
+            type: object
+            required: [from_node, to_node, bps, util_pct, status]
+            properties:
+              from_node: { $ref: '#/components/schemas/NodeId' }
+              to_node: { $ref: '#/components/schemas/NodeId' }
+              bps: { type: number, nullable: true, minimum: 0 }
+              util_pct: { type: number, nullable: true, minimum: 0 }
+              status: { $ref: '#/components/schemas/ValueStatus' }
+        util_pct_max: { type: number, nullable: true, minimum: 0 }
+        probes:
+          type: array
+          items:
+            type: object
+            required: [src_if, dst, loss_pct, latency_ms, status]
+            properties:
+              src_if: { $ref: '#/components/schemas/InterfaceId' }
+              dst: { $ref: '#/components/schemas/NodeId' }
+              loss_pct: { type: number, nullable: true, minimum: 0, maximum: 100 }
+              latency_ms: { type: number, nullable: true, minimum: 0 }
+              status: { $ref: '#/components/schemas/ValueStatus' }
+        qdisc_drops_per_s: { type: number, nullable: true, minimum: 0 }
+        qdisc_status: { $ref: '#/components/schemas/ValueStatus' }
+    LinkMetricsRange:
+      type: object
+      required: [link_id, capacity_mbps, start, end, step_s, series]
+      properties:
+        link_id: { $ref: '#/components/schemas/LinkId' }
+        capacity_mbps: { type: integer, minimum: 1 }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        step_s: { type: integer, minimum: 1 }
+        series:
+          type: array
+          items:
+            type: object
+            required: [from_node, to_node, points]
+            properties:
+              from_node: { $ref: '#/components/schemas/NodeId' }
+              to_node: { $ref: '#/components/schemas/NodeId' }
+              points:
+                type: array
+                items:
+                  type: object
+                  required: [time, util_pct, status]
+                  properties:
+                    time: { type: string, format: date-time }
+                    util_pct: { type: number, nullable: true, minimum: 0 }
+                    status: { $ref: '#/components/schemas/ValueStatus' }
+
+    ServerMsSource:
+      type: string
+      enum: [pg_log, estimated]
+    ServerMsStatus:
+      type: string
+      enum: [measured, estimated, unmatched, ambiguous, out_of_bounds, source_unavailable]
+      description: Technical Baseline §7.3. `server_ms` is null unless measured or estimated; `outside_db_ms` is non-null only when measured.
+    TraceRecord:
+      type: object
+      required: [trace_id, span_id, start_time, from, to, client_ms, server_ms, server_ms_source, server_ms_status, outside_db_ms]
+      properties:
+        trace_id: { $ref: '#/components/schemas/TraceId' }
+        span_id: { $ref: '#/components/schemas/SpanId' }
+        start_time: { type: string, format: date-time }
+        from: { type: string, example: checkout }
+        to: { type: string, example: database }
+        client_ms: { type: number, minimum: 0, exclusiveMinimum: true, description: Measured duration of the DB CLIENT span }
+        server_ms: { type: number, nullable: true, minimum: 0, exclusiveMinimum: true, description: Time inside PostgreSQL (measured) or estimate (estimated) }
+        server_ms_source: { $ref: '#/components/schemas/ServerMsSource' }
+        server_ms_status: { $ref: '#/components/schemas/ServerMsStatus' }
+        outside_db_ms: { type: number, nullable: true, minimum: 0, description: 'Derived: client_ms − server_ms. Not a direct network measurement.' }
+    SkippedCounts:
+      type: object
+      required: [invalid_span, unresolved_peer]
+      properties:
+        invalid_span: { type: integer, minimum: 0 }
+        unresolved_peer: { type: integer, minimum: 0 }
+    TraceRecordList:
+      type: object
+      required: [records, skipped, truncated]
+      properties:
+        records: { type: array, items: { $ref: '#/components/schemas/TraceRecord' } }
+        skipped: { $ref: '#/components/schemas/SkippedCounts' }
+        truncated: { type: boolean }
+    TraceRecordsForTrace:
+      type: object
+      required: [trace_id, records, skipped]
+      properties:
+        trace_id: { $ref: '#/components/schemas/TraceId' }
+        records: { type: array, items: { $ref: '#/components/schemas/TraceRecord' } }
+        skipped: { $ref: '#/components/schemas/SkippedCounts' }
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1 }
+        password: { type: string, minLength: 1, format: password }
+    LoginResponse:
+      type: object
+      required: [access_token, token_type, user]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, example: stub }
+        user:
+          type: object
+          required: [username, role]
+          properties:
+            username: { type: string }
+            role: { type: string, enum: [admin, viewer] }
