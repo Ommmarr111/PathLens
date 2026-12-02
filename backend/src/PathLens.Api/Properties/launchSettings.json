@@ -3,8 +3,12 @@
     "PathLens.Api": {
       "commandName": "Project",
       "launchBrowser": true,
+      "launchUrl": "healthz",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__Platform": "Host=localhost;Port=5432;Database=pathlens",
+        "Prometheus__BaseUrl": "http://localhost:9090",
+        "Tempo__BaseUrl": "http://localhost:3200"
       },
       "applicationUrl": "https://localhost:54610;http://localhost:54611"
     }

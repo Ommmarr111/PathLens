@@ -1,9 +1,9 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
+using PathLens.IntegrationTests.Support;
 
 namespace PathLens.IntegrationTests.Api;
 
-public class HealthzTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class HealthzTests(PathLensApiFactory factory) : IClassFixture<PathLensApiFactory>
 {
     [Fact]
     public async Task GetHealthz_ProcessRunning_Returns200()

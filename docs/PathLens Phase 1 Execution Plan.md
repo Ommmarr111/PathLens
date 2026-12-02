@@ -158,9 +158,9 @@ Every gate is a Thursday demo of what actually runs, not slides.
 
 - **CODEOWNERS:** Omar reviews /contracts and /backend. George and Ali review each other on /lab and /ops. Abdaltwab and Raghad review each other on /frontend, contract tests, and data and AI scripts.
 - **Branches and PRs:**
-  - one branch per task, named `<name>/<TaskID>-short-name` (example: `raghad/BE-A3-platform-schema`)
+  - one branch per task, named `<name>/<TaskID>-short-name` (example: `raghad/BE-A3-platform-schema`); Omar keeps all back-end work on one branch, `omar`
   - one purpose per PR, about 300 changed lines at most, reviewed within 24 hours
-  - only Omar merges into `main`, after one approval from another team member
+  - only Omar merges into `main`, after one approval from another team member; Omar's own back-end work needs no approval
 - **Contract changes:** once v1.0 is agreed, any change needs the contract-change label and Omar's approval. CI regenerates the API client and reruns contract tests.
 - **Blocked:** if you are blocked for more than a day, say so in the group and name who you are waiting for.
 

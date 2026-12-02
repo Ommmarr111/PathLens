@@ -104,7 +104,7 @@ Notes marked **Check:** are general .NET or tool facts to confirm against the of
 | IDs | always `string` | `"R1:eth0"` |
 | Config keys | PascalCase sections; `__` in environment variables | `Prometheus:BaseUrl` = `Prometheus__BaseUrl` |
 | Tests | `Method_Condition_Result` | `Validate_ServerAfterSpanEnd_ReturnsOutOfBounds` |
-| Branches (whole team) | `<name>/<TaskID>-short-name`, one branch per task; names: `omar`, `raghad`, `abdaltwab`, `george`, `ali` | `omar/T-03-skeleton` |
+| Branches | Back-end: one branch `omar` for all back-end work. Others: `<name>/<TaskID>-short-name`, one branch per task; names: `raghad`, `abdaltwab`, `george`, `ali` | `omar`, `raghad/BE-A3-platform-schema` |
 | PR titles | `[Task ID] short description` | `[T-03] Backend skeleton` |
 
 ---
@@ -417,19 +417,19 @@ Every options class is validated at startup. If a required value is missing, the
 ## 15. Git and pull requests
 
 - **Branches:**
-  - one branch per task, named `<name>/<TaskID>-short-name`
-  - start it from the latest `main`
-  - delete it after the merge
+  - back-end: all work happens on one branch, `omar`. Commit, push, then merge into `main`
+  - everyone else: one branch per task, named `<name>/<TaskID>-short-name`, started from the latest `main` and deleted after the merge
   - never push to `main`
 - **Merging:**
-  - only Omar merges into `main`, using "Squash and merge"
-  - every PR first needs one approval from another team member; Omar's own PRs are approved by Raghad (back-end) or Ali (ops)
+  - only Omar merges into `main`
+  - the `omar` branch is merged with "Create a merge commit", so the branch can keep going after the merge; other branches use "Squash and merge"
+  - Omar owns the back-end, so back-end work needs no approval; other members' PRs need one approval from another team member
   - before opening a PR, update your branch with the latest `main`
 - **PRs:**
   - one purpose
   - about 300 changed lines at most
   - reviewed within 24 hours (Execution Plan §6)
-- **Commit messages:** imperative, with the task ID. Example: `T-03: add healthz endpoint`.
+- **Commit messages:** short and imperative. Example: `Add healthz endpoint`.
 - **Contract changes:**
   - PR with the `contract-change` label
   - the back-end lead approves

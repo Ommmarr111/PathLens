@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "Checkout": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "products",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__Demo": "Host=localhost;Port=5432;Database=checkout"
+      },
+      "applicationUrl": "http://localhost:54621"
+    }
+  }
+}
