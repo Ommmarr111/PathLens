@@ -1,7 +1,10 @@
 using System.Text.Json;
 using Checkout.Contracts;
 using Checkout.Data;
+using Checkout.Tracing;
 using Microsoft.EntityFrameworkCore;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,10 +13,23 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 // Database at the lab IP 10.0.6.10, from ConnectionStrings__Demo (Guidelines §14, Baseline §4.5).
 // MaxBatchSize(1): EF Core sends one SQL statement per command, never a batch (V20).
+// The interceptor creates one DB CLIENT span per statement and adds the trace comment.
+builder.Services.AddSingleton<TracingCommandInterceptor>();
 builder.Services.AddDbContext<CheckoutDbContext>((services, options) =>
-    options.UseNpgsql(
-        services.GetRequiredService<IConfiguration>().GetConnectionString("Demo"),
-        npgsql => npgsql.MaxBatchSize(1)));
+    options
+        .UseNpgsql(
+            services.GetRequiredService<IConfiguration>().GetConnectionString("Demo"),
+            npgsql => npgsql.MaxBatchSize(1))
+        .AddInterceptors(services.GetRequiredService<TracingCommandInterceptor>()));
+
+// Traces (Guidelines §14): service.name = checkout, sent over OTLP to the Collector.
+// The endpoint comes from the standard OTEL_EXPORTER_OTLP_ENDPOINT / OTEL_EXPORTER_OTLP_PROTOCOL variables (V9).
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService("checkout"))
+    .WithTracing(tracing => tracing
+        .AddAspNetCoreInstrumentation(options => options.Filter = context => context.Request.Path != "/health")
+        .AddSource(DatabaseTracing.SourceName)
+        .AddOtlpExporter());
 
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();

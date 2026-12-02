@@ -12,13 +12,18 @@ The application under test: a small ASP.NET Core API with PostgreSQL (Guidelines
 
 - **Database:** schema from `/db/demo/001_demo.sql`. No EF migrations.
 - **One statement per command:** EF Core batching is off (`MaxBatchSize(1)`). The `Microsoft.EntityFrameworkCore.Database.Command` log shows each statement, to check V20.
-- **No login, no tracing yet:** spans and the SQL comment come with the tracing task.
+- **Tracing:** one DB CLIENT span per SQL statement and a comment at the start of each statement, `/* pathlens trace_id=… span_id=… */`. Names and format: `/contracts/span-attributes.md`.
+- **No login.**
 
 ## Configuration
 
 | Key | Environment variable | Note |
 |---|---|---|
 | `ConnectionStrings:Demo` | `ConnectionStrings__Demo` | Required. In the lab the host is `10.0.6.10` (Baseline §4.5), for example `Host=10.0.6.10;Port=5432;Database=…;Username=…;Password=…` |
+| — | `OTEL_EXPORTER_OTLP_ENDPOINT` | The OTel Collector address (V9, from Ali) |
+| — | `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` or `http/protobuf`, matching the Collector (V9) |
+
+The two `OTEL_*` variables are the standard OpenTelemetry SDK settings (general knowledge: check against the OpenTelemetry .NET docs when V9 is known).
 
 ## Build, test, run
 

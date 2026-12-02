@@ -5,14 +5,13 @@ using System.Text.Json;
 namespace Checkout.Tests;
 
 /// <summary>The three checkout endpoints on a real PostgreSQL database (Guidelines §17).</summary>
-public class EndpointTests(CheckoutAppFixture fixture) : IClassFixture<CheckoutAppFixture>
+[Collection(CheckoutAppCollection.Name)]
+public class EndpointTests(CheckoutAppFixture fixture)
 {
-    private const string SkipReason = "Docker is not running, so the checkout tests are skipped.";
-
     [Fact]
     public async Task GetHealth_AppRunning_Returns200()
     {
-        using var client = CreateClient();
+        using var client = fixture.CreateClient();
 
         using var response = await client.GetAsync("/health", TestContext.Current.CancellationToken);
 
@@ -22,7 +21,7 @@ public class EndpointTests(CheckoutAppFixture fixture) : IClassFixture<CheckoutA
     [Fact]
     public async Task GetProducts_SeededDatabase_ReturnsSeedProducts()
     {
-        using var client = CreateClient();
+        using var client = fixture.CreateClient();
 
         var json = await client.GetStringAsync("/products", TestContext.Current.CancellationToken);
         var products = JsonDocument.Parse(json).RootElement;
@@ -35,7 +34,7 @@ public class EndpointTests(CheckoutAppFixture fixture) : IClassFixture<CheckoutA
     [Fact]
     public async Task PostCheckout_KnownProduct_CreatesOrder()
     {
-        using var client = CreateClient();
+        using var client = fixture.CreateClient();
 
         using var response = await client.PostAsJsonAsync(
             "/checkout",
@@ -53,7 +52,7 @@ public class EndpointTests(CheckoutAppFixture fixture) : IClassFixture<CheckoutA
     [Fact]
     public async Task PostCheckout_UnknownProduct_Returns404()
     {
-        using var client = CreateClient();
+        using var client = fixture.CreateClient();
 
         using var response = await client.PostAsJsonAsync(
             "/checkout",
@@ -69,7 +68,7 @@ public class EndpointTests(CheckoutAppFixture fixture) : IClassFixture<CheckoutA
     [InlineData(null, 1)]
     public async Task PostCheckout_InvalidBody_Returns400(int? productId, int quantity)
     {
-        using var client = CreateClient();
+        using var client = fixture.CreateClient();
 
         using var response = await client.PostAsJsonAsync(
             "/checkout",
@@ -77,11 +76,5 @@ public class EndpointTests(CheckoutAppFixture fixture) : IClassFixture<CheckoutA
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    private HttpClient CreateClient()
-    {
-        Assert.SkipUnless(fixture.DockerAvailable, SkipReason);
-        return fixture.Factory!.CreateClient();
     }
 }

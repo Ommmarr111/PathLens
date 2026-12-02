@@ -7,8 +7,7 @@ namespace Checkout.Tests;
 
 /// <summary>
 /// Starts a real PostgreSQL container, runs <c>/db/demo/001_demo.sql</c> on it,
-/// and starts the checkout app against it. If Docker is not running, <see cref="DockerAvailable"/> is false
-/// and the tests skip themselves.
+/// and starts the checkout app against it. If Docker is not running, the tests skip themselves.
 /// </summary>
 public sealed class CheckoutAppFixture : IAsyncLifetime
 {
@@ -16,10 +15,7 @@ public sealed class CheckoutAppFixture : IAsyncLifetime
     private const string PostgresImage = "postgres:17-alpine";
 
     private PostgreSqlContainer? _database;
-
-    public WebApplicationFactory<Program>? Factory { get; private set; }
-
-    public bool DockerAvailable => Factory is not null;
+    private WebApplicationFactory<Program>? _factory;
 
     public async ValueTask InitializeAsync()
     {
@@ -41,15 +37,22 @@ public sealed class CheckoutAppFixture : IAsyncLifetime
         }
 
         var connectionString = _database.GetConnectionString();
-        Factory = new WebApplicationFactory<Program>()
+        _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Demo", connectionString));
+    }
+
+    /// <summary>A client for the app, or a skipped test when Docker is not running.</summary>
+    public HttpClient CreateClient()
+    {
+        Assert.SkipWhen(_factory is null, "Docker is not running, so the checkout tests are skipped.");
+        return _factory!.CreateClient();
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (Factory is not null)
+        if (_factory is not null)
         {
-            await Factory.DisposeAsync();
+            await _factory.DisposeAsync();
         }
 
         if (_database is not null)
