@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\PathLens.Application\PathLens.Application.csproj" />
+    <ProjectReference Include="..\PathLens.Domain\PathLens.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

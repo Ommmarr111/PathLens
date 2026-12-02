@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Infrastructure is referenced only for DI setup (Guidelines §3). -->
+  <ItemGroup>
+    <ProjectReference Include="..\PathLens.Application\PathLens.Application.csproj" />
+    <ProjectReference Include="..\PathLens.Infrastructure\PathLens.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

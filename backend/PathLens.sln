@@ -1,0 +1,64 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{66E77DC5-5DF3-4705-8D19-F1D3483E36F3}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{165A9354-A0B1-4FCD-A5F1-EEAAFFC2ADA5}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "PathLens.Domain", "src\PathLens.Domain\PathLens.Domain.csproj", "{2373DEE0-C8F6-42AC-9A35-2C11AE926AB6}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "PathLens.Application", "src\PathLens.Application\PathLens.Application.csproj", "{F0D6C875-2AE3-4ACA-907C-D76F2EE5A4CA}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "PathLens.Infrastructure", "src\PathLens.Infrastructure\PathLens.Infrastructure.csproj", "{1C278DEC-7D0C-43BE-9D6B-6363EBB96651}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "PathLens.Api", "src\PathLens.Api\PathLens.Api.csproj", "{F9649FB4-C13B-4FC8-8C9D-400403DB236A}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "PathLens.UnitTests", "tests\PathLens.UnitTests\PathLens.UnitTests.csproj", "{87614D04-4989-4CFD-9106-839FC3F0E438}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "PathLens.IntegrationTests", "tests\PathLens.IntegrationTests\PathLens.IntegrationTests.csproj", "{13EB4A31-8B0B-4A4F-A03B-1D7150698721}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{2373DEE0-C8F6-42AC-9A35-2C11AE926AB6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2373DEE0-C8F6-42AC-9A35-2C11AE926AB6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2373DEE0-C8F6-42AC-9A35-2C11AE926AB6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2373DEE0-C8F6-42AC-9A35-2C11AE926AB6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F0D6C875-2AE3-4ACA-907C-D76F2EE5A4CA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F0D6C875-2AE3-4ACA-907C-D76F2EE5A4CA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F0D6C875-2AE3-4ACA-907C-D76F2EE5A4CA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F0D6C875-2AE3-4ACA-907C-D76F2EE5A4CA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1C278DEC-7D0C-43BE-9D6B-6363EBB96651}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1C278DEC-7D0C-43BE-9D6B-6363EBB96651}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1C278DEC-7D0C-43BE-9D6B-6363EBB96651}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1C278DEC-7D0C-43BE-9D6B-6363EBB96651}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F9649FB4-C13B-4FC8-8C9D-400403DB236A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F9649FB4-C13B-4FC8-8C9D-400403DB236A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F9649FB4-C13B-4FC8-8C9D-400403DB236A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F9649FB4-C13B-4FC8-8C9D-400403DB236A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{87614D04-4989-4CFD-9106-839FC3F0E438}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{87614D04-4989-4CFD-9106-839FC3F0E438}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{87614D04-4989-4CFD-9106-839FC3F0E438}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{87614D04-4989-4CFD-9106-839FC3F0E438}.Release|Any CPU.Build.0 = Release|Any CPU
+		{13EB4A31-8B0B-4A4F-A03B-1D7150698721}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{13EB4A31-8B0B-4A4F-A03B-1D7150698721}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{13EB4A31-8B0B-4A4F-A03B-1D7150698721}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{13EB4A31-8B0B-4A4F-A03B-1D7150698721}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{2373DEE0-C8F6-42AC-9A35-2C11AE926AB6} = {66E77DC5-5DF3-4705-8D19-F1D3483E36F3}
+		{F0D6C875-2AE3-4ACA-907C-D76F2EE5A4CA} = {66E77DC5-5DF3-4705-8D19-F1D3483E36F3}
+		{1C278DEC-7D0C-43BE-9D6B-6363EBB96651} = {66E77DC5-5DF3-4705-8D19-F1D3483E36F3}
+		{F9649FB4-C13B-4FC8-8C9D-400403DB236A} = {66E77DC5-5DF3-4705-8D19-F1D3483E36F3}
+		{87614D04-4989-4CFD-9106-839FC3F0E438} = {165A9354-A0B1-4FCD-A5F1-EEAAFFC2ADA5}
+		{13EB4A31-8B0B-4A4F-A03B-1D7150698721} = {165A9354-A0B1-4FCD-A5F1-EEAAFFC2ADA5}
+	EndGlobalSection
+EndGlobal
