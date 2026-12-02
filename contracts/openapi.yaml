@@ -3,21 +3,20 @@ info:
   title: PathLens API
   version: 1.0.0
   description: |
-    PathLens Phase 1 API contract — **freeze candidate (Dec 1, 2026)**.
-    Authored by the architect from "PathLens Phase 1 Technical Baseline v1.1" §5.
-    Reviewed by Raghad (schema/data consistency) and Abdaltwab (frontend compatibility) before the Dec 3 freeze.
+    PathLens Phase 1 API contract, version 1.0 (Dec 1, 2026).
+    To change it, open a PR with the `contract-change` label. The back-end lead approves it (Execution Plan §6).
 
     Conventions
     - JSON field names: snake_case.
     - Timestamps: ISO-8601 UTC (`date-time`).
     - Durations: milliseconds, float, 3 decimals, names end in `_ms`.
     - Missing data is `null` with a status field. A missing value is never reported as 0.
-    - Errors: `application/problem+json` (ProblemDetails) with a stable `code`.
-    - An endpoint fails (5xx) only when its primary upstream fails
-      (Prometheus for metrics/topology health, Tempo for trace records, platform DB for topology/paths).
-      A failing secondary upstream gives 200 with `null` values.
-    - Edge-case matrix E1–E18 (E16 removed): Technical Baseline §5.10.
-    - Operations marked `x-phase2: true` are unfrozen placeholders. The back-end does not implement them in Phase 1.
+    - Errors: `application/problem+json` (ProblemDetails) with a fixed `code`.
+    - An endpoint returns an error (5xx) only when its main data source fails
+      (Prometheus for metrics and topology health, Tempo for trace records, platform database for topology and paths).
+      If a secondary source fails, the endpoint returns 200 with `null` values.
+    - Edge cases: Technical Baseline §5.
+    - Operations marked `x-phase2: true` are Phase 2 placeholders. The back-end does not implement them in Phase 1.
 
     All example values are illustrative, not lab results.
 servers:
@@ -30,7 +29,7 @@ tags:
   - name: traces
   - name: auth
   - name: phase2
-    description: Unfrozen Phase 2 placeholders (x-phase2). Not implemented in Phase 1.
+    description: Phase 2 placeholders (x-phase2). Not implemented in Phase 1.
 
 paths:
   /api/health:
@@ -107,7 +106,7 @@ paths:
       operationId: getTopologyHealth
       summary: Live health status per link and node (map colours)
       description: |
-        Display only, not detection. Rules (Baseline DEC-25):
+        Display only, not detection. Rules (Technical Baseline §4.3):
         - Link `critical` if any fresh signal shows loss ≥ 5 %, util_pct_max ≥ 95 %, or the a-end probe failed for the whole window.
         - Link `warning` if any fresh signal shows loss > 0 or util_pct_max ≥ 80 %.
         - Link `ok` only if all required signals (a-end util both directions + a-end probe) are present, fresh and below warning.
@@ -211,7 +210,7 @@ paths:
       tags: [links]
       operationId: getLinkMetricsRange
       summary: Utilisation time series for one link (nice-to-have, FE-5)
-      description: Frozen in the contract. Implemented after all Phase 1 Must tasks. Max range 60 minutes.
+      description: Optional in Phase 1 (FE-5). Implemented after all required tasks. Max range 60 minutes.
       parameters:
         - $ref: '#/components/parameters/LinkIdPath'
         - $ref: '#/components/parameters/StartRequired'
@@ -325,7 +324,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
-  # ---------------- Phase 2 placeholders (unfrozen, not implemented in Phase 1)
+  # ---------------- Phase 2 placeholders (not implemented in Phase 1)
   /api/incidents:
     get:
       tags: [phase2]
@@ -721,7 +720,7 @@ components:
     ServerMsStatus:
       type: string
       enum: [measured, estimated, unmatched, ambiguous, out_of_bounds, source_unavailable]
-      description: Baseline DEC-49. `server_ms` is null unless measured or estimated; `outside_db_ms` is non-null only when measured.
+      description: Technical Baseline §7.3. `server_ms` is null unless measured or estimated; `outside_db_ms` is non-null only when measured.
     TraceRecord:
       type: object
       required: [trace_id, span_id, start_time, from, to, client_ms, server_ms, server_ms_source, server_ms_status, outside_db_ms]

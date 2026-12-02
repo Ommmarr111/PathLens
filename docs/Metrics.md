@@ -1,7 +1,6 @@
 # PathLens: Network Team Answers to Back-End Requirements
 
-Nov 21, 2026 · Network team (Ali Mohamed, George Amged) · topology v6
-**Updated Dec 1, 2026 (synchronized with the Phase 1 Technical Baseline v1.1)**
+Nov 21, 2026 · Network team (Ali Mohamed, George Amged) · topology v6 · updated Dec 1, 2026
 
 ## Status
 
@@ -75,7 +74,7 @@ Labels:
 |`uptime_pct`|`checkout`|`probe_success` (HTTP from `client`)|`avg_over_time(probe_success{job="uptime_checkout"}[1h]) * 100`|percent|
 |`carrier` (optional)|interface, e.g. `R1:eth0`|`node_network_carrier`|needs `--collector.netclass`; drops on `link_down`|0 or 1|
 
-The `mem` and `qdisc_drops` metric names are filled in only after the lab checks V3 and V5. No guessed names.
+The `mem` and `qdisc_drops` metric names are filled in after lab checks V3 and V5 (Technical Baseline §9).
 
 Notes:
 
@@ -148,33 +147,10 @@ The back-end reads traces from Tempo; the lab only needs the OTel Collector endp
 
 ## Open items for the meeting
 
-Three points need a yes or a change from you before the formats freeze:
+Three points needed a yes or a change before the formats were agreed:
 
 1. Closed. Traces start at checkout; one record per checkout-to-database call.
 2. **R4 targets.** Fault 6 (`db_overload`) is layer `database`, target `database`. Fault 7 (`cpu_saturation`) is layer `application`, target `checkout`. Fault 5 (`dns_failure`) is layer `dns`, target `dns`. Network faults use interface IDs from the table in R1. `fault_log.json` itself follows in week 2. Layers: application (Fault 7), database (Fault 6), dns (Fault 5), network (link faults: target is the interface ID, the link is derived).
 3. **Capacities:** 10 Mbit on `L2` and `L3`, 100 Mbit on every other link.
 
 R2 samples follow from the running lab. Scrape interval and retention are fixed above. R6 is cancelled. The cache and gateway nodes are out of this version; if a cache returns later it is an additive change (one node, one link, one service name).
-
----
-
-## Change log
-
-**Dec 1, 2026**: synchronized with the Phase 1 Technical Baseline v1.1. These edits are applied in the Project copy. The team master in the repository is not yet updated.
-
-- **R1:**
-  - **M-01:** ethN names match the built lab.
-- **R2:**
-  - **M-02:** scrape set and retention.
-  - **M-03:** cAdvisor `name` via aliases.
-  - **M-04:** util_pct per direction from the a-end.
-  - **M-05:** `mem` and `qdisc_drops` rows; names pending lab checks V3 and V5.
-- **R5:**
-  - **M-06:** traces only for checkout to database.
-  - **M-07:** DNS not on the request path in Phase 1.
-  - **M-08:** R6 cancelled.
-- **Open items:**
-  - **M-09:** item 1 closed.
-  - **M-10:** layers.
-  - **M-11:** closing paragraph.
-- **Formatting cleanup only:** removed PDF-conversion artifacts (split words, split tables and code blocks). No other wording changes.
