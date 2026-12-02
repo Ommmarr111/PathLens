@@ -1,12 +1,49 @@
+using Microsoft.Extensions.Options;
+using PathLens.Api.Errors;
+using PathLens.Api.Json;
+using PathLens.Application.Options;
+using PathLens.Infrastructure;
+using AspNetCoreCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
+
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+// Logging: JSON lines on the console inside containers (Guidelines §11).
+// The official .NET images set DOTNET_RUNNING_IN_CONTAINER=true.
+if (string.Equals(builder.Configuration["DOTNET_RUNNING_IN_CONTAINER"], "true", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Logging.AddJsonConsole();
+}
+
+// Options (validated at startup) and, later, the outside-source clients.
+builder.Services.AddInfrastructure(builder.Configuration);
+
+// JSON (Guidelines §6.3): the same settings for controllers and for ProblemDetails written by the exception handler.
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options => JsonSetup.Apply(options.JsonSerializerOptions))
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ProblemFactory.FromInvalidModelState);
+builder.Services.ConfigureHttpJsonOptions(options => JsonSetup.Apply(options.SerializerOptions));
+
+// Errors (Guidelines §6.5).
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+// CORS: only the configured origins (Guidelines §6.7).
+builder.Services.AddCors();
+builder.Services.AddOptions<AspNetCoreCorsOptions>()
+    .Configure<IOptions<CorsOptions>>((cors, allowed) => cors.AddDefaultPolicy(policy => policy
+        .WithOrigins(allowed.Value.AllowedOrigins)
+        .AllowAnyHeader()
+        .WithMethods("GET", "POST")));
 
 // Liveness only: no checks are registered, so /healthz returns 200 while the process runs.
 // Not part of the API contract; used by the Docker HEALTHCHECK (Guidelines §6.6).
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseCors();
 
 app.MapHealthChecks("/healthz");
 app.MapControllers();

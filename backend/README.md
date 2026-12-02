@@ -34,10 +34,28 @@ Container:
 
 ```
 docker build -t pathlens-backend .
-docker run --rm -p 8080:8080 pathlens-backend
+docker run --rm -p 8080:8080 \
+  -e ConnectionStrings__Platform="<connection string>" \
+  -e Prometheus__BaseUrl="<url>" \
+  -e Tempo__BaseUrl="<url>" \
+  pathlens-backend
 ```
 
 `GET /healthz` returns 200 while the process runs.
+
+## Configuration
+
+All keys and defaults are in Guidelines §10. Defaults live in the option classes (`src/PathLens.Application/Options`); URLs and secrets come from environment variables (`:` becomes `__`). Every option class is validated at startup, so a missing required value stops the app.
+
+| Key | Required | Environment variable |
+|---|---|---|
+| `ConnectionStrings:Platform` | yes | `ConnectionStrings__Platform` |
+| `Prometheus:BaseUrl` | yes | `Prometheus__BaseUrl` |
+| `Tempo:BaseUrl` | yes | `Tempo__BaseUrl` |
+| `Cors:AllowedOrigins` | no (none allowed if empty) | `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`, … |
+| `Auth:Stub:Username` / `Password` / `Role` | from the login stub on | `Auth__Stub__Username`, … |
+
+`Properties/launchSettings.json` sets local placeholder values for the three required keys so the API starts from Visual Studio.
 
 ## Metric catalogue
 
