@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+tests/
+.config/
+**/.vs/
+**/*.user
+**/TestResults/
+.env
+.env.*
+Dockerfile
+.dockerignore
+README.md

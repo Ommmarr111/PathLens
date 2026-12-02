@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain: types and pure calculations only. No references, no packages (Guidelines §3). -->
+
+</Project>
