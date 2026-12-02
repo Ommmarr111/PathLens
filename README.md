@@ -37,10 +37,10 @@ PathLens correlates application traces with network telemetry on one topology gr
 ## How we work
 
 - **Never push to `main`.**
-- **Branches:** one per task, named `<name>/<TaskID>-short-name`.
+- **Branches:** one per task, named `<name>/<TaskID>-short-name`. Back-end work stays on one branch, `omar`.
   - Names: `omar`, `raghad`, `abdaltwab`, `george`, `ali`.
   - Example: `abdaltwab/FE-1-react-skeleton`.
-- **Merging:** only Omar merges into `main`, after one approval from another team member.
+- **Merging:** only Omar merges into `main`, after one approval from another team member. Back-end work (Omar) needs no approval.
 - **Pull requests:**
   - one purpose each
   - about 300 changed lines at most
