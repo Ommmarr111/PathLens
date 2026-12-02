@@ -1,5 +1,37 @@
 # Checkout demo app
 
-One ASP.NET Core API with PostgreSQL. It is the traced application under test. Owner: Omar.
+The application under test: a small ASP.NET Core API with PostgreSQL (Guidelines §14). Owner: Omar. Its database calls cross R2, R1 and R3, so PathLens can measure them.
 
-Specification: Backend Implementation Guidelines §15. Created in tasks T-07 and T-08.
+| Method | Path | Body | SQL statements |
+|---|---|---|---|
+| GET | `/products` | none | 1 (`SELECT`) |
+| POST | `/checkout` | `{ "product_id": 1, "quantity": 2 }` | 2 (`SELECT` product, `INSERT` order) |
+| GET | `/health` | none | none |
+
+`POST /checkout` returns `201` with the order, `404` for an unknown product, and `400` when `product_id` is missing or `quantity` is not above 0.
+
+- **Database:** schema from `/db/demo/001_demo.sql`. No EF migrations.
+- **One statement per command:** EF Core batching is off (`MaxBatchSize(1)`). The `Microsoft.EntityFrameworkCore.Database.Command` log shows each statement, to check V20.
+- **No login, no tracing yet:** spans and the SQL comment come with the tracing task.
+
+## Configuration
+
+| Key | Environment variable | Note |
+|---|---|---|
+| `ConnectionStrings:Demo` | `ConnectionStrings__Demo` | Required. In the lab the host is `10.0.6.10` (Baseline §4.5), for example `Host=10.0.6.10;Port=5432;Database=…;Username=…;Password=…` |
+
+## Build, test, run
+
+From `/demo/checkout`:
+
+```
+dotnet test
+docker build -t pathlens-checkout .
+docker run --rm -p 8080:8080 -e ConnectionStrings__Demo="<connection string>" pathlens-checkout
+```
+
+The tests start a real PostgreSQL container and are skipped when Docker is not running.
+
+## Handover
+
+The image goes to George for NW-7. NW-7 and V6 pass when the traffic counters on L2, L3 and L6 rise under load.
