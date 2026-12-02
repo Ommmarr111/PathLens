@@ -9,6 +9,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.2" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageReference Include="xunit.v3" Version="3.2.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -19,6 +20,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PathLens.Api\PathLens.Api.csproj" />
     <ProjectReference Include="..\..\src\PathLens.Infrastructure\PathLens.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <!-- SQL scripts from the repository, copied next to the tests so they run the real files. -->
+  <ItemGroup>
+    <None Include="..\..\..\db\demo\001_demo.sql" Link="Fixtures\db\demo\001_demo.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
