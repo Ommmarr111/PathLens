@@ -1,6 +1,6 @@
 # PathLens: Network-Aware Application Monitoring and Root Cause Analysis
 
-#### Graduation Project Proposal 2026-2027 | Version 2.1, updated Dec 1, 2026 (synchronized with the Phase 1 Technical Baseline v1.1)
+#### Graduation Project Proposal 2026-2027 | Version 2.1, updated Dec 1, 2026
 
 **Team:** Omar Ahmed (Back-end lead, integrator) · Raghad Soliman (Data, contracts, AI) · Abdaltwab Sayed (Front-end) · George Amged (Network, lab) · Ali Mohamed (Network, DevOps)
 
@@ -78,7 +78,7 @@ The system has four cooperating parts in one monorepo (the fourth is Phase 2 and
 - The demo app (checkout API with PostgreSQL) sending spans to the OTel Collector and Tempo. The back-end reads Tempo and returns one trace record per checkout-to-database call with client_ms, server_ms, server_ms_source, server_ms_status and outside_db_ms. outside_db_ms is derived (client_ms minus server_ms), is reported only when server_ms is measured, and is not a direct network measurement.
 - The topology in PostgreSQL, seeded from topology.yaml, and a path query: checkout to database returns L5, L2, L3, L6.
 - The back-end returns per-direction utilisation, loss and latency for every link (L2 and L3 verified under load) from Prometheus, and a live health status per link and node for the topology map.
-- OpenAPI v1.0 (Phase 1 subset) frozen. A React UI with a topology map running on the real backend, with a fixed-user login stub.
+- OpenAPI v1.0 (Phase 1 subset) agreed. A React UI with a topology map running on the real backend, with a fixed-user login stub.
 - A protected repo with green CI. One manual netem fault run and one congestion run visible in Grafana.
 - Phase 2 AI contracts prepared: evidence-bundle and output JSON schemas, and the scenario catalogue with ground-truth format.
 
@@ -247,28 +247,3 @@ The topology is defined in `topology.yaml` (topology v6). The file reflects the 
 |8|Microburst|1 to 2 second iperf3 bursts on L2 or L3|Link, visible only at 1 s sampling|
 
 Ground truth records the injected target (an interface ID such as R1:eth1 for network faults, a node ID otherwise) and, for network faults, the link derived from it (for example L3); network faults are scored at link level. Congestion and microburst faults target L2 and L3 only, because they are the only links shaped to 10 Mbit. Faults 6 and 7 are deliberate **negative cases**: the system must not blame the network for everything. Every run appends to fault_log.json (start time, fault type, layer, target, target link for network faults, end time). The engine never reads this file at run time; only the evaluation script does.
-
----
-
-## Change log
-
-**v2.1 (Dec 1, 2026)**: synchronized with the Phase 1 Technical Baseline v1.1. These edits are applied in the Project copy. The team master in the repository is not yet updated.
-
-- **P-01:** §5 Phase 1, scrape set and retention.
-- **P-02:** §5 Phase 1, trace record fields.
-- **P-03:** §5 Phase 1, link metrics and topology health.
-- **P-04:** §4 Objectives, layers.
-- **P-05:** §4 Expected contributions, outside-DB time.
-- **P-06:** §7, Exporters row: added cAdvisor.
-- **P-07:** §7, Metrics store row: retention.
-- **P-08:** §7, Databases row.
-- **P-09:** §7.1, server_ms source rule.
-- **P-10:** §8.2, first sentence: topology v6, fixed.
-- **P-11:** §8.2, Monitored paths.
-- **P-12:** §8.2, Naming.
-- **P-13:** §8.3, Prometheus / cAdvisor.
-- **P-14:** §8.3, database address 10.0.6.10.
-- **P-15:** §8.4, ground-truth fields.
-- **Consistency:**
-  - Added cAdvisor to the §6 diagram exporter line (follows P-06).
-  - Formatting cleanup only: removed PDF-conversion artifacts (split words, split code blocks, highlight tags) and rebuilt the §6 and §8.2 diagrams as single blocks. No other wording changes.

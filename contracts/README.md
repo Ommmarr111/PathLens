@@ -1,7 +1,7 @@
 # Contracts
 
-- `openapi.yaml`: PathLens API contract (v1.0 candidate, freeze Thu Dec 3, 2026).
-- `span-attributes.md`: span kinds, attributes and SQL comment format (written in T-08).
+- `openapi.yaml`: PathLens API contract, version 1.0.
+- `span-attributes.md`: span kinds, attributes and the SQL comment format (written in T-08).
 - `ai/`: Phase 2 AI contracts (AI-1, AI-3).
 
-After the freeze, any change needs the `contract-change` label, an architect decision and Omar's approval.
+To change the API contract, open a PR with the `contract-change` label. The back-end lead approves it, and CI regenerates the client and reruns the contract tests.

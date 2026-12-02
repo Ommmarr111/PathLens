@@ -1,8 +1,6 @@
-# Architecture snapshots
+# Architecture
 
-These files are snapshots of documents maintained by the architect in the claude.ai Project (Dec 1, 2026):
+- `PathLens Phase 1 Technical Baseline.md`: how Phase 1 is built and why. The technical reference for everyone.
+- `PathLens Backend Implementation Guidelines.md`: practical rules for the back-end and the checkout demo app.
 
-- PathLens Phase 1 Technical Baseline.md (v1.1, freeze candidate)
-- PathLens Backend Implementation Guidelines.md (v1.0)
-
-Do not edit them here. Changes go through the architect, and Omar commits the updated snapshot.
+To change a decision, open an issue labelled `decision`. The outcome is recorded in `/docs/decisions.md`, and the document is updated in a PR.

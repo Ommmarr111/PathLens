@@ -15,6 +15,6 @@ labels: task
 
 **What:**
 
-**Definition of done:** (copy from Technical Baseline §11)
+**Definition of done:** (copy "Done when" from Technical Baseline §10)
 
 **How to test:**
