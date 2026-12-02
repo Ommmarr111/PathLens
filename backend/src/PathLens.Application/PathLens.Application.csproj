@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Shared framework (not a NuGet package) for IOptions, ILogger and TimeProvider helpers (decisions.md D-013).
+       ASP.NET Core types are still not used in this layer (Guidelines §3). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\PathLens.Domain\PathLens.Domain.csproj" />
   </ItemGroup>

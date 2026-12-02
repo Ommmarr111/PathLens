@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using PathLens.Api.Errors;
 using PathLens.Api.Json;
+using PathLens.Application.Auth;
 using PathLens.Application.Options;
 using PathLens.Infrastructure;
 using AspNetCoreCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
@@ -16,6 +17,9 @@ if (string.Equals(builder.Configuration["DOTNET_RUNNING_IN_CONTAINER"], "true", 
 
 // Options (validated at startup) and, later, the outside-source clients.
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// Application services.
+builder.Services.AddScoped<LoginService>();
 
 // JSON (Guidelines §6.3): the same settings for controllers and for ProblemDetails written by the exception handler.
 builder.Services

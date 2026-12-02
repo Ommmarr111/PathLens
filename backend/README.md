@@ -53,7 +53,7 @@ All keys and defaults are in Guidelines §10. Defaults live in the option classe
 | `Prometheus:BaseUrl` | yes | `Prometheus__BaseUrl` |
 | `Tempo:BaseUrl` | yes | `Tempo__BaseUrl` |
 | `Cors:AllowedOrigins` | no (none allowed if empty) | `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`, … |
-| `Auth:Stub:Username` / `Password` / `Role` | from the login stub on | `Auth__Stub__Username`, … |
+| `Auth:Stub:Username` / `Password` / `Role` | no (every login is rejected until set; never put them in the repo) | `Auth__Stub__Username`, `Auth__Stub__Password`, `Auth__Stub__Role` (`admin` or `viewer`, default `admin`) |
 
 `Properties/launchSettings.json` sets local placeholder values for the three required keys so the API starts from Visual Studio.
 
