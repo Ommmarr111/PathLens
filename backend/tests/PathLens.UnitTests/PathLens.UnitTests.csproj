@@ -25,6 +25,7 @@
   <!-- Real recorded replies (tests/fixtures), copied next to the tests. -->
   <ItemGroup>
     <None Include="..\fixtures\tempo\*.json" Link="Fixtures\tempo\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\config\metric-catalog.json" Link="Fixtures\config\metric-catalog.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

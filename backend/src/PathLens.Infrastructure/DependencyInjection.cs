@@ -1,8 +1,11 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PathLens.Application.Abstractions;
 using PathLens.Application.Options;
+using PathLens.Infrastructure.Persistence;
+using PathLens.Infrastructure.Persistence.Scaffolded;
 using PathLens.Infrastructure.Tempo;
 
 namespace PathLens.Infrastructure;
@@ -26,6 +29,13 @@ public static class DependencyInjection
         services.AddValidatedOptions<ServerTimeOptions>(configuration, ServerTimeOptions.SectionName);
         services.AddValidatedOptions<AuthStubOptions>(configuration, AuthStubOptions.SectionName);
         services.AddValidatedOptions<CorsOptions>(configuration, CorsOptions.SectionName);
+
+        // Platform database (Guidelines §9.1): read-only, no tracking, connection string from the environment.
+        services.AddDbContext<PlatformDbContext>((provider, options) => options
+            .UseNpgsql(provider.GetRequiredService<IOptions<ConnectionStringsOptions>>().Value.Platform)
+            .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+        services.AddScoped<ITopologyRepository, TopologyRepository>();
+        services.AddScoped<IPathFinder, PathFinder>();
 
         // Tempo (Guidelines §9.3): typed HttpClient with the base URL and timeout from Tempo:*.
         services.AddHttpClient<TempoClient>((provider, client) =>

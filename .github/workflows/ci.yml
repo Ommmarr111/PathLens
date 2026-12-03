@@ -1,5 +1,6 @@
 # PathLens CI (Execution Plan DO-2): .NET build and test, Docker images, the trace flow
-# (DO-4), yamllint on topology.yaml, docker compose config, front-end lint and build.
+# (DO-4), the platform database scripts (BE-A3), yamllint on topology.yaml, docker compose
+# config, front-end lint and build.
 # Jobs for parts that do not exist yet (/compose.yaml, /frontend) pass with a notice
 # until those parts are added.
 name: CI
@@ -140,6 +141,31 @@ jobs:
       - name: Stop
         if: always()
         run: $COMPOSE down -v
+
+  platform-db:
+    name: Platform database (seed generator, scaffold)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyYAML
+        run: pip install PyYAML==6.0.2
+
+      # Includes the check that db/platform/002_seed.sql is what the generator makes from lab/topology.yaml.
+      - name: Seed generator tests
+        run: python3 -m unittest discover -s scripts/tests -v
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Scaffolded DbContext is up to date
+        run: .github/scripts/scaffold-platform-db.sh
 
   topology-yaml:
     name: yamllint topology.yaml
