@@ -25,6 +25,7 @@
   <!-- SQL scripts from the repository, copied next to the tests so they run the real files. -->
   <ItemGroup>
     <None Include="..\..\..\db\demo\001_demo.sql" Link="Fixtures\db\demo\001_demo.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\db\platform\*.sql" Link="Fixtures\db\platform\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
