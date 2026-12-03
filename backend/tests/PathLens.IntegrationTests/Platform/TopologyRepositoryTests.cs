@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using PathLens.Domain.Topology;
 using PathLens.Infrastructure.Persistence;
 using PathLens.Infrastructure.Persistence.Scaffolded;
+using Interface = PathLens.Domain.Topology.Interface;
+using Link = PathLens.Domain.Topology.Link;
 
 namespace PathLens.IntegrationTests.Platform;
 

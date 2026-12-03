@@ -43,15 +43,18 @@ dotnet ef dbcontext scaffold \
 git checkout -- src/PathLens.Infrastructure/PathLens.Infrastructure.csproj
 
 dir=src/PathLens.Infrastructure/Persistence/Scaffolded
+# dotnet-ef writes CRLF; the repository stores LF (.gitattributes). Compare content, not line endings.
+sed -i 's/\r$//' "$dir"/*.cs
 for file in "$dir"/*.cs; do
   echo "===== BEGIN $(basename "$file") ====="
   cat "$file"
   echo "===== END $(basename "$file") ====="
 done
 
-if [ -n "$(git status --porcelain -- "$dir")" ]; then
-  git status --porcelain -- "$dir"
+untracked="$(git ls-files --others --exclude-standard -- "$dir")"
+if ! git diff --quiet -- "$dir" || [ -n "$untracked" ]; then
   git --no-pager diff -- "$dir" || true
+  [ -n "$untracked" ] && echo "New files: $untracked"
   echo "::error::Persistence/Scaffolded is not what dotnet-ef generates from /db/platform. Commit the files printed above."
   exit 1
 fi
