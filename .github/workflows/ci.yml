@@ -1,0 +1,157 @@
+# PathLens CI (Execution Plan DO-2): .NET build and test, Docker images, yamllint on
+# topology.yaml, docker compose config, front-end lint and build.
+# Jobs for parts that do not exist yet (/compose.yaml, /frontend) pass with a notice
+# until those parts are added.
+name: CI
+
+on:
+  push:
+    branches: [main, omar]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    name: .NET build and test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            dir: backend
+            solution: PathLens.sln
+          - name: checkout
+            dir: demo/checkout
+            solution: Checkout.sln
+    defaults:
+      run:
+        # Run inside the folder so its global.json picks the SDK.
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Docker is available (the database tests use Testcontainers)
+        run: docker info --format 'Docker {{.ServerVersion}}'
+
+      - name: Restore
+        run: dotnet restore ${{ matrix.solution }}
+
+      - name: Build
+        run: dotnet build ${{ matrix.solution }} -c Release --no-restore
+
+      - name: Test
+        run: dotnet test ${{ matrix.solution }} -c Release --no-build --logger trx --results-directory "$RUNNER_TEMP/test-results"
+
+      - name: No skipped tests
+        run: python3 -I "$GITHUB_WORKSPACE/.github/scripts/fail-on-skipped-tests.py" "$RUNNER_TEMP/test-results"
+
+  docker:
+    name: Docker images build and run
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build back-end image
+        run: docker build -t pathlens-backend:ci backend
+
+      # Placeholder values only: they pass startup validation (Guidelines §9.5).
+      # Nothing is called at startup, and /healthz checks nothing else.
+      - name: Back-end container becomes healthy (/healthz)
+        run: >-
+          .github/scripts/smoke-test-image.sh pathlens-backend:ci
+          -e "ConnectionStrings__Platform=Host=platform-db.invalid;Database=pathlens;Username=ci"
+          -e "Prometheus__BaseUrl=http://prometheus.invalid"
+          -e "Tempo__BaseUrl=http://tempo.invalid"
+
+      - name: Build checkout image
+        run: docker build -t pathlens-checkout:ci demo/checkout
+
+      # /health makes no database call, so a placeholder connection string is enough.
+      - name: Checkout container becomes healthy (/health)
+        run: >-
+          .github/scripts/smoke-test-image.sh pathlens-checkout:ci
+          -e "ConnectionStrings__Demo=Host=database.invalid;Database=demo;Username=ci"
+
+  topology-yaml:
+    name: yamllint topology.yaml
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install yamllint
+        run: pip install yamllint==1.38.0
+
+      # Settings: /.yamllint.yaml
+      - name: Lint
+        run: yamllint --strict lab/topology.yaml
+
+  compose:
+    name: docker compose config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate /compose.yaml
+        run: |
+          if [ ! -f compose.yaml ]; then
+            echo "::notice::No /compose.yaml yet (DO-9). Nothing to check."
+            exit 0
+          fi
+          docker compose -f compose.yaml config --quiet
+
+  frontend:
+    name: Front-end lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is the front-end there?
+        id: check
+        run: |
+          if [ -f package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No frontend/package.json yet (FE-1). Skipping."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.check.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - if: steps.check.outputs.present == 'true'
+        name: Install
+        run: npm ci
+
+      - if: steps.check.outputs.present == 'true'
+        name: Lint
+        run: npm run lint
+
+      - if: steps.check.outputs.present == 'true'
+        name: Build
+        run: npm run build
