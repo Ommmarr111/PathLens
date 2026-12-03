@@ -94,4 +94,41 @@ public class TopologyApiTests(PlatformDatabaseFixture database)
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("platform_db_unavailable", (await JsonAsync(response)).GetProperty("code").GetString());
     }
+
+    [Fact]
+    public async Task GetHealth_SeededWithoutPrometheusAndTempo_IsDegradedWithTopology()
+    {
+        // The test settings point Prometheus and Tempo at hosts that do not exist.
+        var response = await Client(database.SeededConnectionString).GetAsync("/api/health", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await JsonAsync(response);
+        Assert.Equal("degraded", json.GetProperty("status").GetString());
+        var components = json.GetProperty("components");
+        Assert.Equal("ok", components.GetProperty("platform_db").GetString());
+        Assert.Equal("unavailable", components.GetProperty("prometheus").GetString());
+        Assert.Equal("unavailable", components.GetProperty("tempo").GetString());
+        Assert.Equal("estimated", components.GetProperty("server_time_source").GetProperty("active").GetString());
+        Assert.Equal("v6", json.GetProperty("topology").GetProperty("version_label").GetString());
+        Assert.EndsWith("Z", json.GetProperty("time").GetString());
+    }
+
+    [Fact]
+    public async Task GetHealth_Unseeded_TopologyIsNull()
+    {
+        var response = await Client(database.UnseededConnectionString).GetAsync("/api/health", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await JsonAsync(response)).GetProperty("topology").ValueKind);
+    }
+
+    [Fact]
+    public async Task GetHealth_DatabaseDown_Returns503()
+    {
+        var response = await Client("Host=127.0.0.1;Port=1;Database=platform;Username=postgres;Timeout=2")
+            .GetAsync("/api/health", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal("platform_db_unavailable", (await JsonAsync(response)).GetProperty("code").GetString());
+    }
 }

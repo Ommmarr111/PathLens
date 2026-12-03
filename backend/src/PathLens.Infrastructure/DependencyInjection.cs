@@ -4,7 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PathLens.Application.Abstractions;
 using PathLens.Application.Options;
+using PathLens.Infrastructure.Health;
 using PathLens.Infrastructure.Persistence;
+using PathLens.Infrastructure.Prometheus;
 using PathLens.Infrastructure.Persistence.Scaffolded;
 using PathLens.Infrastructure.Tempo;
 
@@ -45,6 +47,17 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(tempo.TimeoutSeconds);
         });
         services.AddScoped<ITraceReader, TempoTraceReader>();
+
+        // Prometheus (Guidelines §9.2): typed HttpClient with the base URL and timeout from Prometheus:*.
+        services.AddHttpClient<PrometheusClient>((provider, client) =>
+        {
+            var prometheus = provider.GetRequiredService<IOptions<PrometheusOptions>>().Value;
+            client.BaseAddress = new Uri(prometheus.BaseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(prometheus.TimeoutSeconds);
+        });
+
+        services.AddScoped<IDependencyChecks, DependencyChecks>();
+        services.AddSingleton(TimeProvider.System);
 
         return services;
     }

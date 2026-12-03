@@ -1,8 +1,6 @@
-using System.Diagnostics;
 using System.Net;
-using System.Text;
 using Microsoft.Extensions.Logging;
-using PathLens.Infrastructure.Errors;
+using PathLens.Infrastructure.Http;
 
 namespace PathLens.Infrastructure.Tempo;
 
@@ -47,54 +45,16 @@ public sealed class TempoClient(HttpClient httpClient, ILogger<TempoClient> logg
         return status == HttpStatusCode.NotFound ? null : body;
     }
 
-    private async Task<(HttpStatusCode Status, string Body)> SendAsync(
-        string call, string url, CancellationToken cancellationToken, bool allowNotFound = false)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            var stopwatch = Stopwatch.StartNew();
-            try
-            {
-                using var response = await httpClient.GetAsync(url, cancellationToken);
-                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+    /// <summary><c>GET /ready</c> (Guidelines §6.6). Checked on Tempo 2.10.1 in CI.</summary>
+    public Task<bool> IsReadyAsync(TimeSpan timeout, CancellationToken cancellationToken) =>
+        UpstreamHttp.IsReadyAsync(httpClient, Upstream, "ready", timeout, logger, cancellationToken);
 
-                logger.LogInformation(
-                    "Tempo {Call} answered {Status} in {ElapsedMs} ms",
-                    call,
-                    (int)response.StatusCode,
-                    stopwatch.ElapsedMilliseconds);
-
-                if (response.IsSuccessStatusCode || (allowNotFound && response.StatusCode == HttpStatusCode.NotFound))
-                {
-                    return (response.StatusCode, body);
-                }
-
-                logger.LogError("Tempo {Call} failed with {Status}: {Url} {Body}", call, (int)response.StatusCode, url, Truncate(body));
-                throw new UpstreamErrorException(Upstream, $"Tempo {call} returned {(int)response.StatusCode}.");
-            }
-            catch (HttpRequestException e) when (IsConnectionFailure(e) && attempt == 1)
-            {
-                logger.LogWarning(e, "Tempo {Call} could not connect; retrying once", call);
-            }
-            catch (HttpRequestException e)
-            {
-                logger.LogError(e, "Tempo {Call} unreachable", call);
-                throw new UpstreamUnavailableException(Upstream, "Tempo could not be reached.", e);
-            }
-            catch (OperationCanceledException e) when (!cancellationToken.IsCancellationRequested)
-            {
-                // HttpClient.Timeout ran out; the caller did not cancel. Never retried.
-                logger.LogError(e, "Tempo {Call} timed out after {ElapsedMs} ms", call, stopwatch.ElapsedMilliseconds);
-                throw new UpstreamTimeoutException(Upstream, "Tempo did not answer in time.", e);
-            }
-        }
-    }
-
-    private static bool IsConnectionFailure(HttpRequestException e) =>
-        e.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError;
+    private Task<(HttpStatusCode Status, string Body)> SendAsync(
+        string call, string url, CancellationToken cancellationToken, bool allowNotFound = false) =>
+        allowNotFound
+            ? UpstreamHttp.GetAsync(httpClient, Upstream, call, url, logger, cancellationToken, HttpStatusCode.NotFound)
+            : UpstreamHttp.GetAsync(httpClient, Upstream, call, url, logger, cancellationToken);
 
     private static string EscapeTraceQlString(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
-
-    private static string Truncate(string body) => body.Length <= 500 ? body : body[..500];
 }

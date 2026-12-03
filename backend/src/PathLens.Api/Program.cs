@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using PathLens.Api.Errors;
 using PathLens.Api.Json;
 using PathLens.Application.Auth;
+using PathLens.Application.Health;
 using PathLens.Application.Paths;
 using PathLens.Application.Topology;
 using PathLens.Application.Options;
@@ -24,6 +25,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<TopologyQueryService>();
 builder.Services.AddScoped<PathService>();
+builder.Services.AddScoped<HealthService>();
 
 // JSON (Guidelines §6.3): the same settings for controllers and for ProblemDetails written by the exception handler.
 builder.Services
