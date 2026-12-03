@@ -74,7 +74,7 @@ class RenderTests(unittest.TestCase):
     def test_committed_seed_is_up_to_date(self):
         raw = (ROOT / "lab" / "topology.yaml").read_bytes()
         import hashlib
-        expected = platform_seed.render(yaml.safe_load(raw), hashlib.sha256(raw).hexdigest(), "v6")
+        expected = platform_seed.render(yaml.safe_load(raw), "sha256:" + hashlib.sha256(raw).hexdigest(), "v6")
         committed = (ROOT / "db" / "platform" / "002_seed.sql").read_text()
         self.assertEqual(expected, committed, "Regenerate db/platform/002_seed.sql (see its header).")
 

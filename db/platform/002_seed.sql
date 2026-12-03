@@ -66,7 +66,7 @@ INSERT INTO alias (alias, node_id) VALUES
     ('10.0.4.10', 'dns');
 
 INSERT INTO topology_meta (version_label, source_hash) VALUES
-    ('v6', 'b1e83214bf6c00119906ca68943f21628c3fbd3b5a5cdd22a2541c1c8f435b5c');
+    ('v6', 'sha256:b1e83214bf6c00119906ca68943f21628c3fbd3b5a5cdd22a2541c1c8f435b5c');
 
 -- The same checks as the generator, in the database (Baseline §4.1: the seed fails on any of them).
 DO $$

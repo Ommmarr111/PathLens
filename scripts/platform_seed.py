@@ -181,7 +181,7 @@ def main():
     args = parser.parse_args()
     raw = args.topology.read_bytes()
     try:
-        sys.stdout.write(render(yaml.safe_load(raw), hashlib.sha256(raw).hexdigest(), args.version_label))
+        sys.stdout.write(render(yaml.safe_load(raw), "sha256:" + hashlib.sha256(raw).hexdigest(), args.version_label))
     except TopologyError as e:
         sys.exit(f"{args.topology} is not valid:\n{e}")
 
