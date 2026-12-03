@@ -1,5 +1,5 @@
-# PathLens CI (Execution Plan DO-2): .NET build and test, Docker images, yamllint on
-# topology.yaml, docker compose config, front-end lint and build.
+# PathLens CI (Execution Plan DO-2): .NET build and test, Docker images, the trace flow
+# (DO-4), yamllint on topology.yaml, docker compose config, front-end lint and build.
 # Jobs for parts that do not exist yet (/compose.yaml, /frontend) pass with a notice
 # until those parts are added.
 name: CI
@@ -53,7 +53,8 @@ jobs:
         run: dotnet build ${{ matrix.solution }} -c Release --no-restore
 
       - name: Test
-        run: dotnet test ${{ matrix.solution }} -c Release --no-build --logger trx --results-directory "$RUNNER_TEMP/test-results"
+        # LiveTempo tests need a running Tempo: they run in the "Trace flow" job.
+        run: dotnet test ${{ matrix.solution }} -c Release --no-build --filter "Category!=LiveTempo" --logger trx --results-directory "$RUNNER_TEMP/test-results"
 
       - name: No skipped tests
         run: python3 -I "$GITHUB_WORKSPACE/.github/scripts/fail-on-skipped-tests.py" "$RUNNER_TEMP/test-results"
@@ -86,6 +87,60 @@ jobs:
           .github/scripts/smoke-test-image.sh pathlens-checkout:ci
           -e "ConnectionStrings__Demo=Host=database.invalid;Database=demo;Username=ci"
 
+  traces:
+    name: Trace flow (checkout, Collector, Tempo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE: docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Demo database password for this run only
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "DEMO_DB_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Start Tempo, the Collector, the demo database and checkout
+        run: $COMPOSE up -d --build
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Requests reach Tempo as DB CLIENT spans
+        run: python3 -I .github/scripts/trace-flow-check.py "$RUNNER_TEMP/tempo-replies"
+
+      - name: The back-end's Tempo reader reads them (prints trace records)
+        working-directory: backend
+        env:
+          TEMPO_URL: http://localhost:3200
+        run: >-
+          dotnet test tests/PathLens.IntegrationTests -c Release
+          --filter "Category=LiveTempo"
+          --logger "console;verbosity=detailed"
+          --logger trx --results-directory "$RUNNER_TEMP/live-tempo-results"
+
+      - name: No skipped live tests
+        run: python3 -I .github/scripts/fail-on-skipped-tests.py "$RUNNER_TEMP/live-tempo-results"
+
+      - name: Service logs
+        if: always()
+        run: $COMPOSE logs --no-color
+
+      - name: Keep the Tempo replies (test fixtures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tempo-replies
+          path: ${{ runner.temp }}/tempo-replies
+          if-no-files-found: ignore
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v
+
   topology-yaml:
     name: yamllint topology.yaml
     runs-on: ubuntu-latest
@@ -110,6 +165,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate the tracing stack (ops/tracing)
+        env:
+          DEMO_DB_PASSWORD: placeholder-for-config-check
+        run: |
+          docker compose -f ops/tracing/compose.yaml config --quiet
+          docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml config --quiet
 
       - name: Validate /compose.yaml
         run: |

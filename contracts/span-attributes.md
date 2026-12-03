@@ -2,7 +2,7 @@
 
 What the checkout app sends to Tempo, and what the PathLens back-end reads from it (Guidelines §9.3, §14). The back-end takes the attribute names from configuration (`Tempo:Attributes:*`), not from code.
 
-**Status:** written from the checkout code. **Pending V10:** open a real checkout trace in Tempo and confirm each name and value below. Record the result in `/docs/verification.md`.
+**Status:** written from the checkout code and confirmed on real checkout traces in Tempo 2.10.1 (V10, CI job "Trace flow", Dec 3). On the lab, recheck that `server.address` is `10.0.6.10`.
 
 ## Resource
 

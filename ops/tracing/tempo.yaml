@@ -1,0 +1,22 @@
+# Tempo, single binary with local storage (Phase 1, DO-4).
+# Version: see compose.yaml. Keys follow the Tempo 2.10 configuration docs and the
+# official docker-compose example (example/docker-compose/shared/tempo.yaml).
+
+server:
+  http_listen_port: 3200   # HTTP API used by the back-end: /api/search, /api/v2/traces/<id>, /ready
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          # Receivers listen on localhost by default; the Collector reaches Tempo over the network.
+          endpoint: 0.0.0.0:4317
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks

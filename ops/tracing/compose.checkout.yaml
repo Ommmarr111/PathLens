@@ -1,0 +1,35 @@
+# Adds the checkout app and its demo database to the tracing stack, to see real checkout
+# spans in Tempo without the lab. Not the lab setup: in the lab, checkout runs at 10.0.5.10
+# and reaches the database at 10.0.6.10 through R2, R1 and R3 (Baseline §4.5).
+#   DEMO_DB_PASSWORD=<any> docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml up -d --build
+
+services:
+  demo-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: checkout
+      POSTGRES_USER: checkout
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
+    volumes:
+      - ../../db/demo/001_demo.sql:/docker-entrypoint-initdb.d/001_demo.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "checkout", "-d", "checkout"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [management]
+
+  checkout:
+    build: ../../demo/checkout
+    environment:
+      ConnectionStrings__Demo: Host=demo-db;Port=5432;Database=checkout;Username=checkout;Password=${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+    depends_on:
+      demo-db:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    ports:
+      - "8081:8080"
+    networks: [management]

@@ -12,15 +12,15 @@ Update the row when the check is done. A different result changes configuration,
 | V5 | qdisc metric name and labels | George | Not run | | |
 | V6 | DB traffic crosses R2, R1, R3 (counters on L2, L3, L6 rise under load) | George | Not run | | |
 | V7 | PostgreSQL version >= 15 and pg_stat_statements | Ali | Not run | | |
-| V8 | Tempo version and search | Ali | Not run | | |
-| V9 | OTel Collector endpoint (protocol, port) | Ali | Not run | | |
-| V10 | Real span attributes from checkout | Omar | Not run | | |
+| V8 | Tempo version and search | Omar (D-014) | Passed | `grafana/tempo:2.10.1`. TraceQL search `{ resource.service.name = "checkout" }` with `start`/`end`/`limit` returns real checkout traces (CI job "Trace flow", run 47177185619). Note: search results drop leading zeros of `traceID` | 2026-12-03 |
+| V9 | OTel Collector endpoint (protocol, port) | Omar (D-014) | Passed | OTLP gRPC on `otel-collector:4317` (OTLP HTTP on 4318 also open). checkout: `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`, `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` (`ops/tracing`). Goes into `.env.example` with DO-9 | 2026-12-03 |
+| V10 | Real span attributes from checkout | Omar | Passed (outside the lab) | Every name in `/contracts/span-attributes.md` is present on the real DB CLIENT spans in Tempo: `db.system.name=postgresql`, `db.namespace`, `db.operation.name`, `db.query.text`, `server.address`, `server.port` (int). Parent = the HTTP SERVER span. In CI `server.address` is `demo-db`; recheck the value `10.0.6.10` on the lab | 2026-12-03 |
 | V11 | .NET 10 LTS and base image tags | Omar | Passed | .NET 10 is LTS, end of support Nov 14, 2028; latest patch 10.0.15 (official .NET support policy, checked Dec 3). `sdk:10.0.404-alpine3.24` and `aspnet:10.0.15-alpine3.24` pull, build and run in CI (run 47173929058) | 2026-12-03 |
 | V12 | Prometheus retention (7 days) | George | Not run | | |
 | V13 | Current span at the EF Core interceptor | Omar | Not run | | |
 | V14 | PostgreSQL jsonlog settings and fields | Omar, Ali | Not run | | |
 | V15 | pg_stat_statements available for the spike | Ali | Not run | | |
-| V16 | Tempo response for an unknown trace ID | Omar | Not run | | |
+| V16 | Tempo response for an unknown trace ID | Omar | Passed | `/api/v2/traces/<id>`: 200 with `{"trace":{},"metrics":{}}`. `/api/traces/<id>` (v1): 404 with an empty body. The back-end treats an empty trace or a 404 as `unknown_trace` (D-019) | 2026-12-03 |
 | V17 | Prometheus lookback and `timestamp()` behaviour | Omar | Not run | | |
 | V18 | What the DB CLIENT span covers | Omar | Not run | | |
 | V19 | Single host clock; jsonlog timestamp meaning and precision | Omar, Ali | Not run | | |
