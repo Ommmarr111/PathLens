@@ -15,6 +15,7 @@ COPY src/PathLens.Api/PathLens.Api.csproj src/PathLens.Api/
 RUN dotnet restore src/PathLens.Api/PathLens.Api.csproj
 
 COPY src/ src/
+COPY config/ config/
 RUN dotnet publish src/PathLens.Api/PathLens.Api.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS runtime

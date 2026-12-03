@@ -4,6 +4,7 @@ namespace PathLens.Infrastructure.Prometheus;
 public sealed record MetricCatalogEntry(
     string Canonical,
     string? PromQl,
+    string? SamplePromQl,
     MetricWindow Window,
     int ScrapeIntervalSeconds,
     IReadOnlyDictionary<string, string> Matchers,

@@ -56,6 +56,15 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(prometheus.TimeoutSeconds);
         });
 
+        // Metric catalogue (Guidelines §9.2, D-020): read once, on first use. A relative path is taken
+        // from the app folder, where the build copies config/metric-catalog.json.
+        services.AddSingleton(provider =>
+        {
+            var path = provider.GetRequiredService<IOptions<MetricCatalogOptions>>().Value.Path;
+            return MetricCatalog.LoadFile(Path.IsPathRooted(path) ? path : Path.Combine(AppContext.BaseDirectory, path));
+        });
+        services.AddScoped<IMetricsReader, PrometheusMetricsReader>();
+
         services.AddScoped<IDependencyChecks, DependencyChecks>();
         services.AddSingleton(TimeProvider.System);
 

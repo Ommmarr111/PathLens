@@ -66,6 +66,14 @@ public class MetricCatalogTests
     }
 
     [Fact]
+    public void BuildSampleTimeQuery_LatencyMs_WrapsTheRawSeriesInTimestamp()
+    {
+        var query = RealCatalog().BuildSampleTimeQuery("latency_ms", Values(("src_if", ["R1:eth0"])));
+
+        Assert.Equal("timestamp(probe_icmp_duration_seconds{phase=\"rtt\",src_if=\"R1:eth0\"})", query);
+    }
+
+    [Fact]
     public void BuildQuery_NotAvailableMetric_Throws()
     {
         Assert.Throws<InvalidOperationException>(() => RealCatalog().BuildQuery("mem", Values(("name", ["checkout"])), Windows));
@@ -78,7 +86,7 @@ public class MetricCatalogTests
     }
 
     [Theory]
-    [InlineData("""{"metrics":[{"canonical":"a","promql":"x{selector}","window":"daily","scrape_interval_s":1,"labels":{"node":"node"}}]}""")]
+    [InlineData("""{"metrics":[{"canonical":"a","promql":"x{selector}","sample_promql":"x{selector}","window":"daily","scrape_interval_s":1,"labels":{"node":"node"}}]}""")]
     [InlineData("""{"metrics":[{"canonical":"a","promql":"x{selector}[{window}]","window":null,"scrape_interval_s":1,"labels":{"node":"node"}}]}""")]
     [InlineData("""{"metrics":[{"canonical":"a","promql":"x[{window}]","window":"rate","scrape_interval_s":1,"labels":{"node":"node"}}]}""")]
     [InlineData("""{"metrics":[{"canonical":"a","promql":"x{selector}","window":null,"scrape_interval_s":0,"labels":{"node":"node"}}]}""")]
@@ -87,6 +95,8 @@ public class MetricCatalogTests
     [InlineData("""{"metrics":[{"canonical":"a","promql":"x{selector}","window":null,"scrape_interval_s":1,"labels":{"node":"node"},"matchers":{"phase":""}}]}""")]
     [InlineData("""{"metrics":[{"canonical":"a","promql":null,"window":null,"scrape_interval_s":1,"labels":{"node":"node"}},{"canonical":"a","promql":null,"window":null,"scrape_interval_s":1,"labels":{"node":"node"}}]}""")]
     [InlineData("""{"metrics":[{"canonical":"a","promql":null,"window":null,"scrape_interval_s":1,"labels":{"node":"node"},"window_s":5}]}""")]
+    [InlineData("""{"metrics":[{"canonical":"a","promql":"x{selector}","window":null,"scrape_interval_s":1,"labels":{"node":"node"}}]}""")]
+    [InlineData("""{"metrics":[{"canonical":"a","promql":null,"sample_promql":"x{selector}","window":null,"scrape_interval_s":1,"labels":{"node":"node"}}]}""")]
     [InlineData("""{"metrix":[]}""")]
     [InlineData("not json")]
     public void Parse_BadCatalogue_ThrowsWithMessage(string json)

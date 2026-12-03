@@ -3,58 +3,86 @@
     {
       "canonical": "tx_bps",
       "promql": "rate(node_network_transmit_bytes_total{selector}[{window}]) * 8",
+      "sample_promql": "node_network_transmit_bytes_total{selector}",
       "window": "rate",
       "scrape_interval_s": 1,
       "matchers": {},
-      "labels": { "node": "node", "device": "device" }
+      "labels": {
+        "node": "node",
+        "device": "device"
+      }
     },
     {
       "canonical": "rx_bps",
       "promql": "rate(node_network_receive_bytes_total{selector}[{window}]) * 8",
+      "sample_promql": "node_network_receive_bytes_total{selector}",
       "window": "rate",
       "scrape_interval_s": 1,
       "matchers": {},
-      "labels": { "node": "node", "device": "device" }
+      "labels": {
+        "node": "node",
+        "device": "device"
+      }
     },
     {
       "canonical": "loss_pct",
       "promql": "(1 - avg_over_time(probe_success{selector}[{window}])) * 100",
+      "sample_promql": "probe_success{selector}",
       "window": "loss",
       "scrape_interval_s": 1,
       "matchers": {},
-      "labels": { "src_if": "src_if", "dst": "dst" }
+      "labels": {
+        "src_if": "src_if",
+        "dst": "dst"
+      }
     },
     {
       "canonical": "latency_ms",
       "promql": "probe_icmp_duration_seconds{selector} * 1000",
+      "sample_promql": "probe_icmp_duration_seconds{selector}",
       "window": null,
       "scrape_interval_s": 1,
-      "matchers": { "phase": "rtt" },
-      "labels": { "src_if": "src_if", "dst": "dst" }
+      "matchers": {
+        "phase": "rtt"
+      },
+      "labels": {
+        "src_if": "src_if",
+        "dst": "dst"
+      }
     },
     {
       "canonical": "cpu_pct",
       "promql": "rate(container_cpu_usage_seconds_total{selector}[{window}]) * 100",
+      "sample_promql": "container_cpu_usage_seconds_total{selector}",
       "window": "rate",
       "scrape_interval_s": 1,
       "matchers": {},
-      "labels": { "name": "name" }
+      "labels": {
+        "name": "name"
+      }
     },
     {
       "canonical": "mem",
       "promql": null,
+      "sample_promql": null,
       "window": null,
       "scrape_interval_s": 1,
       "matchers": {},
-      "labels": { "name": "name" }
+      "labels": {
+        "name": "name"
+      }
     },
     {
       "canonical": "qdisc_drops",
       "promql": null,
+      "sample_promql": null,
       "window": "rate",
       "scrape_interval_s": 1,
       "matchers": {},
-      "labels": { "node": "node", "device": "device" }
+      "labels": {
+        "node": "node",
+        "device": "device"
+      }
     }
   ]
 }
