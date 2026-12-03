@@ -18,6 +18,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PathLens.Domain\PathLens.Domain.csproj" />
     <ProjectReference Include="..\..\src\PathLens.Application\PathLens.Application.csproj" />
+    <!-- For the parser and HTTP client tests on recorded replies (Guidelines §12, "Parsers"). -->
+    <ProjectReference Include="..\..\src\PathLens.Infrastructure\PathLens.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <!-- Real recorded replies (tests/fixtures), copied next to the tests. -->
+  <ItemGroup>
+    <None Include="..\fixtures\tempo\*.json" Link="Fixtures\tempo\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

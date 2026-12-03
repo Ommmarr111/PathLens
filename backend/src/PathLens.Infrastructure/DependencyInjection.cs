@@ -1,6 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using PathLens.Application.Abstractions;
 using PathLens.Application.Options;
+using PathLens.Infrastructure.Tempo;
 
 namespace PathLens.Infrastructure;
 
@@ -23,6 +26,15 @@ public static class DependencyInjection
         services.AddValidatedOptions<ServerTimeOptions>(configuration, ServerTimeOptions.SectionName);
         services.AddValidatedOptions<AuthStubOptions>(configuration, AuthStubOptions.SectionName);
         services.AddValidatedOptions<CorsOptions>(configuration, CorsOptions.SectionName);
+
+        // Tempo (Guidelines §9.3): typed HttpClient with the base URL and timeout from Tempo:*.
+        services.AddHttpClient<TempoClient>((provider, client) =>
+        {
+            var tempo = provider.GetRequiredService<IOptions<TempoOptions>>().Value;
+            client.BaseAddress = new Uri(tempo.BaseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(tempo.TimeoutSeconds);
+        });
+        services.AddScoped<ITraceReader, TempoTraceReader>();
 
         return services;
     }
