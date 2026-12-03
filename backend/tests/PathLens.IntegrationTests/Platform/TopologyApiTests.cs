@@ -131,4 +131,28 @@ public class TopologyApiTests(PlatformDatabaseFixture database)
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("platform_db_unavailable", (await JsonAsync(response)).GetProperty("code").GetString());
     }
+
+    [Theory]
+    [InlineData("/api/links/metrics")]
+    [InlineData("/api/links/metrics?link_ids=L2,L3")]
+    [InlineData("/api/topology/health")]
+    public async Task MetricsEndpoints_PrometheusUnreachable_Return503(string url)
+    {
+        // Edge case 3: Prometheus is the main source here. The test settings point it at a host that does not exist.
+        var response = await Client(database.SeededConnectionString).GetAsync(url, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal("upstream_unavailable", (await JsonAsync(response)).GetProperty("code").GetString());
+    }
+
+    [Theory]
+    [InlineData("/api/links/metrics?link_ids=L2,L9", HttpStatusCode.NotFound, "unknown_link")]
+    [InlineData("/api/links/metrics?link_ids=link2", HttpStatusCode.BadRequest, "validation_failed")]
+    public async Task GetLinkMetrics_BadLinkIds_AreCheckedBeforePrometheus(string url, HttpStatusCode status, string code)
+    {
+        var response = await Client(database.SeededConnectionString).GetAsync(url, TestContext.Current.CancellationToken);
+
+        Assert.Equal(status, response.StatusCode);
+        Assert.Equal(code, (await JsonAsync(response)).GetProperty("code").GetString());
+    }
 }

@@ -6,4 +6,9 @@
     <ProjectReference Include="..\PathLens.Infrastructure\PathLens.Infrastructure.csproj" />
   </ItemGroup>
 
+  <!-- The metric catalogue next to the app (MetricCatalog:Path = config/metric-catalog.json). -->
+  <ItemGroup>
+    <None Include="..\..\config\metric-catalog.json" Link="config\metric-catalog.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

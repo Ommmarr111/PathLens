@@ -7,6 +7,7 @@ Defaults come from Metrics.md R2. The file is copied into the image and can be r
 |---|---|
 | `canonical` | Name used in the code (`tx_bps`, `loss_pct`, …) |
 | `promql` | Template. `{selector}` becomes the full label selector, braces included. `{window}` becomes the window. `null` = metric name not confirmed yet: the value is reported as `not_available` |
+| `sample_promql` | The raw series behind the metric, for example `probe_success{selector}`. The back-end asks for `timestamp(...)` of it to know how old the newest sample is (stale check, D-023). Required when `promql` is set |
 | `window` | Which configured window the template uses: `rate` (`Metrics:RateWindowSeconds`), `loss` (`Metrics:LossWindowSeconds`) or `null` (instant value). The durations live only in configuration |
 | `scrape_interval_s` | Scrape interval of the metric; a sample older than `Metrics:StaleFactor × scrape_interval_s` is `stale` |
 | `matchers` | Fixed label filters always added to the selector, for example `{"phase": "rtt"}` |

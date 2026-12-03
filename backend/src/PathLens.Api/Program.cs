@@ -3,6 +3,7 @@ using PathLens.Api.Errors;
 using PathLens.Api.Json;
 using PathLens.Application.Auth;
 using PathLens.Application.Health;
+using PathLens.Application.Links;
 using PathLens.Application.Paths;
 using PathLens.Application.Topology;
 using PathLens.Application.Options;
@@ -26,6 +27,8 @@ builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<TopologyQueryService>();
 builder.Services.AddScoped<PathService>();
 builder.Services.AddScoped<HealthService>();
+builder.Services.AddScoped<LinkMetricsService>();
+builder.Services.AddScoped<TopologyHealthService>();
 
 // JSON (Guidelines §6.3): the same settings for controllers and for ProblemDetails written by the exception handler.
 builder.Services

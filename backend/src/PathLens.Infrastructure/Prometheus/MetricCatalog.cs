@@ -69,14 +69,38 @@ public sealed class MetricCatalog
     /// </summary>
     public string BuildQuery(string canonical, IReadOnlyDictionary<string, IReadOnlyList<string>> labelValues, MetricsOptions windows)
     {
-        ArgumentNullException.ThrowIfNull(labelValues);
         ArgumentNullException.ThrowIfNull(windows);
-        var entry = this[canonical];
-        if (entry.PromQl is null)
+        var entry = AvailableEntry(canonical);
+        var query = entry.PromQl!.Replace(SelectorPlaceholder, Selector(entry, labelValues), StringComparison.Ordinal);
+        return entry.Window switch
         {
-            throw new InvalidOperationException($"Metric '{canonical}' is not available (no PromQL in the catalogue).");
-        }
+            MetricWindow.Rate => query.Replace(WindowPlaceholder, $"{windows.RateWindowSeconds}s", StringComparison.Ordinal),
+            MetricWindow.Loss => query.Replace(WindowPlaceholder, $"{windows.LossWindowSeconds}s", StringComparison.Ordinal),
+            _ => query,
+        };
+    }
 
+    /// <summary>
+    /// <c>timestamp(&lt;sample_promql&gt;)</c>: the time of each series' newest sample. The time of an
+    /// instant-query result is the evaluation time, so this is how the stale check finds the sample age (D-022, D-023).
+    /// </summary>
+    public string BuildSampleTimeQuery(string canonical, IReadOnlyDictionary<string, IReadOnlyList<string>> labelValues)
+    {
+        var entry = AvailableEntry(canonical);
+        return "timestamp(" + entry.SamplePromQl!.Replace(SelectorPlaceholder, Selector(entry, labelValues), StringComparison.Ordinal) + ")";
+    }
+
+    private MetricCatalogEntry AvailableEntry(string canonical)
+    {
+        var entry = this[canonical];
+        return entry.PromQl is null
+            ? throw new InvalidOperationException($"Metric '{canonical}' is not available (no PromQL in the catalogue).")
+            : entry;
+    }
+
+    private static string Selector(MetricCatalogEntry entry, IReadOnlyDictionary<string, IReadOnlyList<string>> labelValues)
+    {
+        ArgumentNullException.ThrowIfNull(labelValues);
         var matchers = new List<string>();
         foreach (var (label, value) in entry.Matchers.OrderBy(m => m.Key, StringComparer.Ordinal))
         {
@@ -87,7 +111,7 @@ public sealed class MetricCatalog
         {
             if (!entry.Labels.TryGetValue(role, out var label))
             {
-                throw new ArgumentException($"Metric '{canonical}' has no label for role '{role}'.", nameof(labelValues));
+                throw new ArgumentException($"Metric '{entry.Canonical}' has no label for role '{role}'.", nameof(labelValues));
             }
 
             if (values.Count == 0)
@@ -100,13 +124,7 @@ public sealed class MetricCatalog
                 : $"{label}=~\"{EscapeString(string.Join('|', values.Select(EscapeRegex)))}\"");
         }
 
-        var query = entry.PromQl.Replace(SelectorPlaceholder, "{" + string.Join(',', matchers) + "}", StringComparison.Ordinal);
-        return entry.Window switch
-        {
-            MetricWindow.Rate => query.Replace(WindowPlaceholder, $"{windows.RateWindowSeconds}s", StringComparison.Ordinal),
-            MetricWindow.Loss => query.Replace(WindowPlaceholder, $"{windows.LossWindowSeconds}s", StringComparison.Ordinal),
-            _ => query,
-        };
+        return "{" + string.Join(',', matchers) + "}";
     }
 
     private static MetricCatalogEntry Check(RawEntry raw, string source)
@@ -172,9 +190,20 @@ public sealed class MetricCatalog
             {
                 throw new InvalidOperationException(Problem("'promql' must use {window} exactly when 'window' is set."));
             }
+
+            if (raw.SamplePromQl is null
+                || !raw.SamplePromQl.Contains(SelectorPlaceholder, StringComparison.Ordinal)
+                || raw.SamplePromQl.Contains(WindowPlaceholder, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(Problem("'sample_promql' must be set, with {selector} and without {window}."));
+            }
+        }
+        else if (raw.SamplePromQl is not null)
+        {
+            throw new InvalidOperationException(Problem("'sample_promql' must be null when 'promql' is null."));
         }
 
-        return new MetricCatalogEntry(name, raw.PromQl, window, raw.ScrapeIntervalS.Value, matchers, labels);
+        return new MetricCatalogEntry(name, raw.PromQl, raw.SamplePromQl, window, raw.ScrapeIntervalS.Value, matchers, labels);
     }
 
     private static bool IsLabelName(string? value) =>
@@ -220,6 +249,9 @@ public sealed class MetricCatalog
 
         [System.Text.Json.Serialization.JsonPropertyName("promql")]
         public string? PromQl { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("sample_promql")]
+        public string? SamplePromQl { get; set; }
 
         public string? Window { get; set; }
 
