@@ -15,7 +15,7 @@ Update the row when the check is done. A different result changes configuration,
 | V8 | Tempo version and search | Ali | Not run | | |
 | V9 | OTel Collector endpoint (protocol, port) | Ali | Not run | | |
 | V10 | Real span attributes from checkout | Omar | Not run | | |
-| V11 | .NET 10 LTS and base image tags | Omar | Not run | | |
+| V11 | .NET 10 LTS and base image tags | Omar | Passed | .NET 10 is LTS, end of support Nov 14, 2028; latest patch 10.0.15 (official .NET support policy, checked Dec 3). `sdk:10.0.404-alpine3.24` and `aspnet:10.0.15-alpine3.24` pull, build and run in CI (run 47173929058) | 2026-12-03 |
 | V12 | Prometheus retention (7 days) | George | Not run | | |
 | V13 | Current span at the EF Core interceptor | Omar | Not run | | |
 | V14 | PostgreSQL jsonlog settings and fields | Omar, Ali | Not run | | |
