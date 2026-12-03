@@ -21,7 +21,7 @@ Update the row when the check is done. A different result changes configuration,
 | V14 | PostgreSQL jsonlog settings and fields | Omar, Ali | Not run | | |
 | V15 | pg_stat_statements available for the spike | Ali | Not run | | |
 | V16 | Tempo response for an unknown trace ID | Omar | Passed | `/api/v2/traces/<id>`: 200 with `{"trace":{},"metrics":{}}`. `/api/traces/<id>` (v1): 404 with an empty body. The back-end treats an empty trace or a 404 as `unknown_trace` (D-019) | 2026-12-03 |
-| V17 | Prometheus lookback and `timestamp()` behaviour | Omar | Not run | | |
+| V17 | Prometheus lookback and `timestamp()` behaviour | Omar | Partly done | On Prometheus 3.13.5 (CI): an instant query returns the evaluation time, not the sample time; `timestamp(up)` returns the real scrape time (D-022). Still to check on the lab: how long a stopped exporter's last value keeps being returned | 2026-12-03 |
 | V18 | What the DB CLIENT span covers | Omar | Not run | | |
 | V19 | Single host clock; jsonlog timestamp meaning and precision | Omar, Ali | Not run | | |
 | V20 | One SQL statement per command in checkout | Omar | Not run | | |

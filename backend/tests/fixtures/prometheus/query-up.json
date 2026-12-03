@@ -1,0 +1,1 @@
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"up","app":"prometheus","instance":"localhost:9090","job":"prometheus"},"value":[1796326558.739,"1"]}]}}
