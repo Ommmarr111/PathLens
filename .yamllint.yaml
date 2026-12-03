@@ -1,0 +1,12 @@
+# yamllint settings for CI (DO-2). The defaults stay on, except what the fixed
+# /lab/topology.yaml (D-005: never edited) does on purpose:
+#   - no "---" at the top
+#   - an aligned link table, so lines are longer than 80 and commas are followed by extra spaces
+# Syntax errors, duplicate keys, indentation and the other default rules still fail the build.
+extends: default
+
+rules:
+  document-start: disable
+  line-length: disable
+  commas:
+    max-spaces-after: -1
