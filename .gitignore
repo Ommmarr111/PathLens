@@ -39,3 +39,5 @@ Thumbs.db
 # --- Local data
 *.db
 data/
+# Source code, not local data. Needed because Windows matches data/ to Data/ (core.ignorecase).
+!/demo/checkout/src/Checkout/Data/
