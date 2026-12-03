@@ -4,7 +4,7 @@ namespace PathLens.Domain.Metrics;
 /// Link utilisation for one direction (Baseline §4.3, Guidelines §8):
 /// util_pct = bps ÷ (capacity_mbps × 1,000,000) × 100.
 /// Not capped at 100. A missing, NaN, infinite or negative value gives <see cref="ValueStatus.NoData"/>.
-/// Rounded to 3 decimals, away from zero.
+/// Rounded with <see cref="Rounding.Round3"/>.
 /// </summary>
 public static class UtilisationCalculator
 {
@@ -22,6 +22,6 @@ public static class UtilisationCalculator
 
         var utilPct = value / (capacityMbps * BitsPerMegabit) * 100d;
 
-        return (Math.Round(utilPct, 3, MidpointRounding.AwayFromZero), ValueStatus.Ok);
+        return (Rounding.Round3(utilPct), ValueStatus.Ok);
     }
 }

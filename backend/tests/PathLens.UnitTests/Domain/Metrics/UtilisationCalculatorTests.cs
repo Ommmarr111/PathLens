@@ -32,6 +32,15 @@ public class UtilisationCalculatorTests
         Assert.Equal(0.123d, utilPct);
     }
 
+    [Fact]
+    public void Calculate_DecimalMidpoint_RoundsAwayFromZero()
+    {
+        // 12,350 bps on 10 Mbit = 0.1235 % → 0.124 (checked on .NET 10).
+        var (utilPct, _) = UtilisationCalculator.Calculate(12_350d, 10);
+
+        Assert.Equal(0.124d, utilPct);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(-1d)]
