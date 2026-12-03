@@ -1,0 +1,49 @@
+# Collector and Tempo, standalone (Execution Plan DO-4). The top-level /compose.yaml (DO-9)
+# will include this file. Run from the repository root:
+#   docker compose -f ops/tracing/compose.yaml up -d
+# Versions are pinned (Baseline §4.6). V8: Tempo version. V9: Collector endpoint.
+
+services:
+  # Tempo runs as a non-root user (uid 10001), so its data folder is handed over first,
+  # as in the official Tempo docker-compose example.
+  tempo-init:
+    image: busybox:1.37.0
+    user: root
+    entrypoint: ["chown", "10001:10001", "/var/tempo"]
+    volumes:
+      - tempo-data:/var/tempo
+
+  tempo:
+    image: grafana/tempo:2.10.1
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    depends_on:
+      tempo-init:
+        condition: service_completed_successfully
+    ports:
+      - "3200:3200"   # HTTP API (back-end: Tempo__BaseUrl)
+    networks: [management]
+    restart: unless-stopped
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.163.1
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - tempo
+    ports:
+      - "4317:4317"   # OTLP gRPC (checkout: OTEL_EXPORTER_OTLP_ENDPOINT)
+      - "4318:4318"   # OTLP HTTP
+    networks: [management]
+    restart: unless-stopped
+
+volumes:
+  tempo-data:
+
+networks:
+  # Monitoring runs on a separate management network that is not in the topology graph (Baseline §3, §4.5).
+  management:
+    name: pathlens-management

@@ -1,0 +1,27 @@
+# OpenTelemetry Collector (Phase 1, DO-4): receives OTLP from checkout and forwards it to Tempo.
+# Version: see compose.yaml.
+
+receivers:
+  otlp:
+    protocols:
+      # Receivers listen on localhost by default; checkout sends from another container.
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true   # plain gRPC inside the management network
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/tempo]
