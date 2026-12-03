@@ -54,8 +54,8 @@ jobs:
         run: dotnet build ${{ matrix.solution }} -c Release --no-restore
 
       - name: Test
-        # LiveTempo tests need a running Tempo: they run in the "Trace flow" job.
-        run: dotnet test ${{ matrix.solution }} -c Release --no-build --filter "Category!=LiveTempo" --logger trx --results-directory "$RUNNER_TEMP/test-results"
+        # Live tests need a running Tempo or Prometheus: they run in the "Trace flow" and "Prometheus client" jobs.
+        run: dotnet test ${{ matrix.solution }} -c Release --no-build --filter "Category!=LiveTempo&Category!=LivePrometheus" --logger trx --results-directory "$RUNNER_TEMP/test-results"
 
       - name: No skipped tests
         run: python3 -I "$GITHUB_WORKSPACE/.github/scripts/fail-on-skipped-tests.py" "$RUNNER_TEMP/test-results"
@@ -141,6 +141,44 @@ jobs:
       - name: Stop
         if: always()
         run: $COMPOSE down -v
+
+  prometheus:
+    name: Prometheus client (real Prometheus)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROMETHEUS_URL: http://localhost:9090
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Its default configuration scrapes itself, which gives real series to query.
+      - name: Start Prometheus
+        run: |
+          docker run -d --name prometheus -p 9090:9090 prom/prometheus:v3.13.5
+          for _ in $(seq 1 60); do curl -sf "$PROMETHEUS_URL/-/ready" > /dev/null && break; sleep 1; done
+          # Wait for the first self-scrape, so "up" has a sample.
+          for _ in $(seq 1 60); do curl -s "$PROMETHEUS_URL/api/v1/query?query=up" | grep -q '"value"' && break; sleep 1; done
+
+      - name: Record replies (test fixtures)
+        run: python3 -I .github/scripts/record-prometheus-replies.py "$RUNNER_TEMP/prometheus-replies"
+
+      - name: The back-end's Prometheus client against it
+        working-directory: backend
+        run: >-
+          dotnet test tests/PathLens.IntegrationTests -c Release
+          --filter "Category=LivePrometheus"
+          --logger trx --results-directory "$RUNNER_TEMP/live-prometheus-results"
+
+      - name: No skipped live tests
+        run: python3 -I .github/scripts/fail-on-skipped-tests.py "$RUNNER_TEMP/live-prometheus-results"
+
+      - name: Prometheus logs
+        if: always()
+        run: docker logs prometheus
 
   platform-db:
     name: Platform database (seed generator, scaffold)
