@@ -5,6 +5,11 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
+  <!-- EF Core database-first, read-only (Guidelines §5, §9.1). Same version as the checkout app. -->
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\PathLens.Application\PathLens.Application.csproj" />
     <ProjectReference Include="..\PathLens.Domain\PathLens.Domain.csproj" />
