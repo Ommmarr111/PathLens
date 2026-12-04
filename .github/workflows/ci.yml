@@ -93,17 +93,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      COMPOSE: docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml
+      COMPOSE: docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml -f ops/tracing/compose.backend.yaml
     steps:
       - uses: actions/checkout@v4
 
-      - name: Demo database password for this run only
+      - name: Database passwords for this run only
         run: |
-          password="$(openssl rand -hex 16)"
-          echo "::add-mask::$password"
-          echo "DEMO_DB_PASSWORD=$password" >> "$GITHUB_ENV"
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
 
-      - name: Start Tempo, the Collector, the demo database and checkout
+      - name: Start Tempo, the Collector, checkout with its database, the back-end with its database
         run: $COMPOSE up -d --build
 
       - uses: actions/setup-dotnet@v4
@@ -125,6 +127,9 @@ jobs:
 
       - name: No skipped live tests
         run: python3 -I .github/scripts/fail-on-skipped-tests.py "$RUNNER_TEMP/live-tempo-results"
+
+      - name: The back-end serves trace records from real Tempo (T-17a)
+        run: python3 -I .github/scripts/trace-records-check.py
 
       - name: Service logs
         if: always()
@@ -233,9 +238,11 @@ jobs:
       - name: Validate the tracing stack (ops/tracing)
         env:
           DEMO_DB_PASSWORD: placeholder-for-config-check
+          PLATFORM_DB_PASSWORD: placeholder-for-config-check
         run: |
           docker compose -f ops/tracing/compose.yaml config --quiet
           docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml config --quiet
+          docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml -f ops/tracing/compose.backend.yaml config --quiet
 
       - name: Validate /compose.yaml
         run: |

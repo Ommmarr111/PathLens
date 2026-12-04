@@ -9,7 +9,11 @@ public class OptionsValidationTests
     public void Validate_DefaultsWithRequiredValues_AreValid()
     {
         Assert.Empty(Validate(new PrometheusOptions { BaseUrl = "http://prometheus:9090" }));
-        Assert.Empty(Validate(new TempoOptions { BaseUrl = "http://tempo:3200" }));
+        Assert.Empty(Validate(new TempoOptions
+        {
+            BaseUrl = "http://tempo:3200",
+            Attributes = new TempoAttributesOptions { DbSystem = "db.system.name", PeerAddress = "server.address" },
+        }));
         Assert.Empty(Validate(new TopologyHealthOptions()));
         Assert.Empty(Validate(new TraceRecordsOptions()));
         Assert.Empty(Validate(new ServerTimeOptions()));
@@ -46,11 +50,26 @@ public class OptionsValidationTests
     }
 
     [Fact]
-    public void Validate_ServerTimePgLogWithDirectory_IsValid()
+    public void Validate_ServerTimePgLog_IsRefusedUntilT17b()
     {
+        // B (pg_log) has no source yet; it is built in T-17b only if the BE-3 spike passes.
         var options = new ServerTimeOptions { Source = "pg_log", PgLog = new PgLogOptions { Directory = "/pglog" } };
 
-        Assert.Empty(Validate(options));
+        Assert.Contains(Validate(options), r => r.ErrorMessage!.Contains("T-17b"));
+    }
+
+    [Theory]
+    [InlineData("", "server.address")]
+    [InlineData("db.system.name", " ")]
+    public void Validate_TempoAttributeMissing_IsInvalid(string dbSystem, string peerAddress)
+    {
+        var options = new TempoOptions
+        {
+            BaseUrl = "http://tempo:3200",
+            Attributes = new TempoAttributesOptions { DbSystem = dbSystem, PeerAddress = peerAddress },
+        };
+
+        Assert.NotEmpty(Validate(options));
     }
 
     [Fact]

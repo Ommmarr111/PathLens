@@ -7,6 +7,7 @@ using PathLens.Application.Options;
 using PathLens.Infrastructure.Health;
 using PathLens.Infrastructure.Persistence;
 using PathLens.Infrastructure.Prometheus;
+using PathLens.Infrastructure.ServerTime;
 using PathLens.Infrastructure.Persistence.Scaffolded;
 using PathLens.Infrastructure.Tempo;
 
@@ -64,6 +65,9 @@ public static class DependencyInjection
             return MetricCatalog.LoadFile(Path.IsPathRooted(path) ? path : Path.Combine(AppContext.BaseDirectory, path));
         });
         services.AddScoped<IMetricsReader, PrometheusMetricsReader>();
+
+        // server_ms (Guidelines §9.4): only C until T-17b; ServerTimeOptions refuses pg_log for now.
+        services.AddScoped<IServerTimeSource, EstimatedServerTimeSource>();
 
         services.AddScoped<IDependencyChecks, DependencyChecks>();
         services.AddSingleton(TimeProvider.System);
