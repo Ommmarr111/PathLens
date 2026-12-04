@@ -13,12 +13,19 @@ BACKEND = os.environ.get("BACKEND_URL", "http://localhost:8082")
 EXPECTED = 7
 
 
+def parse(text):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return text  # /healthz answers plain text
+
+
 def get(path):
     try:
         with urllib.request.urlopen(BACKEND + path, timeout=30) as resp:
-            return resp.status, json.loads(resp.read().decode() or "null")
+            return resp.status, parse(resp.read().decode())
     except urllib.error.HTTPError as err:
-        return err.code, json.loads(err.read().decode() or "null")
+        return err.code, parse(err.read().decode())
 
 
 def show(name, status, body):
