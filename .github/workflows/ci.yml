@@ -93,19 +93,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      COMPOSE: docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml -f ops/tracing/compose.backend.yaml
+      # The top-level Compose (DO-9) with checkout and its database, as without the lab. No Prometheus here.
+      COMPOSE: docker compose --env-file .env.example --profile no-lab
+      PROMETHEUS_URL: http://prometheus.invalid
     steps:
       - uses: actions/checkout@v4
 
       - name: Database passwords for this run only
         run: |
-          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD; do
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD; do
             password="$(openssl rand -hex 16)"
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
           done
 
-      - name: Start Tempo, the Collector, checkout with its database, the back-end with its database
+      - name: Start the top-level Compose (Collector, Tempo, platform database, back-end, checkout and its database)
         run: $COMPOSE up -d --build
 
       - uses: actions/setup-dotnet@v4
@@ -235,22 +237,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate the tracing stack (ops/tracing)
+      - name: Validate the tracing stack on its own (ops/tracing)
         env:
           DEMO_DB_PASSWORD: placeholder-for-config-check
-          PLATFORM_DB_PASSWORD: placeholder-for-config-check
         run: |
           docker compose -f ops/tracing/compose.yaml config --quiet
-          docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml config --quiet
-          docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml -f ops/tracing/compose.backend.yaml config --quiet
+          docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml --profile no-lab config --quiet
 
-      - name: Validate /compose.yaml
+      # .env.example must hold every variable /compose.yaml needs.
+      - name: Validate /compose.yaml with .env.example
         run: |
-          if [ ! -f compose.yaml ]; then
-            echo "::notice::No /compose.yaml yet (DO-9). Nothing to check."
-            exit 0
-          fi
-          docker compose -f compose.yaml config --quiet
+          docker compose --env-file .env.example config --quiet
+          docker compose --env-file .env.example --profile no-lab config --quiet
 
   frontend:
     name: Front-end lint and build
