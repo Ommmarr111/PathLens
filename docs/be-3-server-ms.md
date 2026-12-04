@@ -55,12 +55,12 @@ Other numbers:
 ## Demo load and disk budget (D-028)
 
 No document fixed these two numbers; the spike first used them as assumptions, then they were
-agreed (D-028). The spike also reports the highest load each criterion allows, so a change can be
+agreed and confirmed (D-028). The spike also reports the highest load each criterion allows, so a change can be
 checked without a new run.
 
 | Number | Value | Status |
 |---|---|---|
-| Demo load | 5 `POST /checkout` per second | Agreed by Omar; George confirms the `client` load generator's rate |
+| Demo load | 5 `POST /checkout` per second | Agreed by Omar; George confirmed the `client` load generator's rate (Dec 4) |
 | Disk budget for the database log | 1 GiB | Agreed by Omar |
 
 ## How B was defined for the spike (D-027)
