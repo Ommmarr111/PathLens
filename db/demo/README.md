@@ -35,15 +35,17 @@ To switch statement logging on or off: set `DEMO_DB_LOG_MIN_DURATION_MS` in `.en
 `docker compose --profile no-lab up -d database`. The container is recreated, so the demo data starts
 again from `001_demo.sql`; the log volume is kept.
 
-What a log line looks like (PostgreSQL 16, local test, one line):
+What a real checkout log line looks like (`postgres:17-alpine`, PostgreSQL 17.12, CI run 47386392661, one line):
 
 ```json
-{"timestamp":"2026-12-04 17:21:24.614 UTC","user":"checkout","dbname":"postgres","pid":264,"remote_host":"[local]","session_id":"6b12f694.108","line_num":1,"ps":"SELECT","session_start":"2026-12-04 17:21:24 UTC","vxid":"3/0","txid":0,"error_severity":"LOG","message":"duration: 10.630 ms  statement: /* pathlens trace_id=0af7651916cd43dd8448eb211c80319c span_id=b7ad6b7169203331 */ SELECT pg_sleep(0.01)","application_name":"psql","backend_type":"client backend","query_id":-11391618518959119}
+{"timestamp":"2026-12-04 17:24:25.869 UTC","user":"checkout","dbname":"checkout","pid":141,"remote_host":"172.19.0.7","remote_port":32918,"session_id":"6b12f749.8d","line_num":28,"ps":"INSERT","session_start":"2026-12-04 17:24:25 UTC","vxid":"10/15","txid":753,"error_severity":"LOG","message":"duration: 0.178 ms  execute <unnamed>: /* pathlens trace_id=c093c6ec9ce6dcea32906ebf86bf9ffc span_id=a73c6432919c36b1 */ INSERT INTO orders (product_id, quantity, unit_price)\nVALUES ($1, $2, $3)\nRETURNING id, created_at","detail":"Parameters: $1 = '2', $2 = '1', $3 = '19.99'","backend_type":"client backend","query_id":8167701210673771348}
 ```
 
 Notes for T-17b (only if BE-3 passes):
 
-- There is no separate statement or duration key: both are in `message`, as `duration: <ms> ms  statement: <SQL>`, and the trace comment is at the start of the SQL.
+- There is no separate statement or duration key: both are in `message`. checkout uses Npgsql's extended protocol, so the line reads `duration: <ms> ms  execute <unnamed>: <SQL>` (a simple query from `psql` reads `statement:` instead), and the trace comment is at the start of the SQL. The CI check prints every line of one span, to show whether parse and bind are logged as separate lines too (open for the spike).
+- `detail` holds the parameter values. Fine for demo data; keep in mind before pointing this at real data.
+- `pg_stat_statements` keeps the first statement text it saw, trace comment included, but groups all calls of the same statement in one row.
 - `timestamp` has millisecond precision, so the "inside the span" check (Baseline §7.3, check 3) has a 1 ms tolerance (V19).
 - `query_id` is filled because `pg_stat_statements` is loaded; it can join a log line to its `pg_stat_statements` row.
 - `docker compose logs database` shows almost nothing: after start-up the server writes only to the JSON log.

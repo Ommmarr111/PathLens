@@ -61,4 +61,17 @@ print("timestamp:", entry.get("timestamp"))
 print("message starts:", entry.get("message", "")[:40])
 ' "$line"
 
+echo "== Every log line of that span (extended protocol: parse, bind and execute may be logged apart)"
+span="$(python3 -I -c '
+import json, re, sys
+m = re.search(r"span_id=([0-9a-f]{16})", json.loads(sys.argv[1])["message"])
+print(m.group(1) if m else "")
+' "$line")"
+"${compose[@]}" exec -T backend sh -c "grep -h 'span_id=$span' /pg-log/*.json" | python3 -I -c '
+import json, sys
+for raw in sys.stdin:
+    entry = json.loads(raw)
+    print(entry["timestamp"], "|", entry["message"][:60].replace("\n", " "))
+'
+
 echo "OK: DO-6 checks passed."
