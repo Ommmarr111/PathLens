@@ -1,6 +1,6 @@
 """The back-end's trace records on a real Tempo (T-17a "Done when"). Run after trace-flow-check.py,
 which sent 5 checkout requests = 7 DB calls. Without Prometheus, C gives source_unavailable.
-Usage: python3 -I trace-records-check.py   (BACKEND_URL, default http://localhost:8082)
+Usage: python3 -I trace-records-check.py   (BACKEND_URL, default http://localhost:8080)
 """
 import json
 import os
@@ -9,7 +9,7 @@ import time
 import urllib.error
 import urllib.request
 
-BACKEND = os.environ.get("BACKEND_URL", "http://localhost:8082")
+BACKEND = os.environ.get("BACKEND_URL", "http://localhost:8080")
 EXPECTED = 7
 
 

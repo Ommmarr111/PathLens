@@ -1,0 +1,60 @@
+# PathLens: one `docker compose up` for the platform (Execution Plan DO-9, decisions.md D-025).
+# Built step by step. Now: OTel Collector, Tempo, the platform database (schema, seed, path
+# function) and the back-end. Added later: the lab with Prometheus (George, NW-3), the front-end
+# (FE-1), Grafana (DO-8a).
+#
+#   cp .env.example .env        # then set the passwords
+#   docker compose up -d --build
+#   docker compose --profile no-lab up -d --build    # also checkout and its database, without the lab
+#
+# Every image is pinned (Baseline §4.6). Secrets come only from .env, which is not committed.
+
+name: pathlens
+
+include:
+  # Collector and Tempo (DO-4, D-018), plus checkout and its database in the no-lab profile.
+  - path:
+      - ops/tracing/compose.yaml
+      - ops/tracing/compose.checkout.yaml
+
+services:
+  platform-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: platform
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: ${PLATFORM_DB_PASSWORD:?set PLATFORM_DB_PASSWORD in .env}
+    volumes:
+      # DB init (DO-9): 001_schema.sql, 002_seed.sql, 003_topology_path.sql run in name order on an
+      # empty volume only. After a script change: docker compose down -v, then up again.
+      - ./db/platform:/docker-entrypoint-initdb.d:ro
+      - platform-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "platform", "-d", "platform"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [management]
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      ConnectionStrings__Platform: Host=platform-db;Port=5432;Database=platform;Username=platform;Password=${PLATFORM_DB_PASSWORD:?set PLATFORM_DB_PASSWORD in .env}
+      Prometheus__BaseUrl: ${PROMETHEUS_URL:?set PROMETHEUS_URL in .env}
+      Tempo__BaseUrl: http://tempo:3200
+      Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:?set CORS_ALLOWED_ORIGIN in .env}
+      Auth__Stub__Username: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
+      Auth__Stub__Password: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
+    depends_on:
+      platform-db:
+        condition: service_healthy
+      tempo:
+        condition: service_started
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    networks: [management]
+    restart: unless-stopped
+
+volumes:
+  platform-db-data:
