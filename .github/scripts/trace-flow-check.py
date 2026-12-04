@@ -151,7 +151,7 @@ def main():
             problems.append(f"span {hex_id}: service.name is {resource.get('service.name')!r}")
         if attrs.get("db.system.name") != "postgresql":
             problems.append(f"span {hex_id}: db.system.name is {attrs.get('db.system.name')!r}")
-        if attrs.get("server.address") != "demo-db":
+        if attrs.get("server.address") != "database":
             problems.append(f"span {hex_id}: server.address is {attrs.get('server.address')!r}")
         if not span.get("parentSpanId"):
             problems.append(f"span {hex_id}: no parent span")

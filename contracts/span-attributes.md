@@ -54,4 +54,4 @@ Every statement starts with:
 | `Tempo:Attributes:DbSystem` | `db.system.name` |
 | `Tempo:Attributes:PeerAddress` | `server.address` |
 
-The key names are a proposal for the Tempo reader task and are decided there.
+Decided in D-024. The values are in `backend/src/PathLens.Api/appsettings.json`; the back-end does not start without them.

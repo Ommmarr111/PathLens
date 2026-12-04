@@ -25,6 +25,16 @@ curl http://localhost:8081/products
 curl "http://localhost:3200/api/search?q=%7B%20resource.service.name%20%3D%20%22checkout%22%20%7D"
 ```
 
+And the back-end with its platform database (the real `/db/platform` scripts), reading those traces:
+
+```
+DEMO_DB_PASSWORD=<any> PLATFORM_DB_PASSWORD=<any> docker compose -f ops/tracing/compose.yaml \
+  -f ops/tracing/compose.checkout.yaml -f ops/tracing/compose.backend.yaml up -d --build
+curl http://localhost:8082/api/trace-records
+```
+
+Without Prometheus, `server_ms` is `source_unavailable` (C needs the hop probe latencies).
+
 ## Settings for checkout (V9)
 
 | Variable | Value |
