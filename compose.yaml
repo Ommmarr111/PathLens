@@ -1,7 +1,7 @@
 # PathLens: one `docker compose up` for the platform (Execution Plan DO-9, decisions.md D-025).
 # Built step by step. Now: OTel Collector, Tempo, the platform database (schema, seed, path
-# function) and the back-end. Added later: the lab with Prometheus (George, NW-3), the front-end
-# (FE-1), Grafana (DO-8a).
+# function), the back-end and Grafana (DO-8a). Added later: the lab with Prometheus (George, NW-3)
+# and the front-end (FE-1).
 #
 #   cp .env.example .env        # then set the passwords
 #   docker compose up -d --build
@@ -58,6 +58,24 @@ services:
         condition: service_started
     ports:
       - "${BACKEND_PORT:-8080}:8080"
+    networks: [management]
+    restart: unless-stopped
+
+  # Grafana as code (DO-8a, D-029): the Prometheus data source and the links dashboard load at start.
+  # Open http://localhost:${GRAFANA_PORT:-3000}, user admin, password GRAFANA_ADMIN_PASSWORD.
+  grafana:
+    image: grafana/grafana:13.3.1
+    environment:
+      PROMETHEUS_URL: ${PROMETHEUS_URL:?set PROMETHEUS_URL in .env}
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/etc/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
     networks: [management]
     restart: unless-stopped
 

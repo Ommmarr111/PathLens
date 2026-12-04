@@ -1,0 +1,15 @@
+# Prometheus data source (DO-8a). The URL comes from PROMETHEUS_URL in .env, the same address the
+# back-end uses. Prometheus itself comes with the lab Compose (George, NW-3).
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: ${PROMETHEUS_URL}
+    isDefault: true
+    editable: false
+    jsonData:
+      # The filtered set (router interfaces, qdisc, probes) is scraped every 1 s (Metrics.md R2).
+      timeInterval: 1s

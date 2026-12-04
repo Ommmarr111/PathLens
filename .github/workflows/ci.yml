@@ -103,7 +103,7 @@ jobs:
 
       - name: Database passwords for this run only
         run: |
-          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD; do
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
             password="$(openssl rand -hex 16)"
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
@@ -206,8 +206,9 @@ jobs:
       - name: Install PyYAML
         run: pip install PyYAML==6.0.2
 
-      # Includes the check that db/platform/002_seed.sql is what the generator makes from lab/topology.yaml.
-      - name: Seed generator tests
+      # Include the checks that db/platform/002_seed.sql and ops/grafana/dashboards/pathlens-links.json
+      # are what the generators make from lab/topology.yaml (and the metric catalogue).
+      - name: Generator tests (platform seed, Grafana dashboard)
         run: python3 -m unittest discover -s scripts/tests -v
 
       - uses: actions/setup-dotnet@v4
@@ -216,6 +217,67 @@ jobs:
 
       - name: Scaffolded DbContext is up to date
         run: .github/scripts/scaffold-platform-db.sh
+
+  grafana:
+    name: Grafana as code (real Prometheus)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE: docker compose --env-file .env.example
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyYAML
+        run: pip install PyYAML==6.0.2
+
+      - name: Grafana password for this run only
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "GRAFANA_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      # Stands in for the lab's exporters: the Metrics.md R2/R3 names and labels.
+      - name: Fake lab exporter
+        run: nohup python3 -I .github/scripts/fake-lab-exporter.py 9101 > "$RUNNER_TEMP/exporter.log" 2>&1 &
+
+      # Grafana from the top-level Compose, as in the demo; PROMETHEUS_URL = http://prometheus:9090 (.env.example).
+      - name: Start Grafana
+        run: $COMPOSE up -d grafana
+
+      - name: Start Prometheus on the management network
+        run: |
+          cat > "$RUNNER_TEMP/prometheus.yml" <<'YAML'
+          global:
+            scrape_interval: 1s
+          scrape_configs:
+            - job_name: fake-lab
+              static_configs:
+                - targets: ['host.docker.internal:9101']
+          YAML
+          docker run -d --name prometheus --network pathlens-management --network-alias prometheus \
+            --add-host=host.docker.internal:host-gateway -p 9090:9090 \
+            -v "$RUNNER_TEMP/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+            prom/prometheus:v3.13.5 --config.file=/etc/prometheus/prometheus.yml
+
+      - name: Data source, dashboard and every panel query
+        run: python3 -I .github/scripts/grafana-check.py
+
+      - name: Logs
+        if: always()
+        run: |
+          $COMPOSE logs --no-color grafana
+          docker logs prometheus 2>&1 | tail -n 30
+          cat "$RUNNER_TEMP/exporter.log"
+
+      - name: Stop
+        if: always()
+        run: |
+          docker rm -f prometheus || true
+          $COMPOSE down -v
 
   topology-yaml:
     name: yamllint topology.yaml
