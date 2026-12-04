@@ -36,8 +36,8 @@ overhead is a smaller share of it. If B then passes all five, B is enabled (T-17
 |---|---|---|---|
 | 1. DB spans `measured` | ≥ 95 % | 100 % (600 of 600) | yes |
 | 2. Logging overhead on median `client_ms` | ≤ 10 % | 19.5 % (median of phase medians 0.465 → 0.556 ms; pooled 19.8 %) | **no** |
-| 3. ≥ 60 min of log within the disk budget | budget | 244 MB at most (4 hourly files × 61 MB) | yes, with the assumed budget |
-| 4. Read 60 minutes of log | ≤ 1 s | 0.42 s for 62 MB | yes, at the assumed load |
+| 3. ≥ 60 min of log within the disk budget | 1 GiB (D-028) | 244 MB at most (4 hourly files × 61 MB) | yes |
+| 4. Read 60 minutes of log | ≤ 1 s | 0.42 s for 62 MB (5 calls per second, D-028) | yes |
 | 5. Mean of B against the `pg_stat_statements` mean | within 20 % | 0.0817 ms against 0.0747 ms: 9.5 % | yes |
 
 Phase medians of `client_ms`: logging off 0.547, 0.447, 0.453, 0.477 ms; logging on 0.668, 0.556,
@@ -50,17 +50,18 @@ Other numbers:
 - S4: 3,389 bytes of log per checkout call (6 lines), so 61 MB per hour at 5 calls per second.
 - S5: the read was timed in Python (one pass, JSON-parse only lines with a trace comment): 147 MB/s.
   The back-end reader would be C#; this is a conservative stand-in.
-- Criterion 3 holds up to 21 checkout calls per second, criterion 4 up to 11.9, with these assumptions.
+- Criterion 3 holds up to 21 checkout calls per second, criterion 4 up to 11.9.
 
-## Assumptions that need the team [Pending]
+## Demo load and disk budget (D-028)
 
-No document fixes these two numbers. The spike reports the highest load each criterion allows, so
-the result can be re-checked without a new run when they are fixed.
+No document fixed these two numbers; the spike first used them as assumptions, then they were
+agreed (D-028). The spike also reports the highest load each criterion allows, so a change can be
+checked without a new run.
 
-| Assumption | Value used | Who fixes it |
+| Number | Value | Status |
 |---|---|---|
-| Demo load | 5 `POST /checkout` per second | George (the `client` load generator) |
-| Disk budget for the database log | 1 GiB | Team |
+| Demo load | 5 `POST /checkout` per second | Agreed by Omar; George confirms the `client` load generator's rate |
+| Disk budget for the database log | 1 GiB | Agreed by Omar |
 
 ## How B was defined for the spike (D-027)
 
