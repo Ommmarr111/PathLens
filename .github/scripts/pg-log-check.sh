@@ -11,7 +11,7 @@ set -euo pipefail
 read -r -a compose <<< "$COMPOSE"
 
 db_sql() {
-  "${compose[@]}" exec -T database psql -U checkout -d checkout -Atc "$1"
+  "${compose[@]}" exec -T database-nolab psql -U checkout -d checkout -Atc "$1"
 }
 
 echo "== Demo database (V7)"

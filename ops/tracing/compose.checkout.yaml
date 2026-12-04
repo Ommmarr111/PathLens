@@ -1,11 +1,13 @@
-# Adds the checkout app and its demo database to the tracing stack, to see real checkout
-# spans in Tempo without the lab. Not the lab setup: in the lab, checkout runs at 10.0.5.10
-# and reaches the database at 10.0.6.10 through R2, R1 and R3 (Baseline §4.5).
-# The database service is named "database", the node ID, so server.address resolves through
-# the alias table like 10.0.6.10 does on the lab.
-# Both services are in the "no-lab" profile: they start only with --profile no-lab, so they never
-# run next to the lab's own checkout and database.
-#   DEMO_DB_PASSWORD=<any> docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml --profile no-lab up -d --build
+# Stand-ins for the lab's checkout and database, to run everything without the lab (CI, local runs).
+# Not the lab setup: in the lab, checkout runs at 10.0.5.10 and reaches the database at 10.0.6.10
+# through R2, R1 and R3 (Baseline §4.5).
+# The services are named checkout-nolab and database-nolab, so the lab's own services can use the
+# node IDs (D-031). The database answers to "database" on the management network (alias), the node
+# ID, so server.address resolves through the alias table like 10.0.6.10 does on the lab.
+# All services here are in the "no-lab" profile: never run them next to the lab ("lab" profile).
+# Paths are relative to the repository root (D-031). Normally started from /compose.yaml; alone:
+#   DEMO_DB_PASSWORD=<any> docker compose --project-directory . -f ops/tracing/compose.yaml \
+#     -f ops/tracing/compose.checkout.yaml --profile no-lab up -d --build
 
 services:
   # The log folder is a named volume, created owned by root. PostgreSQL runs as "postgres", so the
@@ -21,7 +23,7 @@ services:
   # Server settings for the BE-3 spike (DO-6, db/demo/README.md): pg_stat_statements, and a JSON
   # log that the back-end reads from the same volume, read-only. Statement logging is off unless
   # DEMO_DB_LOG_MIN_DURATION_MS=0 (spike step S2, and later only if B is chosen).
-  database:
+  database-nolab:
     profiles: [no-lab]
     image: postgres:17-alpine
     command:
@@ -55,7 +57,7 @@ services:
       POSTGRES_USER: checkout
       POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
     volumes:
-      - ../../db/demo/001_demo.sql:/docker-entrypoint-initdb.d/001_demo.sql:ro
+      - db/demo/001_demo.sql:/docker-entrypoint-initdb.d/001_demo.sql:ro
       - demo-db-log:/var/log/postgresql
     depends_on:
       database-log-init:
@@ -65,7 +67,9 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
-    networks: [management]
+    networks:
+      management:
+        aliases: [database]
 
   # Keeps the log at 2 to 3 hours (BE-3, criterion 3: at least 60 minutes within the disk budget):
   # deletes hourly files last written more than 125 minutes ago. Runs as the log files' owner.
@@ -81,15 +85,15 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  checkout:
+  checkout-nolab:
     profiles: [no-lab]
-    build: ../../demo/checkout
+    build: demo/checkout
     environment:
       ConnectionStrings__Demo: Host=database;Port=5432;Database=checkout;Username=checkout;Password=${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     depends_on:
-      database:
+      database-nolab:
         condition: service_healthy
       otel-collector:
         condition: service_started

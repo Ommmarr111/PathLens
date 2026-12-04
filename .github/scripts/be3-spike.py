@@ -15,7 +15,7 @@ of B against the pg_stat_statements mean). Prints a summary and writes all numbe
 criterion: the numbers decide, in /docs/be-3-server-ms.md.
 
 Usage:   python3 -I be3-spike.py <output folder>
-Env:     COMPOSE (docker compose command with --profile no-lab), TEMPO_URL, CHECKOUT_URL,
+Env:     COMPOSE (docker compose command with --profile no-lab), TEMPO_URL, CHECKOUT_URL, DB_SERVICE,
          DEMO_LOAD_RPS (assumed demo load, checkout requests per second),
          DISK_BUDGET_MB (assumed budget for the log volume)
 """
@@ -38,6 +38,8 @@ from datetime import datetime, timezone
 COMPOSE = shlex.split(os.environ["COMPOSE"])
 TEMPO = os.environ.get("TEMPO_URL", "http://localhost:3200")
 CHECKOUT = os.environ.get("CHECKOUT_URL", "http://localhost:8081")
+# Compose service of the demo database: database-nolab without the lab, database on the lab (D-031).
+DB_SERVICE = os.environ.get("DB_SERVICE", "database-nolab")
 DEMO_LOAD_RPS = float(os.environ.get("DEMO_LOAD_RPS", "5"))
 DISK_BUDGET_MB = float(os.environ.get("DISK_BUDGET_MB", "1024"))
 CALLS = 100
@@ -76,7 +78,7 @@ def compose(*args, env=None, capture=True):
 
 
 def db_sql(sql):
-    return compose("exec", "-T", "database", "psql", "-U", "checkout", "-d", "checkout", "-Atc", sql).strip()
+    return compose("exec", "-T", DB_SERVICE, "psql", "-U", "checkout", "-d", "checkout", "-Atc", sql).strip()
 
 
 def wait_for(what, check, timeout_s=180):
@@ -137,11 +139,11 @@ def log_time_ns(text):
 
 def fresh_database(log_min_ms):
     """Recreates only the demo database with the given log_min_duration_statement."""
-    compose("up", "-d", "--force-recreate", "--no-deps", "database",
+    compose("up", "-d", "--force-recreate", "--no-deps", DB_SERVICE,
             env={"DEMO_DB_LOG_MIN_DURATION_MS": str(log_min_ms)})
     wait_for("demo database", lambda: subprocess.run(
         # Over TCP: the image's init server listens on the socket only, so this waits for the real one.
-        COMPOSE + ["exec", "-T", "database", "pg_isready", "-h", "127.0.0.1", "-U", "checkout", "-d", "checkout"],
+        COMPOSE + ["exec", "-T", DB_SERVICE, "pg_isready", "-h", "127.0.0.1", "-U", "checkout", "-d", "checkout"],
         capture_output=True).returncode == 0)
     setting = db_sql("SHOW log_min_duration_statement;")
     expected = "-1" if log_min_ms < 0 else "0"
