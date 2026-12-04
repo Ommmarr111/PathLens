@@ -8,15 +8,56 @@
 #   DEMO_DB_PASSWORD=<any> docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml --profile no-lab up -d --build
 
 services:
+  # The log folder is a named volume, created owned by root. PostgreSQL runs as "postgres", so the
+  # folder is handed over first (like tempo-init), with the same image so the user name is right.
+  database-log-init:
+    profiles: [no-lab]
+    image: postgres:17-alpine
+    user: root
+    entrypoint: ["sh", "-c", "chown postgres:postgres /var/log/postgresql && chmod 755 /var/log/postgresql"]
+    volumes:
+      - demo-db-log:/var/log/postgresql
+
+  # Server settings for the BE-3 spike (DO-6, db/demo/README.md): pg_stat_statements, and a JSON
+  # log that the back-end reads from the same volume, read-only. Statement logging is off unless
+  # DEMO_DB_LOG_MIN_DURATION_MS=0 (spike step S2, and later only if B is chosen).
   database:
     profiles: [no-lab]
     image: postgres:17-alpine
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - logging_collector=on
+      - -c
+      - log_destination=jsonlog
+      - -c
+      - log_directory=/var/log/postgresql
+      - -c
+      - log_filename=postgresql-%H.log    # jsonlog writes postgresql-<hour>.json
+      - -c
+      - log_rotation_age=60               # a new file every hour
+      - -c
+      - log_rotation_size=0               # no size-based rotation
+      - -c
+      - log_truncate_on_rotation=on       # 24 hourly files, each overwritten the next day
+      - -c
+      - log_file_mode=0644                # the back-end runs as another user
+      - -c
+      - log_timezone=UTC
+      - -c
+      - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:--1}
     environment:
       POSTGRES_DB: checkout
       POSTGRES_USER: checkout
       POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
     volumes:
       - ../../db/demo/001_demo.sql:/docker-entrypoint-initdb.d/001_demo.sql:ro
+      - demo-db-log:/var/log/postgresql
+    depends_on:
+      database-log-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "checkout", "-d", "checkout"]
       interval: 2s
@@ -39,3 +80,7 @@ services:
     ports:
       - "8081:8080"
     networks: [management]
+
+volumes:
+  # PostgreSQL's JSON log (DO-6). Mounted read-only into the back-end by /compose.yaml.
+  demo-db-log:

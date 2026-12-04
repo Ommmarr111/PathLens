@@ -18,10 +18,10 @@ Update the row when the check is done. A different result changes configuration,
 | V11 | .NET 10 LTS and base image tags | Omar | Passed | .NET 10 is LTS, end of support Nov 14, 2028; latest patch 10.0.15 (official .NET support policy, checked Dec 3). `sdk:10.0.404-alpine3.24` and `aspnet:10.0.15-alpine3.24` pull, build and run in CI (run 47173929058) | 2026-12-03 |
 | V12 | Prometheus retention (7 days) | George | Not run | | |
 | V13 | Current span at the EF Core interceptor | Omar | Not run | | |
-| V14 | PostgreSQL jsonlog settings and fields | Omar, Ali | Not run | | |
+| V14 | PostgreSQL jsonlog settings and fields | Omar, Ali | Partly done | Settings in `db/demo/README.md` (D-026). Local PostgreSQL 16: file `postgresql-<hour>.json`, one JSON object per line; statement and duration are both in `message` (`duration: 10.630 ms  statement: /* pathlens trace_id=… span_id=… */ …`); `query_id` filled. Still to check: the same on `postgres:17-alpine` in CI, and on the lab database | 2026-12-04 |
 | V15 | pg_stat_statements available for the spike | Ali | Not run | | |
 | V16 | Tempo response for an unknown trace ID | Omar | Passed | `/api/v2/traces/<id>`: 200 with `{"trace":{},"metrics":{}}`. `/api/traces/<id>` (v1): 404 with an empty body. The back-end treats an empty trace or a 404 as `unknown_trace` (D-019) | 2026-12-03 |
 | V17 | Prometheus lookback and `timestamp()` behaviour | Omar | Partly done | On Prometheus 3.13.5 (CI): an instant query returns the evaluation time, not the sample time; `timestamp(up)` returns the real scrape time (D-022). Still to check on the lab: how long a stopped exporter's last value keeps being returned | 2026-12-03 |
 | V18 | What the DB CLIENT span covers | Omar | Not run | | |
-| V19 | Single host clock; jsonlog timestamp meaning and precision | Omar, Ali | Not run | | |
+| V19 | Single host clock; jsonlog timestamp meaning and precision | Omar, Ali | Partly done | `timestamp` has millisecond precision (`2026-12-04 17:21:24.614 UTC`, local PostgreSQL 16, `log_timezone=UTC`). Still to check during the spike: whether it is the end of the statement, and one clock on the lab host | 2026-12-04 |
 | V20 | One SQL statement per command in checkout | Omar | Not run | | |

@@ -96,6 +96,8 @@ jobs:
       # The top-level Compose (DO-9) with checkout and its database, as without the lab. No Prometheus here.
       COMPOSE: docker compose --env-file .env.example --profile no-lab
       PROMETHEUS_URL: http://prometheus.invalid
+      # Log every statement in the demo database's JSON log, so the DO-6 check can read one (BE-3 S2 setting).
+      DEMO_DB_LOG_MIN_DURATION_MS: '0'
     steps:
       - uses: actions/checkout@v4
 
@@ -116,6 +118,9 @@ jobs:
 
       - name: Requests reach Tempo as DB CLIENT spans
         run: python3 -I .github/scripts/trace-flow-check.py "$RUNNER_TEMP/tempo-replies"
+
+      - name: pg_stat_statements and the JSON log, read-only from the back-end (DO-6)
+        run: bash .github/scripts/pg-log-check.sh
 
       - name: The back-end's Tempo reader reads them (prints trace records)
         working-directory: backend
