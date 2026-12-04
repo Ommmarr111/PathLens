@@ -1,0 +1,68 @@
+# BE-3 spike (Baseline §7.3): measures option B (server_ms from PostgreSQL's JSON log) on the no-lab
+# Compose and prints the numbers for /docs/be-3-server-ms.md. A measurement, not a test: it fails
+# only when the run itself breaks. Runs when the spike script changes, or by hand.
+name: BE-3 spike
+
+on:
+  push:
+    branches: [omar]
+    paths:
+      - .github/scripts/be3-spike.py
+      - .github/workflows/be3-spike.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    name: BE-3 spike (S1 to S6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE: docker compose --env-file .env.example --profile no-lab
+      PROMETHEUS_URL: http://prometheus.invalid
+      DEMO_DB_LOG_MIN_DURATION_MS: '-1'
+      # Assumptions until the team fixes them (docs/be-3-server-ms.md): demo load and log disk budget.
+      DEMO_LOAD_RPS: '5'
+      DISK_BUDGET_MB: '1024'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Passwords for this run only
+        run: |
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
+
+      - name: Start the no-lab Compose (statement logging off)
+        run: $COMPOSE up -d --build
+
+      - name: Wait for checkout and Tempo
+        run: |
+          for _ in $(seq 1 90); do
+            curl -sf http://localhost:8081/health > /dev/null && curl -sf http://localhost:3200/ready > /dev/null && exit 0
+            sleep 2
+          done
+          exit 1
+
+      - name: Run the spike
+        run: python3 -I .github/scripts/be3-spike.py "$RUNNER_TEMP/be3"
+
+      - name: Keep the numbers and the S2 log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: be3-spike
+          path: ${{ runner.temp }}/be3
+          if-no-files-found: ignore
+
+      - name: Service logs
+        if: failure()
+        run: $COMPOSE logs --no-color
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v
