@@ -14,13 +14,13 @@ Both run on the `pathlens-management` network, which is not part of the topology
 From the repository root:
 
 ```
-docker compose -f ops/tracing/compose.yaml up -d
+docker compose --project-directory . -f ops/tracing/compose.yaml up -d
 ```
 
 With the checkout app and its demo database, to see real checkout spans without the lab:
 
 ```
-DEMO_DB_PASSWORD=<any> docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml --profile no-lab up -d --build
+DEMO_DB_PASSWORD=<any> docker compose --project-directory . -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml --profile no-lab up -d --build
 curl http://localhost:8081/products
 curl "http://localhost:3200/api/search?q=%7B%20resource.service.name%20%3D%20%22checkout%22%20%7D"
 ```

@@ -4,18 +4,26 @@
 # and the front-end (FE-1).
 #
 #   cp .env.example .env        # then set the passwords
-#   docker compose up -d --build
-#   docker compose --profile no-lab up -d --build    # also checkout and its database, without the lab
+#   docker compose --profile no-lab up -d --build    # without the lab: stand-ins for checkout and its database
+#   docker compose --profile lab up -d --build       # with the lab, once lab/compose.yaml exists (D-031)
+# Never both profiles at once.
 #
 # Every image is pinned (Baseline §4.6). Secrets come only from .env, which is not committed.
 
 name: pathlens
 
 include:
-  # Collector and Tempo (DO-4, D-018), plus checkout and its database in the no-lab profile.
+  # One merged model, so every file shares the management network and the demo-db-log volume.
+  # All paths in these files are relative to the repository root (D-031).
   - path:
+      # Collector and Tempo (DO-4, D-018).
       - ops/tracing/compose.yaml
+      # Stand-ins for checkout and its database, profile "no-lab" (checkout-nolab, database-nolab).
       - ops/tracing/compose.checkout.yaml
+      # The lab (George, NW-3) is added here as lab/compose.yaml, every service in profile "lab":
+      # routers, client, checkout, database, dns, exporters, probes and Prometheus (D-031,
+      # docs/team-handoff.md §4).
+    project_directory: .
 
 services:
   platform-db:

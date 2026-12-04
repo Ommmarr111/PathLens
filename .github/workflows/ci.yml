@@ -308,8 +308,8 @@ jobs:
         env:
           DEMO_DB_PASSWORD: placeholder-for-config-check
         run: |
-          docker compose -f ops/tracing/compose.yaml config --quiet
-          docker compose -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml --profile no-lab config --quiet
+          docker compose --project-directory . -f ops/tracing/compose.yaml config --quiet
+          docker compose --project-directory . -f ops/tracing/compose.yaml -f ops/tracing/compose.checkout.yaml --profile no-lab config --quiet
 
       # .env.example must hold every variable /compose.yaml needs.
       - name: Validate /compose.yaml with .env.example

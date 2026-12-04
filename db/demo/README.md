@@ -15,7 +15,7 @@ The test `DemoDatabaseScriptTests` (back-end integration tests) runs the script 
 ## Server settings for the database-time spike (DO-6, decisions.md D-026)
 
 These are PostgreSQL server settings, not SQL in the script. In the no-lab Compose they are set on the
-`database` service in `ops/tracing/compose.checkout.yaml`; the lab's database needs the same settings
+`database-nolab` service in `ops/tracing/compose.checkout.yaml`; the lab's database needs the same settings
 (George, with the lab Compose). Checked with real log lines on PostgreSQL 16 (local) and on the
 `postgres:17-alpine` image in the CI job "Trace flow" (`.github/scripts/pg-log-check.sh`).
 
@@ -33,7 +33,7 @@ These are PostgreSQL server settings, not SQL in the script. In the no-lab Compo
 | `log_min_duration_statement` | `${DEMO_DB_LOG_MIN_DURATION_MS}`, default `-1` (off) | `0` logs every statement with its duration (Proposal §7.1). BE-3 kept C (D-027), so it stays off; `0` only for a spike re-run. The CI check sets `0` |
 
 To switch statement logging on or off: set `DEMO_DB_LOG_MIN_DURATION_MS` in `.env`, then
-`docker compose --profile no-lab up -d database`. The container is recreated, so the demo data starts
+`docker compose --profile no-lab up -d database-nolab`. The container is recreated, so the demo data starts
 again from `001_demo.sql`; the log volume is kept.
 
 What a real checkout log line looks like (`postgres:17-alpine`, PostgreSQL 17.12, CI run 47386392661, one line):
@@ -49,6 +49,6 @@ Notes for T-17b (only if BE-3 passes):
 - `pg_stat_statements` keeps the first statement text it saw, trace comment included, but groups all calls of the same statement in one row.
 - `timestamp` has millisecond precision, so the "inside the span" check (Baseline §7.3, check 3) has a 1 ms tolerance (V19).
 - `query_id` is filled because `pg_stat_statements` is loaded; it can join a log line to its `pg_stat_statements` row.
-- `docker compose logs database` shows almost nothing: after start-up the server writes only to the JSON log.
+- `docker compose logs database-nolab` shows almost nothing: after start-up the server writes only to the JSON log.
 
 The checkout app connects to `10.0.6.10` so that database traffic crosses R2, R1 and R3 (Baseline §4.5).

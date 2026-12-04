@@ -103,6 +103,7 @@ These definitions apply if the lab re-run enables B.
 
 ## Re-running on the lab
 
-The same script runs against any Compose that has services `database`, `checkout` and `backend`,
+The same script runs against any Compose that has a database service (`DB_SERVICE`, default
+`database-nolab`; `database` on the lab), checkout and `backend`,
 the volume mounted at `/pg-log` and Tempo: set `COMPOSE`, `CHECKOUT_URL` and `TEMPO_URL`. On the lab
 the database settings in `db/demo/README.md` must be applied to the lab's database first (George).
