@@ -57,7 +57,7 @@ services:
       POSTGRES_USER: checkout
       POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
     volumes:
-      - db/demo/001_demo.sql:/docker-entrypoint-initdb.d/001_demo.sql:ro
+      - ./db/demo/001_demo.sql:/docker-entrypoint-initdb.d/001_demo.sql:ro
       - demo-db-log:/var/log/postgresql
     depends_on:
       database-log-init:
@@ -87,7 +87,7 @@ services:
 
   checkout-nolab:
     profiles: [no-lab]
-    build: demo/checkout
+    build: ./demo/checkout
     environment:
       ConnectionStrings__Demo: Host=database;Port=5432;Database=checkout;Username=checkout;Password=${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
