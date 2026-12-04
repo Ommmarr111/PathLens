@@ -9,6 +9,7 @@ on:
     paths:
       - .github/scripts/be3-spike.py
       - .github/workflows/be3-spike.yml
+      - ops/tracing/compose.checkout.yaml
   workflow_dispatch:
 
 permissions:

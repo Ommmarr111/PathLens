@@ -41,11 +41,13 @@ services:
       - -c
       - log_rotation_size=0               # no size-based rotation
       - -c
-      - log_truncate_on_rotation=on       # 24 hourly files, each overwritten the next day
+      - log_truncate_on_rotation=on       # a file name comes back the next day: start it empty
       - -c
       - log_file_mode=0644                # the back-end runs as another user
       - -c
       - log_timezone=UTC
+      - -c
+      - log_parameter_max_length=0        # no parameter values in the log: smaller, and no order data
       - -c
       - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:--1}
     environment:
@@ -64,6 +66,20 @@ services:
       timeout: 3s
       retries: 30
     networks: [management]
+
+  # Keeps the log at 2 to 3 hours (BE-3, criterion 3: at least 60 minutes within the disk budget):
+  # deletes hourly files last written more than 125 minutes ago. Runs as the log files' owner.
+  database-log-cleanup:
+    profiles: [no-lab]
+    image: busybox:1.37.0
+    user: "70:70"
+    entrypoint: ["sh", "-c", "while true; do find /var/log/postgresql -name 'postgresql-*' -mmin +125 -delete; sleep 300; done"]
+    volumes:
+      - demo-db-log:/var/log/postgresql
+    depends_on:
+      database-log-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
 
   checkout:
     profiles: [no-lab]

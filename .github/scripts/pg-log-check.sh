@@ -36,6 +36,18 @@ fi
 echo "== Log settings in effect"
 db_sql "SELECT name, setting FROM pg_settings WHERE name IN ('logging_collector', 'log_destination', 'log_directory', 'log_filename', 'log_rotation_age', 'log_rotation_size', 'log_truncate_on_rotation', 'log_file_mode', 'log_timezone', 'log_min_duration_statement') ORDER BY name;"
 
+echo "== The cleanup deletes log files last written more than 125 minutes ago, and keeps newer ones"
+"${compose[@]}" exec -T database-log-cleanup sh -c '
+  d=/var/log/postgresql
+  touch -t 200001010000 $d/postgresql-old-test.json
+  touch $d/postgresql-new-test.json
+  find $d -name "postgresql-*" -mmin +125 -delete
+  if [ -e $d/postgresql-old-test.json ]; then echo "FAIL: old file kept" >&2; exit 1; fi
+  if [ ! -e $d/postgresql-new-test.json ]; then echo "FAIL: new file deleted" >&2; exit 1; fi
+  rm $d/postgresql-new-test.json
+  echo "old file deleted, new file kept"
+'
+
 echo "== The back-end sees the log folder"
 "${compose[@]}" exec -T backend sh -c 'id; ls -l /pg-log'
 

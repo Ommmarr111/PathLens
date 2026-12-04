@@ -2,13 +2,13 @@
 
 Runs on the no-lab Compose (checkout, its demo database, Collector, Tempo, back-end), already up
 with statement logging off. Phases, each a fresh demo database and 100 POST /checkout calls
-after a warm-up:
+after a warm-up, alternating so that drift on the runner cancels out:
 
-  S1a  logging off   baseline client_ms
-  S2   logging on    client_ms with logging, log lines, pg_stat_statements
-  S1b  logging off   baseline again, so drift on the runner shows up (S1a and S1b bracket S2)
+  S1  logging off   baseline client_ms                                      (ROUNDS + 1 phases)
+  S2  logging on    client_ms with logging, log lines, pg_stat_statements   (ROUNDS phases)
 
-Then S3 (match every S2 DB span to its log lines and run the four timing checks), S4 (log bytes
+Order: S1, S2, S1, S2, ... S1. Overhead = median of the S2 phase medians against the median of
+the S1 phase medians. Then S3 (match every S2 DB span to its log lines and run the four timing checks), S4 (log bytes
 per checkout request), S5 (time to read 60 minutes of log at the assumed demo load) and S6 (mean
 of B against the pg_stat_statements mean). Prints a summary and writes all numbers to
 <out>/be3-results.json. Exits non-zero only when the run itself breaks, not when B fails a
@@ -41,6 +41,7 @@ CHECKOUT = os.environ.get("CHECKOUT_URL", "http://localhost:8081")
 DEMO_LOAD_RPS = float(os.environ.get("DEMO_LOAD_RPS", "5"))
 DISK_BUDGET_MB = float(os.environ.get("DISK_BUDGET_MB", "1024"))
 CALLS = 100
+ROUNDS = int(os.environ.get("ROUNDS", "3"))
 WARMUP = 30
 PRECISION_MS = 1.0  # jsonlog timestamps have millisecond precision (V19)
 OUT = pathlib.Path(sys.argv[1])
@@ -291,54 +292,64 @@ def read_time(lines, bytes_per_request):
 
 
 def main():
-    phases = [phase("S1a", -1), phase("S2", 0), phase("S1b", -1)]
-    s1a, s2, s1b = phases
-    baseline = statistics.mean([s1a["median_client_ms"], s1b["median_client_ms"]])
-    overhead_pct = (s2["median_client_ms"] - baseline) / baseline * 100
+    phases = [phase("S1-1", -1)]
+    for i in range(1, ROUNDS + 1):
+        phases += [phase(f"S2-{i}", 0), phase(f"S1-{i + 1}", -1)]
+    off = [p for p in phases if p["pgss"] is None]
+    on = [p for p in phases if p["pgss"] is not None]
+    baseline = statistics.median(p["median_client_ms"] for p in off)
+    with_logging = statistics.median(p["median_client_ms"] for p in on)
+    overhead_pct = (with_logging - baseline) / baseline * 100
+    pooled_off = statistics.median(s["client_ms"] for p in off for s in p["spans"])
+    pooled_on = statistics.median(s["client_ms"] for p in on for s in p["spans"])
 
+    on_spans = [s for p in on for s in p["spans"]]
     lines = read_log()
-    results, steps = match(s2["spans"], lines)
+    results, steps = match(on_spans, lines)
     measured = [r for r in results if r["status"] == "measured"]
     match_pct = len(measured) / len(results) * 100
 
-    run_keys = {(s["trace_id"], s["span_id"]) for s in s2["spans"]}
+    run_keys = {(s["trace_id"], s["span_id"]) for s in on_spans}
     run_bytes = sum(f["bytes"] for k, v in steps.items() if k in run_keys for f in v)
-    bytes_per_request = run_bytes / CALLS
+    bytes_per_request = run_bytes / (CALLS * len(on))
     mb_per_hour = bytes_per_request * DEMO_LOAD_RPS * 3600 / 1e6
-    files_kept_mb = mb_per_hour * 24  # 24 hourly files (D-026)
-    max_rps_budget = DISK_BUDGET_MB * 1e6 / (bytes_per_request * 3600 * 24)
+    # database-log-cleanup keeps at most 4 hourly files: the current one and 3 finished ones (D-026).
+    files_kept_mb = mb_per_hour * 4
+    max_rps_budget = DISK_BUDGET_MB * 1e6 / (bytes_per_request * 3600 * 4)
     s5 = read_time([line for line in lines if line.strip()], bytes_per_request)
     max_rps_read = DEMO_LOAD_RPS / s5["seconds"]
 
     b_mean_execute = statistics.mean(r["server_ms_execute"] for r in measured) if measured else None
     b_mean_sum = statistics.mean(r["server_ms_sum"] for r in measured) if measured else None
-    pgss_mean = s2["pgss"]["mean_exec_ms"]
+    pgss_calls = sum(p["pgss"]["calls"] for p in on)
+    pgss_mean = sum(p["pgss"]["mean_exec_ms"] * p["pgss"]["calls"] for p in on) / pgss_calls
     agreement_pct = abs(b_mean_execute - pgss_mean) / pgss_mean * 100 if measured else None
 
-    statuses = {}
+    statuses, shapes = {}, {}
     for r in results:
         statuses[r["status"]] = statuses.get(r["status"], 0) + 1
-    shapes = {}
-    for r in results:
         shape = "+".join(r["steps"]) or "none"
         shapes[shape] = shapes.get(shape, 0) + 1
 
     summary = {
-        "calls_per_phase": CALLS, "db_spans_per_phase": 2 * CALLS,
+        "calls_per_phase": CALLS, "db_spans_per_phase": 2 * CALLS, "rounds": ROUNDS,
         "assumptions": {"demo_load_rps": DEMO_LOAD_RPS, "disk_budget_mb": DISK_BUDGET_MB},
-        "S1a_median_client_ms": s1a["median_client_ms"], "S1b_median_client_ms": s1b["median_client_ms"],
-        "S2_median_client_ms": s2["median_client_ms"],
+        "S1_phase_medians_client_ms": [p["median_client_ms"] for p in off],
+        "S2_phase_medians_client_ms": [p["median_client_ms"] for p in on],
+        "S1_median_of_medians": baseline, "S2_median_of_medians": with_logging,
+        "S1_pooled_median": pooled_off, "S2_pooled_median": pooled_on,
         "C2_logging_overhead_pct": overhead_pct, "C2_pass": overhead_pct <= 10,
+        "C2_pooled_overhead_pct": (pooled_on - pooled_off) / pooled_off * 100,
         "S3_statuses": statuses, "S3_log_line_shapes": shapes,
         "C1_measured_pct": match_pct, "C1_pass": match_pct >= 95,
         "S4_bytes_per_checkout_request": bytes_per_request, "S4_mb_per_hour": mb_per_hour,
-        "S4_mb_for_24_hourly_files": files_kept_mb, "C3_pass": files_kept_mb <= DISK_BUDGET_MB,
+        "S4_mb_kept_max_4_files": files_kept_mb, "C3_pass": files_kept_mb <= DISK_BUDGET_MB,
         "C3_max_rps_within_budget": max_rps_budget,
         "S5_hour_file_mb": s5["bytes"] / 1e6, "S5_read_seconds": s5["seconds"],
         "S5_read_mb_per_s": s5["mb_per_s"], "C4_pass": s5["seconds"] <= 1.0,
         "C4_max_rps_for_1s_read": max_rps_read,
         "S6_B_mean_execute_ms": b_mean_execute, "S6_B_mean_parse_bind_execute_ms": b_mean_sum,
-        "S6_pg_stat_statements_mean_exec_ms": pgss_mean, "S6_pg_stat_statements_calls": s2["pgss"]["calls"],
+        "S6_pg_stat_statements_mean_exec_ms": pgss_mean, "S6_pg_stat_statements_calls": pgss_calls,
         "C5_difference_pct": agreement_pct, "C5_pass": agreement_pct is not None and agreement_pct <= 20,
         "B_mean_client_ms_measured": statistics.mean(r["client_ms"] for r in measured) if measured else None,
     }
