@@ -43,7 +43,7 @@ What a real checkout log line looks like (`postgres:17-alpine`, PostgreSQL 17.12
 
 Notes for T-17b (only if BE-3 passes):
 
-- There is no separate statement or duration key: both are in `message`. checkout uses Npgsql's extended protocol, so the line reads `duration: <ms> ms  execute <unnamed>: <SQL>` (a simple query from `psql` reads `statement:` instead), and the trace comment is at the start of the SQL. The CI check prints every line of one span, to show whether parse and bind are logged as separate lines too (open for the spike).
+- There is no separate statement or duration key: both are in `message`. checkout uses Npgsql's extended protocol, so the line reads `duration: <ms> ms  execute <unnamed>: <SQL>` (a simple query from `psql` reads `statement:` instead), and the trace comment is at the start of the SQL. **Each checkout statement gives three lines with the same trace comment: `parse`, `bind` and `execute`, each with its own duration** (CI run 47387015027: 0.158, 0.032 and 0.145 ms, all three stamped `17:27:39.057`). Baseline §7.3 check 2 expects exactly one entry per span, so the spike (BE-3) must decide what B counts as `server_ms` (only `execute`, or the sum of the three) before T-17b. Open question, not decided here.
 - `detail` holds the parameter values. Fine for demo data; keep in mind before pointing this at real data.
 - `pg_stat_statements` keeps the first statement text it saw, trace comment included, but groups all calls of the same statement in one row.
 - `timestamp` has millisecond precision, so the "inside the span" check (Baseline §7.3, check 3) has a 1 ms tolerance (V19).
