@@ -9,3 +9,15 @@ Python helper scripts only, never a runtime service (Execution Plan §3).
 | synthetic span generator | Test spans for Tempo (not needed so far: CI uses real checkout spans) | — |
 
 Needs PyYAML (`pip install PyYAML==6.0.2`).
+
+## grafana_dashboard.py
+
+Generates the Grafana links dashboard (`ops/grafana/dashboards/pathlens-links.json`) from `lab/topology.yaml`
+and `backend/config/metric-catalog.json` (DO-8a, decisions.md D-029). See `ops/grafana/README.md`.
+
+```bash
+python3 scripts/grafana_dashboard.py lab/topology.yaml backend/config/metric-catalog.json \
+  > ops/grafana/dashboards/pathlens-links.json
+```
+
+Tests: `scripts/tests/test_grafana_dashboard.py` (same command as above for all script tests).

@@ -1,0 +1,14 @@
+# Dashboards as code (DO-8a): every JSON file in ops/grafana/dashboards, read-only in Grafana.
+# Change a dashboard by changing its generator (scripts/grafana_dashboard.py), not in the UI.
+apiVersion: 1
+
+providers:
+  - name: pathlens
+    orgId: 1
+    folder: PathLens
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards
