@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router'
-import { PAGES } from '../pages.js'
+import { NAV } from '../nav.js'
 import Logo from './Logo.jsx'
 
 function Item({ page }) {
@@ -30,13 +30,13 @@ export default function Sidebar() {
       </div>
       <nav aria-label="Pages">
         <ul className="flex flex-wrap gap-1 md:flex-col">
-          {PAGES.filter((p) => !p.phase2).map((p) => (
+          {NAV.filter((p) => !p.phase2).map((p) => (
             <Item key={p.path} page={p} />
           ))}
         </ul>
         <p className="mt-4 mb-1 px-3 text-xs font-medium tracking-wide text-muted uppercase">Phase 2</p>
         <ul className="flex flex-wrap gap-1 md:flex-col">
-          {PAGES.filter((p) => p.phase2).map((p) => (
+          {NAV.filter((p) => p.phase2).map((p) => (
             <Item key={p.path} page={p} />
           ))}
         </ul>
