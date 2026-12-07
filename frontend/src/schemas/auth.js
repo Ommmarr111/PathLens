@@ -1,15 +1,29 @@
 import { z } from 'zod'
 
-// LoginRequest in the contract: username and password, both required, at least 1 character.
+// People sign in and register with their email.
+const email = z.string().trim().min(1, 'Enter your email').pipe(z.email('Enter a valid email address'))
+
+// LoginRequest in the contract is { username, password }, both non-empty strings. The email is sent
+// as `username` (see pages/auth/LoginPage.jsx), so the contract does not change.
 export const loginSchema = z.object({
-  username: z.string().min(1, 'Enter your username'),
+  email,
   password: z.string().min(1, 'Enter your password'),
 })
 
-// Register is not in the contract yet (see src/api/auth.js). Same fields as LoginRequest, plus a
-// confirmation that stays in the browser. Add the real rules when the auth back-end defines them.
-export const registerSchema = loginSchema
-  .extend({ confirmPassword: z.string().min(1, 'Repeat your password') })
+// Register is not in the contract yet (see src/api/auth.js). Placeholder rules until the auth
+// back-end defines them: names 1 to 50 characters, a standard email format check. The
+// confirmation stays in the browser.
+const name = (what) =>
+  z.string().trim().min(1, `Enter your ${what}`).max(50, `Use at most 50 characters`)
+
+export const registerSchema = z
+  .object({
+    firstName: name('first name'),
+    lastName: name('last name'),
+    email,
+    password: z.string().min(1, 'Enter a password'),
+    confirmPassword: z.string().min(1, 'Confirm your password'),
+  })
   .refine((v) => v.password === v.confirmPassword, {
     message: 'Passwords do not match',
     path: ['confirmPassword'],

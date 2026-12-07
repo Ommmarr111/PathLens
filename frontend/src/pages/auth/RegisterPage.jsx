@@ -9,7 +9,7 @@ import { fieldErrors, registerSchema } from '../../schemas/auth.js'
 
 export default function RegisterPage() {
   const { signIn } = useAuth()
-  const [form, setForm] = useState({ username: '', password: '', confirmPassword: '' })
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', confirmPassword: '' })
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -25,9 +25,9 @@ export default function RegisterPage() {
     setBusy(true)
     try {
       // Placeholder request (src/api/auth.js): always succeeds until the real endpoint exists.
-      const { username, password } = result.data
+      const { firstName, lastName, email, password } = result.data
       // Once signed in, PublicOnly (auth/guards.jsx) opens Overview.
-      signIn(await register({ username, password }))
+      signIn(await register({ first_name: firstName, last_name: lastName, email, password }))
     } catch (error) {
       setFormError(authErrorMessage(error))
       setBusy(false)
@@ -47,10 +47,14 @@ export default function RegisterPage() {
       }
     >
       <form onSubmit={onSubmit} noValidate className="space-y-4">
-        <TextField label="Username" name="username" autoComplete="username" value={form.username} onChange={onChange} error={errors.username} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField label="First name" name="firstName" autoComplete="given-name" value={form.firstName} onChange={onChange} error={errors.firstName} />
+          <TextField label="Last name" name="lastName" autoComplete="family-name" value={form.lastName} onChange={onChange} error={errors.lastName} />
+        </div>
+        <TextField label="Email" name="email" type="email" autoComplete="email" value={form.email} onChange={onChange} error={errors.email} />
         <TextField label="Password" name="password" type="password" autoComplete="new-password" value={form.password} onChange={onChange} error={errors.password} />
         <TextField
-          label="Repeat password"
+          label="Confirm Password"
           name="confirmPassword"
           type="password"
           autoComplete="new-password"

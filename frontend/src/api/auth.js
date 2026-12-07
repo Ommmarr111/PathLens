@@ -3,20 +3,24 @@
 // the network and it always succeeds, answering in the LoginResponse shape.
 // When the real endpoint exists: add it to the contract, run "npm run api:gen", and call the
 // generated function instead of this one.
+//
+// Request body sent now (a proposal for the contract, snake_case like the rest of it):
+//   { first_name, last_name, email, password }
 import { api, toApiError } from './http.js'
 
 export const REGISTER_PATH = '/api/auth/register'
 
 async function fakeRegisterAdapter(config) {
-  const { username } = JSON.parse(config.data)
+  const { email } = JSON.parse(config.data)
   return {
     status: 201,
     statusText: 'Created',
     headers: { 'content-type': 'application/json' },
     config,
     request: {},
-    // Roles are equal for now, so the placeholder gives every new user "viewer".
-    data: { access_token: 'fake-register-token', token_type: 'stub', user: { username, role: 'viewer' } },
+    // The contract's User has only { username, role }, so the placeholder puts the email in
+    // username. Roles are equal for now, so every new user gets "viewer".
+    data: { access_token: 'fake-register-token', token_type: 'stub', user: { username: email, role: 'viewer' } },
   }
 }
 

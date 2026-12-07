@@ -30,3 +30,34 @@
     @apply bg-background font-sans text-text antialiased;
   }
 }
+
+/* NotFound page: the cat rides across the stage (pages/NotFoundPage.jsx).
+   Only transforms are animated, so the browser does not re-lay out the page each frame.
+   The sprite is 38.1% of the stage wide: it starts just off the left edge and ends just off the
+   right edge. The wheel period matches the ride speed, so the wheels roll without slipping:
+   1.381 stage widths in 9 s, wheel circumference 0.2518 stage widths -> 1.64 s per turn. */
+@keyframes nf-ride {
+  from { transform: translateX(-38.1%); }
+  to { transform: translateX(100%); }
+}
+@keyframes nf-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes nf-tail {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(6deg); }
+}
+@keyframes nf-scarf {
+  from { transform: rotate(-4deg) scaleY(1.04); }
+  to { transform: rotate(3deg) scaleY(0.9); }
+}
+.nf-ride { animation: nf-ride 9s linear infinite; }
+.nf-wheel { animation: nf-spin 1.64s linear infinite; }
+.nf-tail { animation: nf-tail 0.9s ease-in-out infinite alternate; }
+.nf-scarf { animation: nf-scarf 0.3s ease-in-out infinite alternate; }
+
+/* "Reduce motion" in the operating system: the cat stands still in the middle. */
+@media (prefers-reduced-motion: reduce) {
+  .nf-ride, .nf-wheel, .nf-tail, .nf-scarf { animation: none; }
+  .nf-ride { transform: translateX(31%); }
+}

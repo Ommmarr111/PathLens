@@ -9,7 +9,7 @@ import { fieldErrors, loginSchema } from '../../schemas/auth.js'
 
 export default function LoginPage() {
   const { signIn } = useAuth()
-  const [form, setForm] = useState({ username: '', password: '' })
+  const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -24,9 +24,11 @@ export default function LoginPage() {
     if (!result.success) return
     setBusy(true)
     try {
-      // POST /api/auth/login (contract: LoginRequest -> LoginResponse). Once signed in, PublicOnly
-      // (auth/guards.jsx) sends the user back to the page they asked for.
-      signIn(await login(result.data))
+      // POST /api/auth/login (contract: LoginRequest -> LoginResponse). The email goes in the
+      // contract's `username` field. Once signed in, PublicOnly (auth/guards.jsx) sends the user
+      // back to the page they asked for.
+      const { email, password } = result.data
+      signIn(await login({ username: email, password }))
     } catch (error) {
       setFormError(authErrorMessage(error))
       setBusy(false)
@@ -46,7 +48,7 @@ export default function LoginPage() {
       }
     >
       <form onSubmit={onSubmit} noValidate className="space-y-4">
-        <TextField label="Username" name="username" autoComplete="username" value={form.username} onChange={onChange} error={errors.username} />
+        <TextField label="Email" name="email" type="email" autoComplete="email" value={form.email} onChange={onChange} error={errors.email} />
         <TextField label="Password" name="password" type="password" autoComplete="current-password" value={form.password} onChange={onChange} error={errors.password} />
         {formError && (
           <p role="alert" className="text-sm text-status-critical">

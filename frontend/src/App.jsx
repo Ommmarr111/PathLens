@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { MotionConfig } from 'motion/react'
+import { useAuth } from './auth/auth.js'
 import AuthProvider from './auth/AuthProvider.jsx'
 import { PublicOnly, RequireAuth } from './auth/guards.jsx'
 import EmptyState from './components/EmptyState.jsx'
@@ -7,17 +9,33 @@ import Layout from './components/Layout.jsx'
 import { NAV } from './nav.js'
 import LoginPage from './pages/auth/LoginPage.jsx'
 import RegisterPage from './pages/auth/RegisterPage.jsx'
+import NotFoundPage from './pages/NotFoundPage.jsx'
 import OverviewPage from './pages/OverviewPage.jsx'
 import TopologyPage from './pages/TopologyPage.jsx'
 import TracesPage from './pages/TracesPage.jsx'
 
 const PHASE1_PAGES = { overview: <OverviewPage />, topology: <TopologyPage />, traces: <TracesPage /> }
 
+// Unknown addresses: inside the dashboard when signed in, on their own page when signed out
+// (instead of sending a signed-out visitor to Login for a page that does not exist).
+function NotFound() {
+  const { user } = useAuth()
+  useEffect(() => {
+    if (!user) document.title = 'Not found · PathLens'
+  }, [user])
+  if (user) return <Layout><NotFoundPage /></Layout>
+  return (
+    <main className="flex min-h-screen items-center p-6">
+      <NotFoundPage />
+    </main>
+  )
+}
+
 const router = createBrowserRouter([
   // Public: only when signed out.
   { path: '/login', element: <PublicOnly><LoginPage /></PublicOnly> },
   { path: '/register', element: <PublicOnly><RegisterPage /></PublicOnly> },
-  // Everything else needs a signed-in user.
+  // The dashboard pages need a signed-in user.
   {
     path: '/',
     element: <RequireAuth><Layout /></RequireAuth>,
@@ -28,13 +46,10 @@ const router = createBrowserRouter([
         handle: { title: page.label },
         element: PHASE1_PAGES[page.path] ?? <EmptyState title="Coming in Phase 2" text={page.phase2} />,
       })),
-      {
-        path: '*',
-        handle: { title: 'Not found' },
-        element: <EmptyState title="Page not found" text="Choose a page from the menu." />,
-      },
     ],
   },
+  // Any other address.
+  { path: '*', handle: { title: 'Not found' }, element: <NotFound /> },
 ])
 
 export default function App() {

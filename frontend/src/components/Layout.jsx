@@ -4,7 +4,9 @@ import { motion } from 'motion/react'
 import Sidebar from './Sidebar.jsx'
 import TopBar from './TopBar.jsx'
 
-export default function Layout() {
+// The dashboard frame. Pages come from the router (<Outlet />), or as children for the NotFound
+// route, which lives outside the guarded routes (see App.jsx).
+export default function Layout({ children }) {
   const { pathname } = useLocation()
   const title = useMatches().findLast((m) => m.handle?.title)?.handle.title ?? ''
 
@@ -25,7 +27,7 @@ export default function Layout() {
           transition={{ duration: 0.15 }}
           className="flex-1 p-6"
         >
-          <Outlet />
+          {children ?? <Outlet />}
         </motion.main>
       </div>
     </div>
