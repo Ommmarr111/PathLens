@@ -101,6 +101,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Create management network
+        run: docker network create pathlens-management
+
       - name: Database passwords for this run only
         run: |
           for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
@@ -235,6 +238,9 @@ jobs:
 
       - name: Install PyYAML
         run: pip install PyYAML==6.0.2
+
+      - name: Create management network
+        run: docker network create pathlens-management
 
       - name: Grafana password for this run only
         run: |
