@@ -1,183 +1,136 @@
+# The lab (NW-3, NW-4, NW-8a/b). Joins /compose.yaml through `include` (D-031), so:
+#   - every service is in profile "lab": docker compose --profile lab up -d --build
+#   - paths are relative to the repository root and start with ./
+#   - the management network comes from ops/tracing/compose.yaml; it is not declared here
+# Node, interface and IP names follow lab/topology.yaml (fixed). scripts/tests/test_lab_compose.py
+# checks interfaces, IPs and shaping rates against it.
+
+x-lab-node: &lab-node
+  profiles: ["lab"]
+  image: nicolaka/netshoot:v0.17
+  restart: unless-stopped
+  cap_add:
+    - NET_ADMIN
+    - NET_RAW
+  volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+  # Shaping (NW-4) and static routes (NW-3) at start, then stay up.
+  command: ["sh", "-c", "sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && exec sleep infinity"]
+
+x-router: &router
+  <<: *lab-node
+  sysctls:
+    net.ipv4.ip_forward: "1"
+
+# Exporters share their router's network namespace, so they see its interfaces.
+x-node-exporter: &node-exporter
+  profiles: ["lab"]
+  image: prom/node-exporter:v1.9.1
+  restart: unless-stopped
+  # qdisc collector is off by default; it reports root qdiscs as node_qdisc_drops_total{device,kind} (V5).
+  command: ["--collector.qdisc"]
+
+x-blackbox: &blackbox
+  profiles: ["lab"]
+  image: prom/blackbox-exporter:v0.30.0
+  restart: unless-stopped
+  cap_add:
+    - NET_RAW
+  volumes:
+    - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+  command: ["--config.file=/etc/blackbox/blackbox.yml"]
+
 services:
-  R1:
+  # One-shot: lets routed lab traffic cross the Docker bridges (see the script). Exits when done.
+  lab-firewall:
     profiles: ["lab"]
-    image: nicolaka/netshoot:latest
+    image: nicolaka/netshoot:v0.17
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    volumes:
+      - ./lab/allow-lab-forwarding.sh:/lab/allow-lab-forwarding.sh:ro
+    command: ["sh", "/lab/allow-lab-forwarding.sh"]
+    restart: "no"
+
+  # ---------------------------------------------------------------- routers
+  R1:
+    <<: *router
     container_name: pathlens-r1
     hostname: R1
-    restart: unless-stopped
     environment:
-      TBF_DEVICES: "eth0 eth1"
-    command:
-      - sh
-      - -c
-      - |
-        sh /lab/apply-tbf.sh
-        sh /lab/apply-routes.sh
-        exec sleep infinity
-    volumes:
-      - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
-      - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
-    sysctls:
-      net.ipv4.ip_forward: "1"
+      TBF: "eth0:10 eth1:10 eth2:100 eth3:100"
     networks:
-      L2:
-        interface_name: eth0
-        ipv4_address: 10.0.2.1
-      L3:
-        interface_name: eth1
-        ipv4_address: 10.0.3.1
-      L4:
-        interface_name: eth2
-        ipv4_address: 10.0.4.1
-      L7:
-        interface_name: eth3
-        ipv4_address: 10.0.7.1
-      management:
-        interface_name: eth4
+      L2: {interface_name: eth0, ipv4_address: 10.0.2.1}
+      L3: {interface_name: eth1, ipv4_address: 10.0.3.1}
+      L4: {interface_name: eth2, ipv4_address: 10.0.4.1}
+      L7: {interface_name: eth3, ipv4_address: 10.0.7.1}
+      # Monitoring only (Prometheus scrapes the exporters in this namespace); not in the topology graph.
+      management: {interface_name: eth4}
+
   R2:
-    profiles: ["lab"]
-    image: nicolaka/netshoot:latest
+    <<: *router
     container_name: pathlens-r2
     hostname: R2
-    restart: unless-stopped
     environment:
-      TBF_DEVICES: "eth0"
-    command:
-      - sh
-      - -c
-      - |
-        sh /lab/apply-tbf.sh
-        sh /lab/apply-routes.sh
-        exec sleep infinity
-    volumes:
-      - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
-      - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
-    sysctls:
-      net.ipv4.ip_forward: "1"
+      TBF: "eth0:10 eth1:100"
     networks:
-      L2:
-        interface_name: eth0
-        ipv4_address: 10.0.2.2
-      L5:
-        interface_name: eth1
-        ipv4_address: 10.0.5.1
-      management:
-        interface_name: eth2
+      L2: {interface_name: eth0, ipv4_address: 10.0.2.2}
+      L5: {interface_name: eth1, ipv4_address: 10.0.5.1}
+      management: {interface_name: eth2}
+
   R3:
-    profiles: ["lab"]
-    image: nicolaka/netshoot:latest
+    <<: *router
     container_name: pathlens-r3
     hostname: R3
-    restart: unless-stopped
     environment:
-      TBF_DEVICES: "eth0"
-    command:
-      - sh
-      - -c
-      - |
-        sh /lab/apply-tbf.sh
-        sh /lab/apply-routes.sh
-        exec sleep infinity
-    volumes:
-      - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
-      - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
-    sysctls:
-      net.ipv4.ip_forward: "1"
+      TBF: "eth0:10 eth1:100"
     networks:
-      L3:
-        interface_name: eth0
-        ipv4_address: 10.0.3.2
-      L6:
-        interface_name: eth1
-        ipv4_address: 10.0.6.1
-      management:
-        interface_name: eth2
+      L3: {interface_name: eth0, ipv4_address: 10.0.3.2}
+      L6: {interface_name: eth1, ipv4_address: 10.0.6.1}
+      management: {interface_name: eth2}
 
-
+  # ------------------------------------------------------------------ hosts
+  # checkout and database are stand-ins until NW-7 runs the real checkout and PostgreSQL here.
   checkout:
-    profiles: ["lab"]
-    image: nicolaka/netshoot:latest
+    <<: *lab-node
     container_name: pathlens-checkout
     hostname: checkout
-    restart: unless-stopped
-    command:
-      - sh
-      - -c
-      - |
-        sh /lab/apply-routes.sh
-        exec sleep infinity
-    volumes:
-      - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
+    environment:
+      TBF: "eth0:100"
     networks:
-      L5:
-        interface_name: eth0
-        ipv4_address: 10.0.5.10
-  client:
-    profiles: ["lab"]
-    image: nicolaka/netshoot:latest
-    container_name: pathlens-client
-    hostname: client
-    restart: unless-stopped
-    command: ["sh", "-c", "sh /lab/apply-routes.sh && sleep infinity"]
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
-    volumes:
-      - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
-    networks:
-      L7:
-        interface_name: eth0
-        ipv4_address: 10.0.7.10
+      L5: {interface_name: eth0, ipv4_address: 10.0.5.10}
 
   database:
-    profiles: ["lab"]
-    image: nicolaka/netshoot:latest
+    <<: *lab-node
     container_name: pathlens-database
     hostname: database
-    restart: unless-stopped
-    command:
-      - sh
-      - -c
-      - |
-        sh /lab/apply-routes.sh
-        exec sleep infinity
-    volumes:
-      - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
+    environment:
+      TBF: "eth0:100"
     networks:
-      L6:
-        interface_name: eth0
-        ipv4_address: 10.0.6.10
+      L6: {interface_name: eth0, ipv4_address: 10.0.6.10}
+
+  client:
+    <<: *lab-node
+    container_name: pathlens-client
+    hostname: client
+    environment:
+      TBF: "eth0:100"
+    networks:
+      L7: {interface_name: eth0, ipv4_address: 10.0.7.10}
 
   dns:
-    profiles: ["lab"]
-    image: nicolaka/netshoot:latest
+    <<: *lab-node
     container_name: pathlens-dns
     hostname: dns
-    restart: unless-stopped
-    command: ["sleep", "infinity"]
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
+    environment:
+      TBF: "eth0:100"
     networks:
-      L4:
-        interface_name: eth0
-        ipv4_address: 10.0.4.10
+      L4: {interface_name: eth0, ipv4_address: 10.0.4.10}
 
+  # ------------------------------------------------------------- monitoring
   prometheus:
     profiles: ["lab"]
     image: prom/prometheus:v3.13.5
@@ -191,8 +144,7 @@ services:
       - --storage.tsdb.retention.time=7d
     ports:
       - "9090:9090"
-    networks:
-      - management
+    networks: [management]
 
   cadvisor:
     profiles: ["lab"]
@@ -210,172 +162,42 @@ services:
       - /dev/disk:/dev/disk:ro
     ports:
       - "8081:8080"
-    networks:
-      - management
-
-  blackbox-r1:
-    profiles: ["lab"]
-    image: prom/blackbox-exporter:latest
-    container_name: pathlens-blackbox-r1
-    network_mode: "service:R1"
-    cap_add:
-      - NET_RAW
-    volumes:
-      - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
-    command:
-      - --config.file=/etc/blackbox/blackbox.yml
-    restart: unless-stopped
-
-  blackbox-r2:
-    profiles: ["lab"]
-    image: prom/blackbox-exporter:latest
-    container_name: pathlens-blackbox-r2
-    network_mode: "service:R2"
-    cap_add:
-      - NET_RAW
-    volumes:
-      - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
-    command:
-      - --config.file=/etc/blackbox/blackbox.yml
-    restart: unless-stopped
-
-  blackbox-r3:
-    profiles: ["lab"]
-    image: prom/blackbox-exporter:latest
-    container_name: pathlens-blackbox-r3
-    network_mode: "service:R3"
-    cap_add:
-      - NET_RAW
-    volumes:
-      - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
-    command:
-      - --config.file=/etc/blackbox/blackbox.yml
-    restart: unless-stopped
+    networks: [management]
 
   node-exporter-r1:
-    profiles: ["lab"]
-    image: prom/node-exporter:v1.9.1
+    <<: *node-exporter
     container_name: pathlens-node-exporter-r1
     network_mode: "service:R1"
-    restart: unless-stopped
 
   node-exporter-r2:
-    profiles: ["lab"]
-    image: prom/node-exporter:v1.9.1
+    <<: *node-exporter
     container_name: pathlens-node-exporter-r2
     network_mode: "service:R2"
-    restart: unless-stopped
 
   node-exporter-r3:
-    profiles: ["lab"]
-    image: prom/node-exporter:v1.9.1
+    <<: *node-exporter
     container_name: pathlens-node-exporter-r3
     network_mode: "service:R3"
-    restart: unless-stopped
 
-
-
-  qdisc-exporter-r1:
-    profiles: ["lab"]
-    build: ./lab/qdisc-exporter
-    image: pathlens-qdisc-exporter:local
-    container_name: pathlens-qdisc-exporter-r1
+  blackbox-r1:
+    <<: *blackbox
+    container_name: pathlens-blackbox-r1
     network_mode: "service:R1"
-    cap_add:
-      - NET_ADMIN
-    environment:
-      NODE: R1
-      DEVICES: "eth0,eth1,eth2,eth3"
-    depends_on:
-      - R1
-    restart: unless-stopped
 
-  qdisc-exporter-r2:
-    profiles: ["lab"]
-    build: ./lab/qdisc-exporter
-    image: pathlens-qdisc-exporter:local
-    container_name: pathlens-qdisc-exporter-r2
+  blackbox-r2:
+    <<: *blackbox
+    container_name: pathlens-blackbox-r2
     network_mode: "service:R2"
-    cap_add:
-      - NET_ADMIN
-    environment:
-      NODE: R2
-      DEVICES: "eth0,eth1"
-    depends_on:
-      - R2
-    restart: unless-stopped
 
-  qdisc-exporter-r3:
-    profiles: ["lab"]
-    build: ./lab/qdisc-exporter
-    image: pathlens-qdisc-exporter:local
-    container_name: pathlens-qdisc-exporter-r3
+  blackbox-r3:
+    <<: *blackbox
+    container_name: pathlens-blackbox-r3
     network_mode: "service:R3"
-    cap_add:
-      - NET_ADMIN
-    environment:
-      NODE: R3
-      DEVICES: "eth0,eth1"
-    depends_on:
-      - R3
-    restart: unless-stopped
 
 networks:
-  L2:
-    name: topology_L2
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 10.0.2.0/24
-          gateway: 10.0.2.254
-    internal: true
-
-  L3:
-    name: topology_L3
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 10.0.3.0/24
-          gateway: 10.0.3.254
-    internal: true
-
-  L4:
-    name: topology_L4
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 10.0.4.0/24
-          gateway: 10.0.4.254
-    internal: true
-
-  L5:
-    name: topology_L5
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 10.0.5.0/24
-          gateway: 10.0.5.254
-    internal: true
-
-  L6:
-    name: topology_L6
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 10.0.6.0/24
-          gateway: 10.0.6.254
-    internal: true
-
-  L7:
-    name: topology_L7
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 10.0.7.0/24
-          gateway: 10.0.7.254
-    internal: true
-
-  # Shared monitoring network defined by ops/tracing/compose.yaml.
-  management:
-    name: pathlens-management
-    external: true
+  L2: {name: topology_L2, internal: true, ipam: {config: [{subnet: 10.0.2.0/24, gateway: 10.0.2.254}]}}
+  L3: {name: topology_L3, internal: true, ipam: {config: [{subnet: 10.0.3.0/24, gateway: 10.0.3.254}]}}
+  L4: {name: topology_L4, internal: true, ipam: {config: [{subnet: 10.0.4.0/24, gateway: 10.0.4.254}]}}
+  L5: {name: topology_L5, internal: true, ipam: {config: [{subnet: 10.0.5.0/24, gateway: 10.0.5.254}]}}
+  L6: {name: topology_L6, internal: true, ipam: {config: [{subnet: 10.0.6.0/24, gateway: 10.0.6.254}]}}
+  L7: {name: topology_L7, internal: true, ipam: {config: [{subnet: 10.0.7.0/24, gateway: 10.0.7.254}]}}

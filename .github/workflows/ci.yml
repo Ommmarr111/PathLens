@@ -101,9 +101,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Create management network
-        run: docker network create pathlens-management
-
       - name: Database passwords for this run only
         run: |
           for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
@@ -239,9 +236,6 @@ jobs:
       - name: Install PyYAML
         run: pip install PyYAML==6.0.2
 
-      - name: Create management network
-        run: docker network create pathlens-management
-
       - name: Grafana password for this run only
         run: |
           password="$(openssl rand -hex 16)"
@@ -305,6 +299,105 @@ jobs:
       - name: Lint
         run: yamllint --strict lab/topology.yaml
 
+  lab:
+    name: Lab network (routes, shaping, qdisc drops)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE: docker compose --env-file .env.example --profile lab
+      PROMETHEUS_URL: http://prometheus:9090
+    steps:
+      - uses: actions/checkout@v4
+
+      # Only the variables /compose.yaml requires; no platform service is started here.
+      - name: Placeholder passwords for this run only
+        run: |
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
+
+      # The hard case: with br_netfilter on, bridged traffic goes through iptables and Docker's
+      # DOCKER-INTERNAL rules drop routed lab traffic unless lab-firewall's rule is there (D-033).
+      - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
+
+      - name: Start the lab nodes, the firewall step and the node exporters
+        run: |
+          $COMPOSE up -d lab-firewall R1 R2 R3 client checkout database dns \
+            node-exporter-r1 node-exporter-r2 node-exporter-r3
+          for node in r1 r2 r3 client checkout database dns; do
+            for i in $(seq 1 30); do
+              docker logs "pathlens-$node" 2>&1 | grep -q "Routing configured" && break
+              sleep 1
+            done
+            docker logs "pathlens-$node"
+          done
+
+      # NW-3 "Done when": every host reaches every other host.
+      - name: Every host reaches every other host
+        run: |
+          hosts="client:10.0.7.10 checkout:10.0.5.10 database:10.0.6.10 dns:10.0.4.10"
+          failed=0
+          for from in $hosts; do
+            for to in $hosts; do
+              [ "$from" = "$to" ] && continue
+              if docker exec "pathlens-${from%%:*}" ping -c 2 -W 2 "${to##*:}" > /dev/null; then
+                echo "ok   ${from%%:*} -> ${to%%:*}"
+              else
+                echo "FAIL ${from%%:*} -> ${to%%:*}"; failed=1
+              fi
+            done
+          done
+          exit $failed
+
+      # lab/topology.yaml paths: checkout -> database over L5, L2, L3, L6 (R2, R1, R3); client -> checkout over L7, L2, L5.
+      - name: Paths cross the expected routers
+        run: |
+          path() { docker exec "pathlens-$1" traceroute -n -q 1 -w 2 "$2" | awk 'NR > 1 { printf "%s ", $2 }'; }
+          got="$(path checkout 10.0.6.10)"; echo "checkout -> database: $got"
+          [ "$got" = "10.0.5.1 10.0.2.1 10.0.3.2 10.0.6.10 " ]
+          got="$(path client 10.0.5.10)"; echo "client -> checkout: $got"
+          [ "$got" = "10.0.7.1 10.0.2.2 10.0.5.10 " ]
+
+      - name: tbf on both ends of every link (10 Mbit on L2 and L3, 100 Mbit elsewhere)
+        run: |
+          check() { docker exec "pathlens-$1" tc qdisc show dev "$2" | tee /dev/stderr | grep -q "tbf .*rate ${3}Mbit"; }
+          check r1 eth0 10 && check r2 eth0 10 && check r1 eth1 10 && check r3 eth0 10 &&
+          check r1 eth2 100 && check dns eth0 100 && check r2 eth1 100 && check checkout eth0 100 &&
+          check r3 eth1 100 && check database eth0 100 && check r1 eth3 100 && check client eth0 100
+
+      # NW-4 "Done when": iperf3 confirms about 10 Mbit on L2 and L3 (router to router, one link each).
+      - name: iperf3 over L2 and L3 is about 10 Mbit/s
+        run: |
+          rate() {
+            docker exec -d "pathlens-$2" iperf3 -s -1 -p 5201; sleep 1
+            docker exec "pathlens-$1" iperf3 -c "$3" -p 5201 -t 5 -J |
+              python3 -c 'import sys, json; print(round(json.load(sys.stdin)["end"]["sum_received"]["bits_per_second"] / 1e6, 2))'
+          }
+          for link in "L2 r1 r2 10.0.2.2" "L3 r1 r3 10.0.3.2"; do
+            set -- $link
+            mbit="$(rate "$2" "$3" "$4")"; echo "$1: $mbit Mbit/s"
+            python3 -c "import sys; sys.exit(0 if 8.5 <= $mbit <= 10.5 else 1)"
+          done
+
+      - name: node_exporter reports qdisc drops of the root tbf (V5)
+        run: |
+          for node in r1 r2 r3; do
+            docker exec "pathlens-$node" curl -sf http://localhost:9100/metrics | grep '^node_qdisc_drops_total{device="eth0",kind="tbf"}'
+          done
+
+      - name: Logs
+        if: failure()
+        run: $COMPOSE logs --no-color
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v
+
   compose:
     name: docker compose config
     runs-on: ubuntu-latest
@@ -324,6 +417,7 @@ jobs:
         run: |
           docker compose --env-file .env.example config --quiet
           docker compose --env-file .env.example --profile no-lab config --quiet
+          docker compose --env-file .env.example --profile lab config --quiet
 
   frontend:
     name: Front-end lint and build
