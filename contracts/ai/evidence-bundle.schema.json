@@ -1,0 +1,458 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pathlens.local/contracts/ai/evidence-bundle.schema.json",
+  "title": "PathLens evidence bundle v1.0",
+  "description": "Everything an analyzer (the rule engine or the AI Analysis Service) receives about one incident. The back-end builds it from Prometheus, Tempo and the platform database. Field names and units follow /contracts/openapi.yaml. Missing data is null with a status, never 0. The bundle never contains fault_log.json or any ground truth.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "bundle_id",
+    "created_at",
+    "incident",
+    "windows",
+    "topology",
+    "paths",
+    "candidates",
+    "links",
+    "nodes",
+    "service_probes",
+    "db_calls",
+    "data_quality"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "bundle_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "description": "Unique ID of this bundle. The analysis result repeats it."
+    },
+    "created_at": { "$ref": "#/$defs/Timestamp" },
+    "incident": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["incident_id", "opened_at", "affected_service", "symptom"],
+      "properties": {
+        "incident_id": { "type": "string", "minLength": 1 },
+        "opened_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When PathLens detected the problem (not when the fault was injected)."
+        },
+        "affected_service": {
+          "type": "string",
+          "description": "A service name from topology.yaml, e.g. checkout."
+        },
+        "symptom": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "description"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["slow", "errors", "unavailable"],
+              "description": "What the user of the service sees."
+            },
+            "description": { "type": "string" }
+          }
+        }
+      }
+    },
+    "windows": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseline", "incident"],
+      "description": "Every Signal and Stats value below is computed over these two windows.",
+      "properties": {
+        "baseline": {
+          "$ref": "#/$defs/TimeWindow",
+          "description": "A quiet period before the incident: what normal looks like."
+        },
+        "incident": {
+          "$ref": "#/$defs/TimeWindow",
+          "description": "From shortly before opened_at until the bundle was built."
+        }
+      }
+    },
+    "topology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version_label"],
+      "properties": {
+        "version_label": { "type": ["string", "null"], "examples": ["v6"] }
+      }
+    },
+    "paths": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The call paths of the affected service, as returned by /api/paths (client -> checkout, checkout -> database).",
+      "items": { "$ref": "#/$defs/Path" }
+    },
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The only components an analyzer may name as suspects. Every link and node on the paths, plus the hosts of other services the affected service depends on (dns).",
+      "items": { "$ref": "#/$defs/Candidate" }
+    },
+    "links": {
+      "type": "array",
+      "description": "At least every link on the paths.",
+      "items": { "$ref": "#/$defs/LinkEvidence" }
+    },
+    "nodes": {
+      "type": "array",
+      "description": "At least every node that is a candidate.",
+      "items": { "$ref": "#/$defs/NodeEvidence" }
+    },
+    "service_probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["http_uptime", "dns"],
+      "properties": {
+        "http_uptime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "target", "success_pct", "duration_ms"],
+          "description": "HTTP probe from client to the affected service (job uptime_checkout).",
+          "properties": {
+            "source": { "$ref": "#/$defs/NodeId" },
+            "target": { "type": "string" },
+            "success_pct": { "$ref": "#/$defs/Signal" },
+            "duration_ms": { "$ref": "#/$defs/Signal" }
+          }
+        },
+        "dns": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target", "success_pct", "lookup_ms"],
+          "description": "DNS probe against the resolver. Phase 1 may not have it (DO-5b); then every value is null with status not_available.",
+          "properties": {
+            "target": { "$ref": "#/$defs/NodeId" },
+            "success_pct": { "$ref": "#/$defs/Signal" },
+            "lookup_ms": { "$ref": "#/$defs/Signal" }
+          }
+        }
+      }
+    },
+    "db_calls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "server_ms_source",
+        "status_counts",
+        "client_ms",
+        "server_ms",
+        "outside_db_ms",
+        "samples"
+      ],
+      "description": "Summary of the trace records (one per checkout -> database DB call) in each window.",
+      "properties": {
+        "from": { "type": "string", "examples": ["checkout"] },
+        "to": { "type": "string", "examples": ["database"] },
+        "server_ms_source": { "$ref": "#/$defs/ServerMsSource" },
+        "status_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Number of incident-window records per server_ms_status.",
+          "required": [
+            "measured",
+            "estimated",
+            "unmatched",
+            "ambiguous",
+            "out_of_bounds",
+            "source_unavailable"
+          ],
+          "properties": {
+            "measured": { "$ref": "#/$defs/Count" },
+            "estimated": { "$ref": "#/$defs/Count" },
+            "unmatched": { "$ref": "#/$defs/Count" },
+            "ambiguous": { "$ref": "#/$defs/Count" },
+            "out_of_bounds": { "$ref": "#/$defs/Count" },
+            "source_unavailable": { "$ref": "#/$defs/Count" }
+          }
+        },
+        "client_ms": { "$ref": "#/$defs/Distribution" },
+        "server_ms": {
+          "$ref": "#/$defs/Distribution",
+          "description": "Only records with server_ms_status measured or estimated."
+        },
+        "outside_db_ms": {
+          "$ref": "#/$defs/Distribution",
+          "description": "Only measured records. With server_ms_source estimated every count is 0 and every value null."
+        },
+        "samples": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "A few raw trace records from the incident window, slowest first.",
+          "items": { "$ref": "#/$defs/TraceRecord" }
+        }
+      }
+    },
+    "data_quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["missing", "notes"],
+      "description": "What the back-end could not get, so an analyzer does not read silence as health.",
+      "properties": {
+        "missing": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "JSON Pointers into this bundle whose status is not ok, e.g. /links/0/qdisc_drops_per_s."
+        },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "$defs": {
+    "Timestamp": { "type": "string", "format": "date-time" },
+    "Count": { "type": "integer", "minimum": 0 },
+    "NodeId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+    "LinkId": { "type": "string", "pattern": "^L[0-9]+$" },
+    "InterfaceId": { "type": "string", "pattern": "^[A-Za-z0-9._-]+:[A-Za-z0-9._-]+$" },
+    "TraceId": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "SpanId": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "Layer": {
+      "type": "string",
+      "enum": ["application", "database", "dns", "network"],
+      "description": "CPU saturation on an application host counts as application (Baseline §4.7)."
+    },
+    "ValueStatus": {
+      "type": "string",
+      "enum": ["ok", "no_data", "stale", "upstream_error", "not_available"]
+    },
+    "ServerMsSource": { "type": "string", "enum": ["pg_log", "estimated"] },
+    "ServerMsStatus": {
+      "type": "string",
+      "enum": ["measured", "estimated", "unmatched", "ambiguous", "out_of_bounds", "source_unavailable"]
+    },
+    "Number": { "type": ["number", "null"] },
+    "TimeWindow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/$defs/Timestamp" },
+        "end": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+    "Signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseline", "current", "max", "status"],
+      "description": "One metric over the two windows. The unit is in the field name (_pct, _ms, _bps, _per_s, _bytes). Values are rounded to 3 decimals. If status is not ok, the values may be null.",
+      "properties": {
+        "baseline": { "$ref": "#/$defs/Number", "description": "Mean over the baseline window." },
+        "current": { "$ref": "#/$defs/Number", "description": "Mean over the incident window." },
+        "max": { "$ref": "#/$defs/Number", "description": "Highest value in the incident window." },
+        "status": { "$ref": "#/$defs/ValueStatus" }
+      }
+    },
+    "Stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "error_count", "p50", "p95", "max"],
+      "properties": {
+        "count": { "$ref": "#/$defs/Count" },
+        "error_count": {
+          "$ref": "#/$defs/Count",
+          "description": "Records whose span status is ERROR."
+        },
+        "p50": { "$ref": "#/$defs/Number" },
+        "p95": { "$ref": "#/$defs/Number" },
+        "max": { "$ref": "#/$defs/Number" }
+      }
+    },
+    "Distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseline", "current"],
+      "properties": {
+        "baseline": { "$ref": "#/$defs/Stats" },
+        "current": { "$ref": "#/$defs/Stats" }
+      }
+    },
+    "Hop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hop_no",
+        "link_id",
+        "from_node",
+        "egress_interface",
+        "ingress_interface",
+        "to_node",
+        "capacity_mbps"
+      ],
+      "properties": {
+        "hop_no": { "type": "integer", "minimum": 1 },
+        "link_id": { "$ref": "#/$defs/LinkId" },
+        "from_node": { "$ref": "#/$defs/NodeId" },
+        "egress_interface": { "$ref": "#/$defs/InterfaceId" },
+        "ingress_interface": { "$ref": "#/$defs/InterfaceId" },
+        "to_node": { "$ref": "#/$defs/NodeId" },
+        "capacity_mbps": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "Path": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "links", "routers", "hops"],
+      "description": "Same shape as Path in /contracts/openapi.yaml.",
+      "properties": {
+        "from": { "$ref": "#/$defs/NodeId" },
+        "to": { "$ref": "#/$defs/NodeId" },
+        "links": { "type": "array", "items": { "$ref": "#/$defs/LinkId" } },
+        "routers": { "type": "array", "items": { "$ref": "#/$defs/NodeId" } },
+        "hops": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Hop" } }
+      }
+    },
+    "Candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "layer"],
+      "description": "Network faults are scored at link level, so a network suspect is normally a link. A router can be a node candidate in layer network.",
+      "properties": {
+        "kind": { "type": "string", "enum": ["link", "node"] },
+        "id": { "type": "string" },
+        "layer": { "$ref": "#/$defs/Layer" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "link" } } },
+          "then": {
+            "properties": { "id": { "$ref": "#/$defs/LinkId" }, "layer": { "const": "network" } }
+          },
+          "else": { "properties": { "id": { "$ref": "#/$defs/NodeId" } } }
+        }
+      ]
+    },
+    "LinkEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "link_id",
+        "capacity_mbps",
+        "measured_at",
+        "health",
+        "utilisation",
+        "probes",
+        "qdisc_drops_per_s"
+      ],
+      "properties": {
+        "link_id": { "$ref": "#/$defs/LinkId" },
+        "capacity_mbps": { "type": "integer", "minimum": 1 },
+        "measured_at": {
+          "$ref": "#/$defs/InterfaceId",
+          "description": "The link's a-end router interface."
+        },
+        "health": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "reasons"],
+          "description": "Map colour at created_at (/api/topology/health). Display only, not a verdict.",
+          "properties": {
+            "status": { "type": "string", "enum": ["ok", "warning", "critical", "unknown"] },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["loss", "utilisation", "probe_failed", "no_probe_data", "no_util_data", "stale_data"]
+              }
+            }
+          }
+        },
+        "utilisation": {
+          "type": "array",
+          "description": "One entry per direction: a -> b (tx at the a end) and b -> a (rx at the a end).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from_node", "to_node", "util_pct"],
+            "properties": {
+              "from_node": { "$ref": "#/$defs/NodeId" },
+              "to_node": { "$ref": "#/$defs/NodeId" },
+              "util_pct": { "$ref": "#/$defs/Signal" }
+            }
+          }
+        },
+        "probes": {
+          "type": "array",
+          "description": "ICMP hop probes of this link: the a-end probe, and the reverse probe when the b end is a router (Metrics.md R3).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["src_if", "dst", "loss_pct", "latency_ms"],
+            "properties": {
+              "src_if": { "$ref": "#/$defs/InterfaceId" },
+              "dst": { "$ref": "#/$defs/NodeId" },
+              "loss_pct": { "$ref": "#/$defs/Signal" },
+              "latency_ms": { "$ref": "#/$defs/Signal" }
+            }
+          }
+        },
+        "qdisc_drops_per_s": {
+          "$ref": "#/$defs/Signal",
+          "description": "Queue drops at the a-end interface. not_available until lab check V5."
+        }
+      }
+    },
+    "NodeEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "type", "services", "reachability", "cpu_pct", "mem_bytes", "container_up"],
+      "properties": {
+        "node_id": { "$ref": "#/$defs/NodeId" },
+        "type": { "type": "string", "enum": ["router", "host"] },
+        "services": { "type": "array", "items": { "type": "string" } },
+        "reachability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "reasons"],
+          "properties": {
+            "status": { "type": "string", "enum": ["reachable", "unreachable", "unknown"] },
+            "reasons": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "cpu_pct": {
+          "$ref": "#/$defs/Signal",
+          "description": "Per-container CPU from cAdvisor; 100 = one full core."
+        },
+        "mem_bytes": { "$ref": "#/$defs/Signal" },
+        "container_up": {
+          "$ref": "#/$defs/Signal",
+          "description": "1 if the container was visible, 0 if not; current is the share of the window it was up."
+        }
+      }
+    },
+    "TraceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trace_id",
+        "span_id",
+        "start_time",
+        "from",
+        "to",
+        "client_ms",
+        "server_ms",
+        "server_ms_source",
+        "server_ms_status",
+        "outside_db_ms"
+      ],
+      "description": "Same shape as TraceRecord in /contracts/openapi.yaml.",
+      "properties": {
+        "trace_id": { "$ref": "#/$defs/TraceId" },
+        "span_id": { "$ref": "#/$defs/SpanId" },
+        "start_time": { "$ref": "#/$defs/Timestamp" },
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "client_ms": { "type": "number", "exclusiveMinimum": 0 },
+        "server_ms": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "server_ms_source": { "$ref": "#/$defs/ServerMsSource" },
+        "server_ms_status": { "$ref": "#/$defs/ServerMsStatus" },
+        "outside_db_ms": { "type": ["number", "null"], "minimum": 0 }
+      }
+    }
+  }
+}
