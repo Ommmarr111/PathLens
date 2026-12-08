@@ -23,11 +23,17 @@ include:
       # The lab (George, NW-3) is added here as lab/compose.yaml, every service in profile "lab":
       # routers, client, checkout, database, dns, exporters, probes and Prometheus (D-031,
       # docs/team-handoff.md §4).
+      - lab/compose.yaml
+
     project_directory: .
 
 services:
   platform-db:
     image: postgres:17-alpine
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
     environment:
       POSTGRES_DB: platform
       POSTGRES_USER: platform
