@@ -318,6 +318,13 @@ jobs:
             echo "$name=$password" >> "$GITHUB_ENV"
           done
 
+      # The hard case: with br_netfilter on, bridged traffic goes through iptables and Docker's
+      # DOCKER-INTERNAL rules drop routed lab traffic unless lab-firewall's rule is there (D-033).
+      - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
+
       - name: Start the lab nodes, the firewall step and the node exporters
         run: |
           $COMPOSE up -d lab-firewall R1 R2 R3 client checkout database dns \
@@ -362,6 +369,20 @@ jobs:
           check r1 eth0 10 && check r2 eth0 10 && check r1 eth1 10 && check r3 eth0 10 &&
           check r1 eth2 100 && check dns eth0 100 && check r2 eth1 100 && check checkout eth0 100 &&
           check r3 eth1 100 && check database eth0 100 && check r1 eth3 100 && check client eth0 100
+
+      # NW-4 "Done when": iperf3 confirms about 10 Mbit on L2 and L3 (router to router, one link each).
+      - name: iperf3 over L2 and L3 is about 10 Mbit/s
+        run: |
+          rate() {
+            docker exec -d "pathlens-$2" iperf3 -s -1 -p 5201; sleep 1
+            docker exec "pathlens-$1" iperf3 -c "$3" -p 5201 -t 5 -J |
+              python3 -c 'import sys, json; print(round(json.load(sys.stdin)["end"]["sum_received"]["bits_per_second"] / 1e6, 2))'
+          }
+          for link in "L2 r1 r2 10.0.2.2" "L3 r1 r3 10.0.3.2"; do
+            set -- $link
+            mbit="$(rate "$2" "$3" "$4")"; echo "$1: $mbit Mbit/s"
+            python3 -c "import sys; sys.exit(0 if 8.5 <= $mbit <= 10.5 else 1)"
+          done
 
       - name: node_exporter reports qdisc drops of the root tbf (V5)
         run: |
