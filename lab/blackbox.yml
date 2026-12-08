@@ -1,0 +1,56 @@
+modules:
+  icmp_r1_eth0:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.0.2.1
+
+  icmp_r2_eth0:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.0.2.2
+
+  icmp_r1_eth1:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.0.3.1
+
+  icmp_r3_eth0:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.0.3.2
+
+  icmp_r1_eth2:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.0.4.1
+
+  icmp_r1_eth3:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.0.7.1
+
+  icmp_r2_eth1:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.0.5.1
+
+  icmp_r3_eth1:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.0.6.1
