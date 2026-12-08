@@ -6,7 +6,8 @@ back-end's test fixtures, Guidelines §9.3). Every reply is also printed between
 can be read from the job log.
 
 Usage: python3 -I trace-flow-check.py <output folder>
-Environment: TEMPO_URL (default http://localhost:3200), CHECKOUT_URL (default http://localhost:8081)
+Environment: TEMPO_URL (default http://localhost:3200), CHECKOUT_URL (default http://localhost:8081),
+EXPECTED_SERVER_ADDRESS (default "database", the no-lab alias; "10.0.6.10" in the lab)
 """
 import base64
 import json
@@ -21,6 +22,7 @@ import urllib.request
 
 TEMPO = os.environ.get("TEMPO_URL", "http://localhost:3200")
 CHECKOUT = os.environ.get("CHECKOUT_URL", "http://localhost:8081")
+SERVER_ADDRESS = os.environ.get("EXPECTED_SERVER_ADDRESS", "database")
 OUT = pathlib.Path(sys.argv[1])
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -151,7 +153,7 @@ def main():
             problems.append(f"span {hex_id}: service.name is {resource.get('service.name')!r}")
         if attrs.get("db.system.name") != "postgresql":
             problems.append(f"span {hex_id}: db.system.name is {attrs.get('db.system.name')!r}")
-        if attrs.get("server.address") != "database":
+        if attrs.get("server.address") != SERVER_ADDRESS:
             problems.append(f"span {hex_id}: server.address is {attrs.get('server.address')!r}")
         if not span.get("parentSpanId"):
             problems.append(f"span {hex_id}: no parent span")

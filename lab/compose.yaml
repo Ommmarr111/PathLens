@@ -15,8 +15,14 @@ x-lab-node: &lab-node
   volumes:
     - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
     - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
-  # Shaping (NW-4) and static routes (NW-3) at start, then stay up.
-  command: ["sh", "-c", "sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && exec sleep infinity"]
+  # Shaping (NW-4) and static routes (NW-3) at start, then stay up. Healthy once both are applied,
+  # so an app sharing this network namespace starts only after its routes exist.
+  command: ["sh", "-c", "sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity"]
+  healthcheck:
+    test: ["CMD", "test", "-f", "/tmp/net-ready"]
+    interval: 1s
+    timeout: 2s
+    retries: 30
 
 x-router: &router
   <<: *lab-node
@@ -93,7 +99,10 @@ services:
       management: {interface_name: eth2}
 
   # ------------------------------------------------------------------ hosts
-  # checkout and database are stand-ins until NW-7 runs the real checkout and PostgreSQL here.
+  # checkout and database (NW-7, BE-2): the node service ("checkout", "database") owns the network
+  # namespace (IP, interface, tbf, routes, as every lab node); the real app runs in that namespace
+  # (network_mode) and starts once the routes are in place. The app containers are named after the
+  # node, so cAdvisor's `name` label is the node alias in topology.yaml (Metrics.md R2, cpu_pct).
   checkout:
     <<: *lab-node
     container_name: pathlens-checkout
@@ -102,6 +111,30 @@ services:
       TBF: "eth0:100"
     networks:
       L5: {interface_name: eth0, ipv4_address: 10.0.5.10}
+      # Spans to otel-collector:4317 (V9). Monitoring only, not in the topology graph.
+      management: {interface_name: eth1}
+    # The app's port (same host port as checkout-nolab).
+    ports:
+      - "8081:8080"
+
+  checkout-app:
+    profiles: ["lab"]
+    build: ./demo/checkout
+    container_name: checkout
+    network_mode: "service:checkout"
+    environment:
+      # By IP, not name: the connection must cross R2, R1 and R3 (L5, L2, L3, L6).
+      ConnectionStrings__Demo: Host=10.0.6.10;Port=5432;Database=checkout;Username=checkout;Password=${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+    depends_on:
+      checkout:
+        condition: service_healthy
+      database-app:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    restart: unless-stopped
 
   database:
     <<: *lab-node
@@ -110,7 +143,60 @@ services:
     environment:
       TBF: "eth0:100"
     networks:
+      # Not on management: checkout reaches it only through the routers (Baseline §4.5).
       L6: {interface_name: eth0, ipv4_address: 10.0.6.10}
+
+  # Same server settings as database-nolab (ops/tracing/compose.checkout.yaml, DO-6, D-026);
+  # scripts/tests/test_lab_compose.py checks that the two commands stay equal.
+  database-app:
+    profiles: ["lab"]
+    image: postgres:17-alpine
+    container_name: database
+    network_mode: "service:database"
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - logging_collector=on
+      - -c
+      - log_destination=jsonlog
+      - -c
+      - log_directory=/var/log/postgresql
+      - -c
+      - log_filename=postgresql-%H.log    # jsonlog writes postgresql-<hour>.json
+      - -c
+      - log_rotation_age=60               # a new file every hour
+      - -c
+      - log_rotation_size=0               # no size-based rotation
+      - -c
+      - log_truncate_on_rotation=on       # a file name comes back the next day: start it empty
+      - -c
+      - log_file_mode=0644                # the back-end runs as another user
+      - -c
+      - log_timezone=UTC
+      - -c
+      - log_parameter_max_length=0        # no parameter values in the log: smaller, and no order data
+      - -c
+      - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:--1}
+    environment:
+      POSTGRES_DB: checkout
+      POSTGRES_USER: checkout
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
+    volumes:
+      - ./db/demo/001_demo.sql:/docker-entrypoint-initdb.d/001_demo.sql:ro
+      - demo-db-log:/var/log/postgresql
+    depends_on:
+      database:
+        condition: service_healthy
+      database-log-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "checkout", "-d", "checkout"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
 
   client:
     <<: *lab-node
@@ -161,7 +247,7 @@ services:
       - /var/lib/docker:/var/lib/docker:ro
       - /dev/disk:/dev/disk:ro
     ports:
-      - "8081:8080"
+      - "8082:8080"   # 8081 is checkout
     networks: [management]
 
   node-exporter-r1:

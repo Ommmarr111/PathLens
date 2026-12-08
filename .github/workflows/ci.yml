@@ -300,9 +300,9 @@ jobs:
         run: yamllint --strict lab/topology.yaml
 
   lab:
-    name: Lab network (routes, shaping, qdisc drops)
+    name: Lab network (routes, shaping, qdisc drops, checkout in the lab)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       COMPOSE: docker compose --env-file .env.example --profile lab
       PROMETHEUS_URL: http://prometheus:9090
@@ -325,10 +325,10 @@ jobs:
           sudo modprobe br_netfilter
           sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
 
-      - name: Start the lab nodes, the firewall step and the node exporters
+      - name: Start the lab nodes, the firewall step, the node exporters, checkout and its database, Collector and Tempo
         run: |
-          $COMPOSE up -d lab-firewall R1 R2 R3 client checkout database dns \
-            node-exporter-r1 node-exporter-r2 node-exporter-r3
+          $COMPOSE up -d --build lab-firewall R1 R2 R3 client checkout database dns \
+            node-exporter-r1 node-exporter-r2 node-exporter-r3 checkout-app database-app otel-collector tempo
           for node in r1 r2 r3 client checkout database dns; do
             for i in $(seq 1 30); do
               docker logs "pathlens-$node" 2>&1 | grep -q "Routing configured" && break
@@ -389,6 +389,36 @@ jobs:
           for node in r1 r2 r3; do
             docker exec "pathlens-$node" curl -sf http://localhost:9100/metrics | grep '^node_qdisc_drops_total{device="eth0",kind="tbf"}'
           done
+
+      # NW-7 / BE-2 "Done when": checkout runs in the lab and its spans reach Tempo. V10 on the lab:
+      # server.address is the database's lab IP, which the back-end maps to "database" (alias table).
+      - name: checkout in the lab sends DB CLIENT spans to Tempo, server.address 10.0.6.10
+        env:
+          EXPECTED_SERVER_ADDRESS: 10.0.6.10
+        run: python3 -I .github/scripts/trace-flow-check.py "$RUNNER_TEMP/lab-tempo-replies"
+
+      # NW-7 "Done when" and V6: traffic counters on L2, L3 and L6 rise under load. The requests come
+      # from client (L7, L2, L5); checkout's SQL crosses L5, L2, L3, L6.
+      - name: Load from client raises the counters on L2, L3 and L6
+        run: |
+          bytes() { docker exec "pathlens-$1" cat "/sys/class/net/$2/statistics/$3_bytes"; }
+          read_all() { echo "$(bytes r2 eth0 tx) $(bytes r1 eth1 tx) $(bytes r3 eth1 tx)"; }
+          before="$(read_all)"
+          for i in $(seq 1 100); do
+            docker exec pathlens-client curl -sf -o /dev/null -X POST -H 'Content-Type: application/json' \
+              -d '{"product_id": 1, "quantity": 1}' http://10.0.5.10:8080/checkout
+          done
+          after="$(read_all)"
+          python3 - "$before" "$after" <<'PY'
+          import sys
+          names = ["L2 (R2:eth0 tx)", "L3 (R1:eth1 tx)", "L6 (R3:eth1 tx)"]
+          before, after = (list(map(int, a.split())) for a in sys.argv[1:3])
+          failed = False
+          for name, b, a in zip(names, before, after):
+              print(f"{name}: +{a - b} bytes for 100 POST /checkout")
+              failed |= a - b < 10_000
+          sys.exit(1 if failed else 0)
+          PY
 
       - name: Logs
         if: failure()
