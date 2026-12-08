@@ -86,22 +86,7 @@ scrape_configs:
       - source_labels: [exporter]
         target_label: __address__
 
-  # Qdisc drops - every 1 second
-  - job_name: "qdisc-exporter"
-    scrape_interval: 1s
-    scrape_timeout: 900ms
-    static_configs:
-      - targets: ["pathlens-r1:9200"]
-        labels:
-          node: R1
-      - targets: ["pathlens-r2:9200"]
-        labels:
-          node: R2
-      - targets: ["pathlens-r3:9200"]
-        labels:
-          node: R3
-
-  # Node Exporter fast metrics - every 1 second
+  # Node Exporter fast metrics - every 1 second: interface counters and qdisc drops (--collector.qdisc)
   - job_name: "node-exporter-fast"
     scrape_interval: 1s
     scrape_timeout: 900ms
@@ -117,7 +102,7 @@ scrape_configs:
           node: R3
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: "node_network_receive_bytes_total|node_network_transmit_bytes_total"
+        regex: "node_network_receive_bytes_total|node_network_transmit_bytes_total|node_qdisc_drops_total"
         action: keep
 
   # Node Exporter remaining metrics - every 15 seconds
@@ -135,7 +120,7 @@ scrape_configs:
           node: R3
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: "node_network_receive_bytes_total|node_network_transmit_bytes_total"
+        regex: "node_network_receive_bytes_total|node_network_transmit_bytes_total|node_qdisc_drops_total"
         action: drop
 
   # cAdvisor fast metrics - every 1 second
