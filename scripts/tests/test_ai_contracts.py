@@ -78,6 +78,14 @@ class Bundle(unittest.TestCase):
     def test_ground_truth_field_is_rejected(self):
         self.assertError(changed(BUNDLE, lambda b: b.update(fault="L3")), "schema")
 
+    def test_node_reason_outside_health_reason_is_rejected(self):
+        def reason(b):
+            b["nodes"][0]["reachability"]["reasons"].append("router_is_sad")
+        self.assertError(changed(BUNDLE, reason), "schema")
+
+    def test_timestamp_that_is_not_date_time_is_rejected(self):
+        self.assertError(changed(BUNDLE, lambda b: b.update(created_at="yesterday")), "schema")
+
 
 class Result(unittest.TestCase):
     def assertError(self, result, text):
