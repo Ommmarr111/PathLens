@@ -1,0 +1,873 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "inc-0001-b1",
+  "created_at": "2027-02-10T14:07:00Z",
+  "incident": {
+    "incident_id": "inc-0001",
+    "opened_at": "2027-02-10T14:05:42Z",
+    "affected_service": "checkout",
+    "symptom": {
+      "kind": "slow",
+      "description": "POST /checkout p95 rose from 6.1 ms to 412.9 ms"
+    }
+  },
+  "windows": {
+    "baseline": {
+      "start": "2027-02-10T14:00:00Z",
+      "end": "2027-02-10T14:05:00Z"
+    },
+    "incident": {
+      "start": "2027-02-10T14:05:30Z",
+      "end": "2027-02-10T14:07:00Z"
+    }
+  },
+  "topology": {
+    "version_label": "v6"
+  },
+  "paths": [
+    {
+      "from": "client",
+      "to": "checkout",
+      "links": [
+        "L7",
+        "L2",
+        "L5"
+      ],
+      "routers": [
+        "R1",
+        "R2"
+      ],
+      "hops": [
+        {
+          "hop_no": 1,
+          "link_id": "L7",
+          "from_node": "client",
+          "egress_interface": "client:eth0",
+          "ingress_interface": "R1:eth3",
+          "to_node": "R1",
+          "capacity_mbps": 100
+        },
+        {
+          "hop_no": 2,
+          "link_id": "L2",
+          "from_node": "R1",
+          "egress_interface": "R1:eth0",
+          "ingress_interface": "R2:eth0",
+          "to_node": "R2",
+          "capacity_mbps": 10
+        },
+        {
+          "hop_no": 3,
+          "link_id": "L5",
+          "from_node": "R2",
+          "egress_interface": "R2:eth1",
+          "ingress_interface": "checkout:eth0",
+          "to_node": "checkout",
+          "capacity_mbps": 100
+        }
+      ]
+    },
+    {
+      "from": "checkout",
+      "to": "database",
+      "links": [
+        "L5",
+        "L2",
+        "L3",
+        "L6"
+      ],
+      "routers": [
+        "R2",
+        "R1",
+        "R3"
+      ],
+      "hops": [
+        {
+          "hop_no": 1,
+          "link_id": "L5",
+          "from_node": "checkout",
+          "egress_interface": "checkout:eth0",
+          "ingress_interface": "R2:eth1",
+          "to_node": "R2",
+          "capacity_mbps": 100
+        },
+        {
+          "hop_no": 2,
+          "link_id": "L2",
+          "from_node": "R2",
+          "egress_interface": "R2:eth0",
+          "ingress_interface": "R1:eth0",
+          "to_node": "R1",
+          "capacity_mbps": 10
+        },
+        {
+          "hop_no": 3,
+          "link_id": "L3",
+          "from_node": "R1",
+          "egress_interface": "R1:eth1",
+          "ingress_interface": "R3:eth0",
+          "to_node": "R3",
+          "capacity_mbps": 10
+        },
+        {
+          "hop_no": 4,
+          "link_id": "L6",
+          "from_node": "R3",
+          "egress_interface": "R3:eth1",
+          "ingress_interface": "database:eth0",
+          "to_node": "database",
+          "capacity_mbps": 100
+        }
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "kind": "link",
+      "id": "L2",
+      "layer": "network"
+    },
+    {
+      "kind": "link",
+      "id": "L3",
+      "layer": "network"
+    },
+    {
+      "kind": "link",
+      "id": "L4",
+      "layer": "network"
+    },
+    {
+      "kind": "link",
+      "id": "L5",
+      "layer": "network"
+    },
+    {
+      "kind": "link",
+      "id": "L6",
+      "layer": "network"
+    },
+    {
+      "kind": "link",
+      "id": "L7",
+      "layer": "network"
+    },
+    {
+      "kind": "node",
+      "id": "R1",
+      "layer": "network"
+    },
+    {
+      "kind": "node",
+      "id": "R2",
+      "layer": "network"
+    },
+    {
+      "kind": "node",
+      "id": "R3",
+      "layer": "network"
+    },
+    {
+      "kind": "node",
+      "id": "checkout",
+      "layer": "application"
+    },
+    {
+      "kind": "node",
+      "id": "database",
+      "layer": "database"
+    },
+    {
+      "kind": "node",
+      "id": "dns",
+      "layer": "dns"
+    }
+  ],
+  "links": [
+    {
+      "link_id": "L2",
+      "capacity_mbps": 10,
+      "measured_at": "R1:eth0",
+      "health": {
+        "status": "ok",
+        "reasons": []
+      },
+      "utilisation": [
+        {
+          "from_node": "R1",
+          "to_node": "R2",
+          "util_pct": {
+            "baseline": 0.412,
+            "current": 0.405,
+            "max": 0.47,
+            "status": "ok"
+          }
+        },
+        {
+          "from_node": "R2",
+          "to_node": "R1",
+          "util_pct": {
+            "baseline": 0.618,
+            "current": 0.611,
+            "max": 0.702,
+            "status": "ok"
+          }
+        }
+      ],
+      "probes": [
+        {
+          "src_if": "R1:eth0",
+          "dst": "R2",
+          "loss_pct": {
+            "baseline": 0.0,
+            "current": 0.0,
+            "max": 0.0,
+            "status": "ok"
+          },
+          "latency_ms": {
+            "baseline": 0.381,
+            "current": 0.392,
+            "max": 0.51,
+            "status": "ok"
+          }
+        },
+        {
+          "src_if": "R2:eth0",
+          "dst": "R1",
+          "loss_pct": {
+            "baseline": 0.0,
+            "current": 0.0,
+            "max": 0.0,
+            "status": "ok"
+          },
+          "latency_ms": {
+            "baseline": 0.377,
+            "current": 0.388,
+            "max": 0.497,
+            "status": "ok"
+          }
+        }
+      ],
+      "qdisc_drops_per_s": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      }
+    },
+    {
+      "link_id": "L3",
+      "capacity_mbps": 10,
+      "measured_at": "R1:eth1",
+      "health": {
+        "status": "ok",
+        "reasons": []
+      },
+      "utilisation": [
+        {
+          "from_node": "R1",
+          "to_node": "R3",
+          "util_pct": {
+            "baseline": 0.389,
+            "current": 0.384,
+            "max": 0.451,
+            "status": "ok"
+          }
+        },
+        {
+          "from_node": "R3",
+          "to_node": "R1",
+          "util_pct": {
+            "baseline": 0.596,
+            "current": 0.583,
+            "max": 0.671,
+            "status": "ok"
+          }
+        }
+      ],
+      "probes": [
+        {
+          "src_if": "R1:eth1",
+          "dst": "R3",
+          "loss_pct": {
+            "baseline": 0.0,
+            "current": 0.0,
+            "max": 0.0,
+            "status": "ok"
+          },
+          "latency_ms": {
+            "baseline": 0.402,
+            "current": 200.614,
+            "max": 201.37,
+            "status": "ok"
+          }
+        },
+        {
+          "src_if": "R3:eth0",
+          "dst": "R1",
+          "loss_pct": {
+            "baseline": 0.0,
+            "current": 0.0,
+            "max": 0.0,
+            "status": "ok"
+          },
+          "latency_ms": {
+            "baseline": 0.395,
+            "current": 200.587,
+            "max": 201.29,
+            "status": "ok"
+          }
+        }
+      ],
+      "qdisc_drops_per_s": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      }
+    },
+    {
+      "link_id": "L4",
+      "capacity_mbps": 100,
+      "measured_at": "R1:eth2",
+      "health": {
+        "status": "ok",
+        "reasons": []
+      },
+      "utilisation": [
+        {
+          "from_node": "R1",
+          "to_node": "dns",
+          "util_pct": {
+            "baseline": 0.001,
+            "current": 0.001,
+            "max": 0.002,
+            "status": "ok"
+          }
+        },
+        {
+          "from_node": "dns",
+          "to_node": "R1",
+          "util_pct": {
+            "baseline": 0.001,
+            "current": 0.001,
+            "max": 0.002,
+            "status": "ok"
+          }
+        }
+      ],
+      "probes": [
+        {
+          "src_if": "R1:eth2",
+          "dst": "dns",
+          "loss_pct": {
+            "baseline": 0.0,
+            "current": 0.0,
+            "max": 0.0,
+            "status": "ok"
+          },
+          "latency_ms": {
+            "baseline": 0.211,
+            "current": 0.214,
+            "max": 0.29,
+            "status": "ok"
+          }
+        }
+      ],
+      "qdisc_drops_per_s": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      }
+    },
+    {
+      "link_id": "L5",
+      "capacity_mbps": 100,
+      "measured_at": "R2:eth1",
+      "health": {
+        "status": "ok",
+        "reasons": []
+      },
+      "utilisation": [
+        {
+          "from_node": "R2",
+          "to_node": "checkout",
+          "util_pct": {
+            "baseline": 0.072,
+            "current": 0.07,
+            "max": 0.081,
+            "status": "ok"
+          }
+        },
+        {
+          "from_node": "checkout",
+          "to_node": "R2",
+          "util_pct": {
+            "baseline": 0.098,
+            "current": 0.096,
+            "max": 0.11,
+            "status": "ok"
+          }
+        }
+      ],
+      "probes": [
+        {
+          "src_if": "R2:eth1",
+          "dst": "checkout",
+          "loss_pct": {
+            "baseline": 0.0,
+            "current": 0.0,
+            "max": 0.0,
+            "status": "ok"
+          },
+          "latency_ms": {
+            "baseline": 0.268,
+            "current": 0.271,
+            "max": 0.33,
+            "status": "ok"
+          }
+        }
+      ],
+      "qdisc_drops_per_s": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      }
+    },
+    {
+      "link_id": "L6",
+      "capacity_mbps": 100,
+      "measured_at": "R3:eth1",
+      "health": {
+        "status": "ok",
+        "reasons": []
+      },
+      "utilisation": [
+        {
+          "from_node": "R3",
+          "to_node": "database",
+          "util_pct": {
+            "baseline": 0.06,
+            "current": 0.059,
+            "max": 0.068,
+            "status": "ok"
+          }
+        },
+        {
+          "from_node": "database",
+          "to_node": "R3",
+          "util_pct": {
+            "baseline": 0.039,
+            "current": 0.038,
+            "max": 0.045,
+            "status": "ok"
+          }
+        }
+      ],
+      "probes": [
+        {
+          "src_if": "R3:eth1",
+          "dst": "database",
+          "loss_pct": {
+            "baseline": 0.0,
+            "current": 0.0,
+            "max": 0.0,
+            "status": "ok"
+          },
+          "latency_ms": {
+            "baseline": 0.274,
+            "current": 0.279,
+            "max": 0.34,
+            "status": "ok"
+          }
+        }
+      ],
+      "qdisc_drops_per_s": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      }
+    },
+    {
+      "link_id": "L7",
+      "capacity_mbps": 100,
+      "measured_at": "R1:eth3",
+      "health": {
+        "status": "ok",
+        "reasons": []
+      },
+      "utilisation": [
+        {
+          "from_node": "R1",
+          "to_node": "client",
+          "util_pct": {
+            "baseline": 0.035,
+            "current": 0.035,
+            "max": 0.04,
+            "status": "ok"
+          }
+        },
+        {
+          "from_node": "client",
+          "to_node": "R1",
+          "util_pct": {
+            "baseline": 0.052,
+            "current": 0.051,
+            "max": 0.058,
+            "status": "ok"
+          }
+        }
+      ],
+      "probes": [
+        {
+          "src_if": "R1:eth3",
+          "dst": "client",
+          "loss_pct": {
+            "baseline": 0.0,
+            "current": 0.0,
+            "max": 0.0,
+            "status": "ok"
+          },
+          "latency_ms": {
+            "baseline": 0.255,
+            "current": 0.259,
+            "max": 0.31,
+            "status": "ok"
+          }
+        }
+      ],
+      "qdisc_drops_per_s": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "node_id": "R1",
+      "type": "router",
+      "services": [],
+      "reachability": {
+        "status": "reachable",
+        "reasons": []
+      },
+      "cpu_pct": {
+        "baseline": 1.2,
+        "current": 1.3,
+        "max": 2.1,
+        "status": "ok"
+      },
+      "mem_bytes": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      },
+      "container_up": {
+        "baseline": 1,
+        "current": 1,
+        "max": 1,
+        "status": "ok"
+      }
+    },
+    {
+      "node_id": "R2",
+      "type": "router",
+      "services": [],
+      "reachability": {
+        "status": "reachable",
+        "reasons": []
+      },
+      "cpu_pct": {
+        "baseline": 1.1,
+        "current": 1.1,
+        "max": 1.9,
+        "status": "ok"
+      },
+      "mem_bytes": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      },
+      "container_up": {
+        "baseline": 1,
+        "current": 1,
+        "max": 1,
+        "status": "ok"
+      }
+    },
+    {
+      "node_id": "R3",
+      "type": "router",
+      "services": [],
+      "reachability": {
+        "status": "reachable",
+        "reasons": []
+      },
+      "cpu_pct": {
+        "baseline": 0.9,
+        "current": 1.0,
+        "max": 1.7,
+        "status": "ok"
+      },
+      "mem_bytes": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      },
+      "container_up": {
+        "baseline": 1,
+        "current": 1,
+        "max": 1,
+        "status": "ok"
+      }
+    },
+    {
+      "node_id": "checkout",
+      "type": "host",
+      "services": [
+        "checkout"
+      ],
+      "reachability": {
+        "status": "reachable",
+        "reasons": []
+      },
+      "cpu_pct": {
+        "baseline": 8.4,
+        "current": 6.9,
+        "max": 11.2,
+        "status": "ok"
+      },
+      "mem_bytes": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      },
+      "container_up": {
+        "baseline": 1,
+        "current": 1,
+        "max": 1,
+        "status": "ok"
+      }
+    },
+    {
+      "node_id": "database",
+      "type": "host",
+      "services": [
+        "database"
+      ],
+      "reachability": {
+        "status": "reachable",
+        "reasons": []
+      },
+      "cpu_pct": {
+        "baseline": 3.1,
+        "current": 2.4,
+        "max": 4.0,
+        "status": "ok"
+      },
+      "mem_bytes": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      },
+      "container_up": {
+        "baseline": 1,
+        "current": 1,
+        "max": 1,
+        "status": "ok"
+      }
+    },
+    {
+      "node_id": "dns",
+      "type": "host",
+      "services": [],
+      "reachability": {
+        "status": "reachable",
+        "reasons": []
+      },
+      "cpu_pct": {
+        "baseline": 0.2,
+        "current": 0.2,
+        "max": 0.3,
+        "status": "ok"
+      },
+      "mem_bytes": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      },
+      "container_up": {
+        "baseline": 1,
+        "current": 1,
+        "max": 1,
+        "status": "ok"
+      }
+    }
+  ],
+  "service_probes": {
+    "http_uptime": {
+      "source": "client",
+      "target": "checkout",
+      "success_pct": {
+        "baseline": 100.0,
+        "current": 100.0,
+        "max": 100.0,
+        "status": "ok"
+      },
+      "duration_ms": {
+        "baseline": 1.142,
+        "current": 1.157,
+        "max": 1.61,
+        "status": "ok"
+      }
+    },
+    "dns": {
+      "target": "dns",
+      "success_pct": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      },
+      "lookup_ms": {
+        "baseline": null,
+        "current": null,
+        "max": null,
+        "status": "not_available"
+      }
+    }
+  },
+  "db_calls": {
+    "from": "checkout",
+    "to": "database",
+    "server_ms_source": "estimated",
+    "status_counts": {
+      "measured": 0,
+      "estimated": 888,
+      "unmatched": 0,
+      "ambiguous": 0,
+      "out_of_bounds": 12,
+      "source_unavailable": 0
+    },
+    "client_ms": {
+      "baseline": {
+        "count": 3000,
+        "error_count": 0,
+        "p50": 1.812,
+        "p95": 2.604,
+        "max": 7.931
+      },
+      "current": {
+        "count": 900,
+        "error_count": 0,
+        "p50": 202.317,
+        "p95": 204.106,
+        "max": 210.522
+      }
+    },
+    "server_ms": {
+      "baseline": {
+        "count": 2996,
+        "error_count": 0,
+        "p50": 0.402,
+        "p95": 1.187,
+        "max": 6.52
+      },
+      "current": {
+        "count": 888,
+        "error_count": 0,
+        "p50": 0.716,
+        "p95": 2.48,
+        "max": 8.9
+      }
+    },
+    "outside_db_ms": {
+      "baseline": {
+        "count": 0,
+        "error_count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "current": {
+        "count": 0,
+        "error_count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      }
+    },
+    "samples": [
+      {
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "00f067aa0ba902b7",
+        "start_time": "2027-02-10T14:06:12.408Z",
+        "from": "checkout",
+        "to": "database",
+        "client_ms": 210.522,
+        "server_ms": 8.9,
+        "server_ms_source": "estimated",
+        "server_ms_status": "estimated",
+        "outside_db_ms": null
+      },
+      {
+        "trace_id": "5c1e2f3577b34da6a3ce929d0e0e4736",
+        "span_id": "11f067aa0ba902b7",
+        "start_time": "2027-02-10T14:06:40.031Z",
+        "from": "checkout",
+        "to": "database",
+        "client_ms": 204.1,
+        "server_ms": 2.48,
+        "server_ms_source": "estimated",
+        "server_ms_status": "estimated",
+        "outside_db_ms": null
+      },
+      {
+        "trace_id": "6d2f3f3577b34da6a3ce929d0e0e4736",
+        "span_id": "22f067aa0ba902b7",
+        "start_time": "2027-02-10T14:05:51.770Z",
+        "from": "checkout",
+        "to": "database",
+        "client_ms": 201.207,
+        "server_ms": null,
+        "server_ms_source": "estimated",
+        "server_ms_status": "out_of_bounds",
+        "outside_db_ms": null
+      }
+    ]
+  },
+  "data_quality": {
+    "missing": [
+      "/links/0/qdisc_drops_per_s",
+      "/links/1/qdisc_drops_per_s",
+      "/links/2/qdisc_drops_per_s",
+      "/links/3/qdisc_drops_per_s",
+      "/links/4/qdisc_drops_per_s",
+      "/links/5/qdisc_drops_per_s",
+      "/nodes/0/mem_bytes",
+      "/nodes/1/mem_bytes",
+      "/nodes/2/mem_bytes",
+      "/nodes/3/mem_bytes",
+      "/nodes/4/mem_bytes",
+      "/nodes/5/mem_bytes",
+      "/service_probes/dns/success_pct",
+      "/service_probes/dns/lookup_ms"
+    ],
+    "notes": [
+      "server_ms is estimated (C): client_ms minus the summed a-end probe RTTs on the path, so outside_db_ms is not available.",
+      "Queue drops and memory are not configured yet (lab checks V5, V3).",
+      "The DNS probe is not deployed (DO-5b)."
+    ]
+  }
+}

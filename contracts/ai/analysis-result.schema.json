@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pathlens.local/contracts/ai/analysis-result.schema.json",
+  "title": "PathLens analysis result v1.0",
+  "description": "What an analyzer returns for one evidence bundle. The rule engine and the AI Analysis Service return exactly this shape, so the evaluation can compare them on the same fault runs. An AI answer that does not validate against this schema, or names a suspect that is not a candidate of the bundle, counts as an invalid answer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "bundle_id",
+    "analyzer",
+    "produced_at",
+    "duration_ms",
+    "status",
+    "layer",
+    "suspects",
+    "summary"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "bundle_id": {
+      "type": "string",
+      "description": "The bundle_id of the evidence bundle this result answers."
+    },
+    "analyzer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "version", "model"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["rules", "ai"] },
+        "name": { "type": "string", "minLength": 1, "examples": ["pathlens-rules", "pathlens-ai"] },
+        "version": { "type": "string", "minLength": 1 },
+        "model": {
+          "type": ["string", "null"],
+          "description": "The LLM used, for kind ai (for example a model name and version). null for kind rules."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "rules" } } },
+          "then": { "properties": { "model": { "type": "null" } } },
+          "else": { "properties": { "model": { "type": "string", "minLength": 1 } } }
+        }
+      ]
+    },
+    "produced_at": { "type": "string", "format": "date-time" },
+    "duration_ms": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Time from receiving the bundle to returning this result. Used for the latency comparison."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["ok", "insufficient_evidence"],
+      "description": "insufficient_evidence: the analyzer will not name a suspect (for example the key signals are missing). Then layer.value is null and suspects is empty."
+    },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "confidence"],
+      "description": "The layer the analyzer blames. Equal to the layer of suspect rank 1.",
+      "properties": {
+        "value": {
+          "type": ["string", "null"],
+          "enum": ["application", "database", "dns", "network", null]
+        },
+        "confidence": { "$ref": "#/$defs/Confidence" }
+      }
+    },
+    "suspects": {
+      "type": "array",
+      "maxItems": 3,
+      "description": "Top-3 suspects, rank 1 first, confidence not increasing.",
+      "items": { "$ref": "#/$defs/Suspect" }
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "Plain-language explanation for the operator, a few sentences."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "ok" } } },
+      "then": {
+        "properties": {
+          "suspects": { "minItems": 1 },
+          "layer": { "properties": { "value": { "type": "string" } } }
+        }
+      },
+      "else": {
+        "properties": {
+          "suspects": { "maxItems": 0 },
+          "layer": { "properties": { "value": { "type": "null" } } }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "Confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "0 to 1, rounded to 3 decimals."
+    },
+    "Suspect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rank", "kind", "id", "layer", "confidence", "evidence", "explanation"],
+      "properties": {
+        "rank": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "kind": { "type": "string", "enum": ["link", "node"] },
+        "id": {
+          "type": "string",
+          "description": "Must be the id of a candidate of the bundle with the same kind."
+        },
+        "layer": {
+          "type": "string",
+          "enum": ["application", "database", "dns", "network"],
+          "description": "Must equal the layer of that candidate."
+        },
+        "confidence": { "$ref": "#/$defs/Confidence" },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "description": "The bundle values this suspect rests on.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["pointer", "observation"],
+            "properties": {
+              "pointer": {
+                "type": "string",
+                "pattern": "^(/[^/]+)+$",
+                "description": "JSON Pointer to a value in the evidence bundle, e.g. /links/1/probes/0/latency_ms."
+              },
+              "observation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "What that value shows, e.g. RTT rose from 0.4 ms to 200.6 ms."
+              }
+            }
+          }
+        },
+        "explanation": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    }
+  }
+}

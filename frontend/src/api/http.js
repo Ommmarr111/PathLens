@@ -1,8 +1,14 @@
-// Runtime used by client.generated.js. The contract's server URL is "/": same origin
+// Runtime used by client.generated.js, built on axios. The contract's server URL is "/": same origin
 // (in development Vite forwards /api to the back-end, see vite.config.js).
+import axios from 'axios'
+
+export const api = axios.create({
+  headers: { Accept: 'application/json, application/problem+json' },
+})
 
 // Thrown for every non-2xx response. `problem` is the ProblemDetails body (with its fixed `code`)
 // when the back-end sent application/problem+json, otherwise null.
+// Network errors and cancelled requests are rethrown as axios gives them (no `status`).
 export class ApiError extends Error {
   constructor(status, problem) {
     super(problem?.title ?? `HTTP ${status}`)
@@ -18,28 +24,31 @@ export async function request(method, pathTemplate, { path = {}, query = {}, bod
     return encodeURIComponent(path[name])
   })
 
+  // Built here, not by axios: array parameters use style form, explode false in the contract
+  // (one comma-separated value), while axios would send link_ids[]=L2&link_ids[]=L3.
   const search = new URLSearchParams()
   for (const [name, value] of Object.entries(query)) {
     if (value === undefined || value === null) continue
-    // Array parameters use style form, explode false in the contract: one comma-separated value.
     search.append(name, Array.isArray(value) ? value.join(',') : String(value))
   }
   const queryString = search.toString()
 
-  const response = await fetch(queryString ? `${url}?${queryString}` : url, {
-    method,
-    signal,
-    headers: {
-      Accept: 'application/json, application/problem+json',
-      ...(body !== undefined && { 'Content-Type': 'application/json' }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-
-  const type = response.headers.get('Content-Type') ?? ''
-  const data = type.includes('json') ? await response.json() : null
-  if (!response.ok) {
-    throw new ApiError(response.status, type.includes('application/problem+json') ? data : null)
+  try {
+    const response = await api.request({
+      method,
+      url: queryString ? `${url}?${queryString}` : url,
+      data: body,
+      signal,
+    })
+    return response.data
+  } catch (error) {
+    throw toApiError(error)
   }
-  return data
+}
+
+export function toApiError(error) {
+  if (!axios.isAxiosError(error) || !error.response) return error
+  const { status, data, headers } = error.response
+  const isProblem = String(headers['content-type'] ?? '').includes('application/problem+json')
+  return new ApiError(status, isProblem ? data : null)
 }

@@ -203,8 +203,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install PyYAML
-        run: pip install PyYAML==6.0.2
+      # jsonschema: scripts/ai_contracts.py (AI-1) and its tests need it.
+      # rfc3339-validator: without it, jsonschema skips format date-time silently.
+      - name: Install PyYAML, jsonschema and rfc3339-validator
+        run: pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4
 
       # Include the checks that db/platform/002_seed.sql and ops/grafana/dashboards/pathlens-links.json
       # are what the generators make from lab/topology.yaml (and the metric catalogue).

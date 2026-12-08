@@ -374,3 +374,8 @@ networks:
         - subnet: 10.0.7.0/24
           gateway: 10.0.7.254
     internal: true
+
+  # Shared monitoring network defined by ops/tracing/compose.yaml.
+  management:
+    name: pathlens-management
+    external: true

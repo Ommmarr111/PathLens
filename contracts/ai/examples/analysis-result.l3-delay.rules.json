@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "inc-0001-b1",
+  "analyzer": {
+    "kind": "rules",
+    "name": "pathlens-rules",
+    "version": "0.1.0",
+    "model": null
+  },
+  "produced_at": "2027-02-10T14:07:00.184Z",
+  "duration_ms": 12.6,
+  "status": "ok",
+  "layer": {
+    "value": "network",
+    "confidence": 0.92
+  },
+  "suspects": [
+    {
+      "rank": 1,
+      "kind": "link",
+      "id": "L3",
+      "layer": "network",
+      "confidence": 0.9,
+      "evidence": [
+        {
+          "pointer": "/links/1/probes/0/latency_ms",
+          "observation": "RTT from R1:eth1 to R3 rose from 0.402 ms to 200.614 ms"
+        },
+        {
+          "pointer": "/links/1/probes/1/latency_ms",
+          "observation": "The reverse probe shows the same rise, as expected for an ICMP round trip"
+        },
+        {
+          "pointer": "/db_calls/client_ms",
+          "observation": "DB call p50 rose from 1.812 ms to 202.317 ms, about the same 200 ms"
+        },
+        {
+          "pointer": "/db_calls/server_ms",
+          "observation": "Estimated time inside PostgreSQL stayed below 1 ms at p50"
+        }
+      ],
+      "explanation": "Only L3 shows extra delay, and the extra time of every DB call matches it. L3 is on the checkout -> database path but not on the client -> checkout path, which is why the HTTP uptime probe is unchanged."
+    },
+    {
+      "rank": 2,
+      "kind": "node",
+      "id": "R1",
+      "layer": "network",
+      "confidence": 0.06,
+      "evidence": [
+        {
+          "pointer": "/links/1/measured_at",
+          "observation": "The delayed probe leaves from R1:eth1"
+        },
+        {
+          "pointer": "/links/0/probes/0/latency_ms",
+          "observation": "R1's other links (L2) are not delayed, so a whole-router problem is unlikely"
+        }
+      ],
+      "explanation": "R1 owns the delayed interface, but its other interfaces are normal."
+    },
+    {
+      "rank": 3,
+      "kind": "node",
+      "id": "database",
+      "layer": "database",
+      "confidence": 0.02,
+      "evidence": [
+        {
+          "pointer": "/nodes/4/cpu_pct",
+          "observation": "Database CPU did not rise (3.1 % to 2.4 %)"
+        }
+      ],
+      "explanation": "Kept as a low-ranked alternative: nothing points to the database itself."
+    }
+  ],
+  "summary": "checkout is slow because every call to the database waits about 200 ms extra on link L3 (R1 to R3). The time inside the database did not change, and the client -> checkout path is healthy."
+}

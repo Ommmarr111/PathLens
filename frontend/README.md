@@ -2,7 +2,8 @@
 
 React UI, Cytoscape topology map, Prism mock server, contract tests. Owner: Abdaltwab.
 
-Plain JavaScript (no TypeScript), built with Vite. Styling with Tailwind CSS, animation with Motion.
+Plain JavaScript (no TypeScript), built with Vite. Styling with Tailwind CSS, animation with Motion,
+requests with axios, form validation with Zod, topology map with Cytoscape.js.
 
 ## Commands
 
@@ -30,6 +31,49 @@ Do not edit it by hand: change the contract (a `contract-change` pull request), 
 - Every function returns the parsed JSON body. A non-2xx response throws `ApiError` (`src/api/http.js`)
   with `status` and `problem` (the ProblemDetails body with its `code`).
 - Every function takes `{ signal }` as its last argument, to cancel the request.
+- Requests go through one axios instance (`api` in `src/api/http.js`). Query strings are built there,
+  not by axios, because the contract's array parameters are comma-separated (`link_ids=L2,L3`).
+
+## Sign-in
+
+- `/login` calls `POST /api/auth/login`. The session (`LoginResponse`) is kept in `sessionStorage`:
+  it survives a reload and is cleared when the tab closes. Every other page needs a signed-in user;
+  admin and viewer see the same pages for now.
+- `/register` is **not in the contract yet**. It asks for first name, last name, email and password,
+  and sends `{ first_name, last_name, email, password }`. `src/api/auth.js` sends it through axios
+  with a fake adapter: nothing goes over the network, it always succeeds and signs the user in as
+  `viewer`, with the email as `username` (the contract's `User` has only `username` and `role`).
+  When the real endpoint exists: add it to the contract, run `npm run api:gen`, use the generated function.
+- Login asks for email and password. The contract's `LoginRequest` is `{ username, password }`
+  (any non-empty string), so the email is sent as `username`. `AUTH_STUB_USERNAME` in `.env` must
+  therefore be an email (`.env.example`: `admin@pathlens.local`).
+- Form rules are Zod schemas in `src/schemas/`. Password fields have a show / hide (eye) button.
+
+## Sidebar and icons
+
+Icons come from `lucide-react`; each page's icon is in `src/nav.js`. The sidebar collapses to icons
+only (button next to the logo); the choice is kept in `localStorage`. On narrow screens it does not
+collapse, because it is already a bar above the page.
+
+## NotFound page
+
+Any unknown address shows `src/pages/NotFoundPage.jsx`: inside the dashboard when signed in, on its
+own when signed out. The riding cat is made of layers in `public/images/not-found/`, cut with a
+one-off script from `design/Moonlit_Cat_Cyclist_Adventure.png`:
+`scene` (background without the cat), `body`, `tail`, `scarf`, `wheel` (used twice) and `light`
+(headlight beam). The animation is CSS in `src/index.css` (`nf-*`); it stops when the operating
+system asks for reduced motion.
+
+## Icons for the browser tab
+
+`public/logo.svg`, `public/favicon-32.png` and `public/apple-touch-icon.png` (phones), linked in
+`index.html`; `public/logo.png` is a 512 px copy for documents and slides.
+
+## Fake data
+
+Overview, Topology and Traces show `src/fake/examples.js`: the contract's own example responses,
+copied unchanged, with a "Sample data" note on each page. They switch to the back-end in FE-6.
+The map uses fixed node positions from `src/topology/layout.js`.
 
 ## Design tokens
 
@@ -37,3 +81,4 @@ Defined once in `src/index.css` (`@theme`). Use the token names, never raw colou
 `background`, `surface`, `card`, `strong`, `muted`, `text`, `accent`, `accent-light`, `nav-active`,
 and the status colours `status-ok`, `status-warning`, `status-critical`, `status-unknown`
 (for example `bg-surface`, `border-strong`, `text-status-ok`). Fonts: `font-sans` (Inter), `font-mono` (JetBrains Mono).
+Cytoscape cannot read these classes: it uses the same colours as hex values from `src/theme/colors.js`.
