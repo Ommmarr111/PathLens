@@ -17,8 +17,8 @@ Label values in the selector come only from the platform database, escaped and q
 
 | Metric | Status |
 |---|---|
-| `tx_bps`, `rx_bps`, `loss_pct`, `latency_ms`, `cpu_pct` | From Metrics.md R2. Labels to confirm on the lab (V1, V2, V3) |
+| `tx_bps`, `rx_bps`, `loss_pct`, `latency_ms`, `cpu_pct` | From Metrics.md R2. Lab label and container-name checks passed (V1, V2, V3) |
 | `mem` | Empty until V3 confirms the cAdvisor metric name |
-| `qdisc_drops` | Empty until V5 confirms the node_exporter metric name |
+| `qdisc_drops` | Active: `node_qdisc_drops_total` from the custom Qdisc Exporters on R1, R2, and R3; labels: `node`, `device` (V5) |
 
 `container_up`, `dns_lookup_s`, `uptime_pct` and `carrier` (Metrics.md R2) are not used by any Phase 1 endpoint and are not in the catalogue yet.

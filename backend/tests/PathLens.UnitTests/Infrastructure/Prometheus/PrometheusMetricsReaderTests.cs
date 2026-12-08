@@ -51,14 +51,32 @@ public class PrometheusMetricsReaderTests
     }
 
     [Fact]
-    public async Task ReadAsync_MetricNotInCatalogueYet_IsNotAvailableWithoutQueries()
+    public async Task ReadAsync_QdiscDrops_ReadsValueAndSampleTime()
     {
-        var handler = new FakeHttpHandler();
+        var handler = new FakeHttpHandler()
+            .Reply(HttpStatusCode.OK, Vector(
+                ("{\"node\":\"R1\",\"device\":\"eth0\"}", 1000.5, "12")))
+            .Reply(HttpStatusCode.OK, Vector(
+                ("{\"node\":\"R1\",\"device\":\"eth0\"}", 1000.5, "999.25")));
 
         var result = await Reader(handler).ReadAsync(
-            "qdisc_drops", [new Dictionary<string, string> { ["node"] = "R1", ["device"] = "eth0" }], CancellationToken.None);
+            "qdisc_drops",
+            [new Dictionary<string, string> { ["node"] = "R1", ["device"] = "eth0" }],
+            CancellationToken.None);
 
-        Assert.False(result.Available);
-        Assert.Empty(handler.Requests);
+        Assert.True(result.Available);
+        Assert.Equal(1, result.ScrapeIntervalSeconds);
+        Assert.Equal(12, result.Readings[0].Value);
+        Assert.Equal(
+            999250,
+            result.Readings[0].SampleTime!.Value.ToUnixTimeMilliseconds());
+
+        var queries = handler.Requests.Select(r => Uri.UnescapeDataString(r.Query)).ToList();
+
+        Assert.Contains(queries, q =>
+            q.Contains("rate(node_qdisc_drops_total{device=\"eth0\",node=\"R1\"}[5s])"));
+
+        Assert.Contains(queries, q =>
+            q.Contains("timestamp(node_qdisc_drops_total{device=\"eth0\",node=\"R1\"})"));
     }
 }

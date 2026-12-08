@@ -21,7 +21,7 @@ public class MetricCatalogTests
         Assert.Equal(["cpu_pct", "latency_ms", "loss_pct", "mem", "qdisc_drops", "rx_bps", "tx_bps"],
             catalog.Entries.Select(e => e.Canonical).Order(StringComparer.Ordinal));
         Assert.False(catalog["mem"].IsAvailable);
-        Assert.False(catalog["qdisc_drops"].IsAvailable);
+        Assert.True(catalog["qdisc_drops"].IsAvailable);
         Assert.True(catalog["loss_pct"].IsAvailable);
     }
 
@@ -102,5 +102,18 @@ public class MetricCatalogTests
     public void Parse_BadCatalogue_ThrowsWithMessage(string json)
     {
         Assert.Throws<InvalidOperationException>(() => MetricCatalog.Parse(json));
+    }
+
+    [Fact]
+    public void BuildQuery_QdiscDrops_UsesRateWindow()
+    {
+        var query = RealCatalog().BuildQuery(
+            "qdisc_drops",
+            Values(("node", ["R1"]), ("device", ["eth0"])),
+            Windows);
+
+        Assert.Equal(
+            "rate(node_qdisc_drops_total{device=\"eth0\",node=\"R1\"}[5s])",
+            query);
     }
 }

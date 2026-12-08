@@ -1,0 +1,160 @@
+
+
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+
+scrape_configs:
+  # ICMP probes - every 1 second
+  - job_name: "blackbox-icmp"
+    scrape_interval: 1s
+    scrape_timeout: 900ms
+    metrics_path: /probe
+
+    static_configs:
+      - targets: ["10.0.2.2"]
+        labels:
+          module: icmp_r1_eth0
+          exporter: R1:9115
+          src: R1
+          src_if: R1:eth0
+          dst: R2
+
+      - targets: ["10.0.2.1"]
+        labels:
+          module: icmp_r2_eth0
+          exporter: R2:9115
+          src: R2
+          src_if: R2:eth0
+          dst: R1
+
+      - targets: ["10.0.3.2"]
+        labels:
+          module: icmp_r1_eth1
+          exporter: R1:9115
+          src: R1
+          src_if: R1:eth1
+          dst: R3
+
+      - targets: ["10.0.3.1"]
+        labels:
+          module: icmp_r3_eth0
+          exporter: R3:9115
+          src: R3
+          src_if: R3:eth0
+          dst: R1
+
+      - targets: ["10.0.4.10"]
+        labels:
+          module: icmp_r1_eth2
+          exporter: R1:9115
+          src: R1
+          src_if: R1:eth2
+          dst: dns
+
+      - targets: ["10.0.7.10"]
+        labels:
+          module: icmp_r1_eth3
+          exporter: R1:9115
+          src: R1
+          src_if: R1:eth3
+          dst: client
+
+      - targets: ["10.0.5.10"]
+        labels:
+          module: icmp_r2_eth1
+          exporter: R2:9115
+          src: R2
+          src_if: R2:eth1
+          dst: checkout
+
+      - targets: ["10.0.6.10"]
+        labels:
+          module: icmp_r3_eth1
+          exporter: R3:9115
+          src: R3
+          src_if: R3:eth1
+          dst: database
+
+    relabel_configs:
+      - source_labels: [module]
+        target_label: __param_module
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - source_labels: [exporter]
+        target_label: __address__
+
+  # Qdisc drops - every 1 second
+  - job_name: "qdisc-exporter"
+    scrape_interval: 1s
+    scrape_timeout: 900ms
+    static_configs:
+      - targets: ["pathlens-r1:9200"]
+        labels:
+          node: R1
+      - targets: ["pathlens-r2:9200"]
+        labels:
+          node: R2
+      - targets: ["pathlens-r3:9200"]
+        labels:
+          node: R3
+
+  # Node Exporter fast metrics - every 1 second
+  - job_name: "node-exporter-fast"
+    scrape_interval: 1s
+    scrape_timeout: 900ms
+    static_configs:
+      - targets: ["pathlens-r1:9100"]
+        labels:
+          node: R1
+      - targets: ["pathlens-r2:9100"]
+        labels:
+          node: R2
+      - targets: ["pathlens-r3:9100"]
+        labels:
+          node: R3
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "node_network_receive_bytes_total|node_network_transmit_bytes_total"
+        action: keep
+
+  # Node Exporter remaining metrics - every 15 seconds
+  - job_name: "node-exporter-slow"
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["pathlens-r1:9100"]
+        labels:
+          node: R1
+      - targets: ["pathlens-r2:9100"]
+        labels:
+          node: R2
+      - targets: ["pathlens-r3:9100"]
+        labels:
+          node: R3
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "node_network_receive_bytes_total|node_network_transmit_bytes_total"
+        action: drop
+
+  # cAdvisor fast metrics - every 1 second
+  - job_name: "cadvisor-fast"
+    scrape_interval: 1s
+    scrape_timeout: 900ms
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "container_cpu_usage_seconds_total|container_memory_working_set_bytes"
+        action: keep
+
+  # cAdvisor remaining metrics - every 15 seconds
+  - job_name: "cadvisor-slow"
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "container_cpu_usage_seconds_total|container_memory_working_set_bytes"
+        action: drop

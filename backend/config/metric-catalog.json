@@ -74,8 +74,8 @@
     },
     {
       "canonical": "qdisc_drops",
-      "promql": null,
-      "sample_promql": null,
+      "promql": "rate(node_qdisc_drops_total{selector}[{window}])",
+      "sample_promql": "node_qdisc_drops_total{selector}",
       "window": "rate",
       "scrape_interval_s": 1,
       "matchers": {},
