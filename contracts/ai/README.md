@@ -20,7 +20,16 @@ JSON Schema draft 2020-12. Example values are illustrative, not lab results.
 
 ### Rules the schemas follow
 
-- **Same names and units as `/contracts/openapi.yaml`.** `Path`, `Hop` and `TraceRecord` have the same shape; metric fields are the canonical names of `Metrics.md` R2 (`util_pct`, `loss_pct`, `latency_ms`, `cpu_pct`); units are in the field name.
+- **Same names and units as `/contracts/openapi.yaml`.** `Path`, `Hop`, `TraceRecord` and `HealthReason` have the same shape; metric fields are the canonical names of `Metrics.md` R2 (`util_pct`, `loss_pct`, `latency_ms`, `cpu_pct`); units are in the field name.
+- **Where a name differs from `Metrics.md` R2, on purpose,** so that every field carries its unit and a percent is a percent:
+
+  | Bundle field | `Metrics.md` R2 | Why |
+  |---|---|---|
+  | `nodes[].mem_bytes` | `mem` (bytes) | unit in the name |
+  | `service_probes.dns.lookup_ms` | `dns_lookup_s` (seconds) | milliseconds, like every other time in the bundle |
+  | `service_probes.dns.success_pct` | none (DNS probe success) | percent of successful probes in the window |
+  | `service_probes.http_uptime.success_pct` | `uptime_pct` (1 h window) | same probe, but over the bundle's windows, not 1 h |
+  | `links[].qdisc_drops_per_s` | `qdisc_drops` (drops/s) | same name as `/contracts/openapi.yaml` |
 - **Two windows.** Every metric is a `Signal`: `baseline` (mean before the incident), `current` (mean during it), `max` (highest during it) and a `status`. A change from normal is what an analyzer needs, so both windows are always sent.
 - **Missing is `null` with a status, never 0** (Baseline §2, principle 5). `data_quality.missing` lists the JSON Pointer of every value whose status is not `ok`.
 - **Closed candidate list.** `candidates` names every component an analyzer may blame, with its layer. A suspect that is not a candidate, or that has a different layer, makes the result invalid. Network faults are scored at link level (Proposal §8.4), so a network suspect is normally a link.
@@ -31,7 +40,7 @@ JSON Schema draft 2020-12. Example values are illustrative, not lab results.
 ### Checking a file
 
 ```bash
-pip install jsonschema==4.26.0
+pip install jsonschema==4.26.0 rfc3339-validator==0.1.4   # the second package makes format date-time checked
 python3 scripts/ai_contracts.py bundle contracts/ai/examples/evidence-bundle.l3-delay.json
 python3 scripts/ai_contracts.py result contracts/ai/examples/analysis-result.l3-delay.rules.json \
   contracts/ai/examples/evidence-bundle.l3-delay.json

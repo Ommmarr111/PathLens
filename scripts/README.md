@@ -8,7 +8,7 @@ Python helper scripts only, never a runtime service (Execution Plan §3).
 | topology loader | Loads `topology.yaml` for the lab | George |
 | synthetic span generator | Test spans for Tempo (not needed so far: CI uses real checkout spans) | — |
 
-Needs PyYAML and jsonschema (`pip install PyYAML==6.0.2 jsonschema==4.26.0`). `ai_contracts.py` (AI-1) needs jsonschema.
+Needs PyYAML, jsonschema and rfc3339-validator (`pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4`). `ai_contracts.py` (AI-1) needs the last two; without rfc3339-validator, date-time values are not checked.
 
 ## grafana_dashboard.py
 

@@ -221,6 +221,11 @@
       "type": "string",
       "enum": ["ok", "no_data", "stale", "upstream_error", "not_available"]
     },
+    "HealthReason": {
+      "type": "string",
+      "enum": ["loss", "utilisation", "probe_failed", "no_probe_data", "no_util_data", "stale_data"],
+      "description": "Same as HealthReason in /contracts/openapi.yaml (links and nodes of /api/topology/health)."
+    },
     "ServerMsSource": { "type": "string", "enum": ["pg_log", "estimated"] },
     "ServerMsStatus": {
       "type": "string",
@@ -353,13 +358,7 @@
           "description": "Map colour at created_at (/api/topology/health). Display only, not a verdict.",
           "properties": {
             "status": { "type": "string", "enum": ["ok", "warning", "critical", "unknown"] },
-            "reasons": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "enum": ["loss", "utilisation", "probe_failed", "no_probe_data", "no_util_data", "stale_data"]
-              }
-            }
+            "reasons": { "type": "array", "items": { "$ref": "#/$defs/HealthReason" } }
           }
         },
         "utilisation": {
@@ -411,7 +410,7 @@
           "required": ["status", "reasons"],
           "properties": {
             "status": { "type": "string", "enum": ["reachable", "unreachable", "unknown"] },
-            "reasons": { "type": "array", "items": { "type": "string" } }
+            "reasons": { "type": "array", "items": { "$ref": "#/$defs/HealthReason" } }
           }
         },
         "cpu_pct": {
