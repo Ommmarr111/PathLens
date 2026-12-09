@@ -428,6 +428,57 @@ jobs:
         if: always()
         run: $COMPOSE down -v
 
+  full-stack-lab:
+    name: Full stack on the lab (back-end on real lab data)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The demo command (Execution Plan §1 item 1), with .env.example as .env.
+      COMPOSE: docker compose --env-file .env.example --profile lab
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Passwords for this run only
+        run: |
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
+
+      - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
+
+      - name: Start everything (lab and platform)
+        run: $COMPOSE up -d --build
+
+      # Stand-in for George's load generator (NW-7 part 2): about 5 POST /checkout per second (D-028).
+      - name: Load from client, about 5 requests per second
+        run: |
+          docker exec -d pathlens-client sh -c 'while true; do
+            curl -s -o /dev/null -X POST -H "Content-Type: application/json" \
+              -d "{\"product_id\": 1, \"quantity\": 1}" http://10.0.5.10:8080/checkout
+            sleep 0.2
+          done'
+          sleep 45
+
+      - name: The back-end returns real lab data (health, paths, link metrics, topology health, trace records)
+        run: python3 -I .github/scripts/lab-backend-check.py
+
+      - name: Prometheus targets
+        if: always()
+        run: curl -s http://localhost:9090/api/v1/targets | python3 -c 'import sys, json; [print(t["health"], t["labels"]["job"], t["scrapeUrl"], t.get("lastError", "")) for t in json.load(sys.stdin)["data"]["activeTargets"]]'
+
+      - name: Logs
+        if: failure()
+        run: $COMPOSE logs --no-color --tail 200
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v
+
   compose:
     name: docker compose config
     runs-on: ubuntu-latest

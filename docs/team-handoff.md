@@ -20,13 +20,15 @@ PostgreSQL 17, Tempo 2.10.1 and Prometheus 3.13.5.
 | Grafana as code (DO-8a) | Done [Confirmed] | `ops/grafana/`, D-029 |
 | Metric catalogue: labels confirmed on the lab (V1, V2), `qdisc_drops` active (V5) | Done [Confirmed] | `backend/config/metric-catalog.json` |
 | AI-1 contracts (Raghad), reviewed: node reasons use `HealthReason`, `date-time` checked | Done [Confirmed] | `contracts/ai/` |
-| CI: 10 jobs (11 checks with the .NET matrix), including "Lab network" | Done [Confirmed] | `.github/workflows/ci.yml` |
+| CI: 11 jobs (12 checks with the .NET matrix), including "Lab network" and "Full stack on the lab" | Done [Confirmed] | `.github/workflows/ci.yml` |
+| The back-end on the running lab: `--profile lab up`, ~5 req/s from `client`; `/api/health` all ok, `/api/paths` L5, L2, L3, L6, `/api/links/metrics` every link and probe `ok` with numbers, `/api/topology/health` no `unknown`, every node reachable, trace records checkout → database | Done in CI [Confirmed], run 48193333992 | `.github/scripts/lab-backend-check.py` |
 
 Left for the back-end. No new code is planned; all of it waits for the lab or the front-end:
 
 | Item | Waits for |
 |---|---|
-| BE-4 "Done when": link metrics and health on L2 and L3 under load | NW-7 (load from `client`) |
+| C on the idle lab: 71 of 100 trace records are `out_of_bounds` (client_ms ≤ Σ hop RTT, both under 1 ms), 29 `estimated` (run 48193333992). Expected for C (D-027); re-check under faults and with B in the BE-3 re-run | BE-3 on the lab |
+| BE-4 "Done when" on a lab host: L2 and L3 under the real load | NW-7 part 2 (George) |
 | BE-3 re-run on the lab database; T-17b (B) only if all five criteria pass there | NW-7 |
 | V14 (JSON log) and V17 (lookback) on the lab | NW-7, Prometheus on the lab |
 | Contract tests against the real back-end (FE-8 part 2) | Abdaltwab (§3) |
