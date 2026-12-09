@@ -50,19 +50,19 @@ From PRs #17 (George), #20 and #21 (Ali), then fixed and measured in CI (D-032, 
 | 8 blackbox ICMP hop probes with `src`, `src_if`, `dst`; timeout 800 ms | DO-5a, V2 | `lab/blackbox.yml`, `lab/prometheus.yml` |
 | cAdvisor `v0.52.1` (per-container CPU and memory) | NW-8b, V3 | `lab/compose.yaml` |
 | Images pinned (`nicolaka/netshoot:v0.17`, `prom/blackbox-exporter:v0.30.0`, ...) | Baseline §4.6 | `test_lab_compose.py` |
+| Real checkout and PostgreSQL in the lab (`checkout-app`, `database-app` in the nodes' namespaces), spans to Tempo with `server.address` `10.0.6.10`; L2, L3, L6 counters rise under requests from `client` | BE-2, NW-7 (part 1), V6, V10 | CI "Lab network" (D-034) |
 
 ### 2.2 To do, in this order
 
-| # | Item | Task, owner | Detail | Gate |
-|---|---|---|---|---|
-| 1 | Real checkout and PostgreSQL in the lab | NW-7, George | Replace the netshoot stand-ins in `lab/compose.yaml`. **checkout:** built from `./demo/checkout`, IP `10.0.5.10`, also on `management` (spans to `otel-collector:4317`, gRPC), `ConnectionStrings__Demo` with `Host=10.0.6.10`; copy the environment of `checkout-nolab` in `ops/tracing/compose.checkout.yaml`. **database:** `postgres:17-alpine`, IP `10.0.6.10`, init from `./db/demo/001_demo.sql`, the `command` block of `database-nolab` (JSON log on the `demo-db-log` volume, `pg_stat_statements`), **not** on `management`. Both still need `apply-tbf.sh` and `apply-routes.sh` at start, but their images have no `tc` or `ip` [Assumption: either install `iproute2` in the image, or run the scripts from a netshoot sidecar with `network_mode: "service:checkout"` and `NET_ADMIN`; keep the CI "Lab network" job green either way] | Thu Dec 10 |
-| 2 | Load from `client` | NW-7, George | About 5 `POST /checkout` per second to `10.0.5.10` (D-028). Above 11 per second, tell Omar | Thu Dec 10 |
-| 3 | V6 under load | George | L2, L3 and L6 counters rise under the load (now only checked with ping) | Thu Dec 10 |
-| 4 | postgres_exporter on the database host; V7 and V15 on the lab database | DO-6, Ali | V7 and V15 are about `database` (10.0.6.10), not `platform-db` | Thu Dec 17 |
-| 5 | lab-check script: interface names, IPs, paths against `topology.yaml` | NW-6, George | CI already checks the Compose file and runs a ping matrix; NW-6 checks the running lab | Thu Dec 17 |
-| 6 | Disk growth per day against the 7-day retention | NW-8b, George | Write the number in `docs/verification.md` | Thu Dec 24 |
-| 7 | One netem fault run and one congestion run in Grafana | NW-9, George | Screenshots saved | Thu Dec 24 |
-| 8 | (S) dnsmasq records; DNS and HTTP probes | NW-5, DO-5b | Only if everything above is on track | — |
+| # | Item | Task, owner | Detail |
+|---|---|---|---|
+| 1 | Load from `client` | NW-7, George | About 5 `POST /checkout` per second to `http://10.0.5.10:8080/checkout`, body `{"product_id": 1, "quantity": 1}` (D-028), started with the lab (profile `lab`). Above 11 per second, tell Omar. Example of one request: the CI step "Load from client raises the counters" |
+| 2 | V6 with the real load | George | CI already shows L2, L3, L6 counters rise for 100 requests (D-034); confirm with the 5 req/s load on the lab host |
+| 3 | postgres_exporter on the database host; V7 and V15 on the lab database | DO-6, Ali | V7 and V15 are about `database-app` (10.0.6.10), not `platform-db`. The exporter can join the database's namespace (`network_mode: "service:database"`, like the router exporters) and reach PostgreSQL on localhost |
+| 4 | lab-check script: interface names, IPs, paths against `topology.yaml` | NW-6, George | CI already checks the Compose file and runs a ping matrix; NW-6 checks the running lab |
+| 5 | Disk growth per day against the 7-day retention | NW-8b, George | Write the number in `docs/verification.md` |
+| 6 | One netem fault run and one congestion run in Grafana | NW-9, George | Screenshots saved |
+| 7 | (S) dnsmasq records; DNS and HTTP probes | NW-5, DO-5b | Only if everything above is on track | — |
 
 Rules for every change to the lab [Confirmed]:
 
@@ -109,7 +109,7 @@ Run in this order when George says the lab is up. Expected result in brackets.
 
 1. `git switch main && git pull`; `docker compose --profile lab up -d --build`
    [all services up, `lab-firewall` exited 0; no `-nolab` service running].
-2. `docker compose ps` [R1, R2, R3, client, checkout, database, dns, prometheus, plus the platform].
+2. `docker compose ps` [R1, R2, R3, client, checkout, checkout-app, database, database-app, dns, prometheus, plus the platform].
 3. `http://localhost:8080/api/health` (or `BACKEND_PORT`) [`status: ok`: platform_db, prometheus, tempo
    all `ok`; `server_time_source` `ok`].
 4. **V1, V5:** in Prometheus (`http://localhost:9090`) run
@@ -125,6 +125,6 @@ Run in this order when George says the lab is up. Expected result in brackets.
     `server_ms_source: estimated`, `server_ms_status: estimated` with a number].
 11. Grafana `http://localhost:3000`, dashboard "PathLens: links" [4 panels with data].
 12. **BE-3 on the lab:** run `.github/scripts/be3-spike.py` with `COMPOSE="docker compose --profile lab"`,
-    `DB_SERVICE=database`, `CHECKOUT_URL` = the published checkout address [criterion 2 decides B or C].
+    `DB_SERVICE=database-app`, `CHECKOUT_URL` = the published checkout address [criterion 2 decides B or C].
 13. Record every result in `docs/verification.md`, and fix the catalogue if §2.2 differs.
 14. **NW-9:** one netem fault run and one congestion run, screenshots from Grafana.

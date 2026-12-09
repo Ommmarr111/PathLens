@@ -10,6 +10,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMPOSE = yaml.safe_load((ROOT / "lab" / "compose.yaml").read_text())
 TOPOLOGY = yaml.safe_load((ROOT / "lab" / "topology.yaml").read_text())
 SERVICES = COMPOSE["services"]
+NOLAB = yaml.safe_load((ROOT / "ops" / "tracing" / "compose.checkout.yaml").read_text())["services"]
 
 
 def tbf_rates(node):
@@ -66,9 +67,28 @@ class LabCompose(unittest.TestCase):
 
     def test_images_are_pinned(self):
         for name, service in SERVICES.items():
+            if "build" in service:
+                continue
             image = service["image"]
             self.assertIn(":", image, name)
             self.assertFalse(image.endswith(":latest"), name)
+
+
+    def test_apps_run_in_their_node_namespace_and_carry_the_node_name(self):
+        # cAdvisor's `name` label is the container name; it must be a node alias (Metrics.md R2).
+        aliases = {n["id"]: n["aliases"] for n in TOPOLOGY["nodes"]}
+        for app, node in (("checkout-app", "checkout"), ("database-app", "database")):
+            self.assertEqual(SERVICES[app]["network_mode"], f"service:{node}", app)
+            self.assertIn(SERVICES[app]["container_name"], aliases[node], app)
+            self.assertEqual(SERVICES[app]["depends_on"][node]["condition"], "service_healthy", app)
+
+    def test_checkout_reaches_the_database_by_its_lab_ip(self):
+        connection = SERVICES["checkout-app"]["environment"]["ConnectionStrings__Demo"]
+        self.assertIn("Host=10.0.6.10;", connection)
+
+    def test_lab_database_has_the_same_server_settings_as_database_nolab(self):
+        self.assertEqual(SERVICES["database-app"]["command"], NOLAB["database-nolab"]["command"])
+        self.assertEqual(SERVICES["database-app"]["environment"], NOLAB["database-nolab"]["environment"])
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@
 # node IDs (D-031). The database answers to "database" on the management network (alias), the node
 # ID, so server.address resolves through the alias table like 10.0.6.10 does on the lab.
 # All services here are in the "no-lab" profile: never run them next to the lab ("lab" profile).
+# Exception: database-log-init and database-log-cleanup serve the lab's database too.
 # Paths are relative to the repository root (D-031). Normally started from /compose.yaml; alone:
 #   DEMO_DB_PASSWORD=<any> docker compose --project-directory . -f ops/tracing/compose.yaml \
 #     -f ops/tracing/compose.checkout.yaml --profile no-lab up -d --build
@@ -12,8 +13,9 @@
 services:
   # The log folder is a named volume, created owned by root. PostgreSQL runs as "postgres", so the
   # folder is handed over first (like tempo-init), with the same image so the user name is right.
+  # Shared with the lab's database (profile lab, lab/compose.yaml).
   database-log-init:
-    profiles: [no-lab]
+    profiles: [no-lab, lab]
     image: postgres:17-alpine
     user: root
     entrypoint: ["sh", "-c", "chown postgres:postgres /var/log/postgresql && chmod 755 /var/log/postgresql"]
@@ -73,8 +75,9 @@ services:
 
   # Keeps the log at 2 to 3 hours (BE-3, criterion 3: at least 60 minutes within the disk budget):
   # deletes hourly files last written more than 125 minutes ago. Runs as the log files' owner.
+  # Shared with the lab's database (profile lab, lab/compose.yaml).
   database-log-cleanup:
-    profiles: [no-lab]
+    profiles: [no-lab, lab]
     image: busybox:1.37.0
     user: "70:70"
     entrypoint: ["sh", "-c", "while true; do find /var/log/postgresql -name 'postgresql-*' -mmin +125 -delete; sleep 300; done"]

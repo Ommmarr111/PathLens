@@ -18,9 +18,10 @@ At start (D-032):
 
 - `lab-firewall` runs `allow-lab-forwarding.sh` once on the host network: a DOCKER-USER rule so routed traffic between lab subnets (10.0.0.0/21) can cross Docker's internal bridges. It then exits; that is expected.
 - Every node runs `apply-tbf.sh` (rates from its `TBF` variable, equal to `capacity_mbps` in `topology.yaml` on both ends of each link) and `apply-routes.sh` (static routes; every host reaches every other host).
+- `checkout-app` and `database-app` (the real checkout and PostgreSQL) run in the network namespace of the nodes `checkout` and `database` and start once their routes are in place (D-034). checkout answers on `http://localhost:8081`.
 - node_exporter (with `--collector.qdisc`) and blackbox_exporter run in each router's network namespace; Prometheus scrapes them over `management`.
 
 ## Checks
 
 - `python3 -m unittest discover -s scripts/tests`: `compose.yaml` interfaces, IPs, subnets and shaping rates against `topology.yaml`.
-- CI job "Lab network": starts the nodes, pings every host pair, checks both paths with traceroute, the tbf rates and the qdisc metric.
+- CI job "Lab network": starts the nodes, pings every host pair, checks both paths with traceroute, the tbf rates, iperf3 on L2 and L3, the qdisc metric, checkout's spans in Tempo, and the L2, L3, L6 counters under requests from `client`.
