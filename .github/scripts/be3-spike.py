@@ -1,6 +1,6 @@
 """BE-3 spike: can server_ms come from PostgreSQL's JSON log (option B)? (Baseline §7.3)
 
-Runs on the no-lab Compose (checkout, its demo database, Collector, Tempo, back-end), already up
+Runs on the Compose (checkout, its demo database, Collector, Tempo, back-end; on the lab since D-034), already up
 with statement logging off. Phases, each a fresh demo database and 100 POST /checkout calls
 after a warm-up, alternating so that drift on the runner cancels out:
 
@@ -15,7 +15,7 @@ of B against the pg_stat_statements mean). Prints a summary and writes all numbe
 criterion: the numbers decide, in /docs/be-3-server-ms.md.
 
 Usage:   python3 -I be3-spike.py <output folder>
-Env:     COMPOSE (docker compose command with --profile no-lab), TEMPO_URL, CHECKOUT_URL, DB_SERVICE,
+Env:     COMPOSE (docker compose command with --profile lab or no-lab), TEMPO_URL, CHECKOUT_URL, DB_SERVICE,
          DEMO_LOAD_RPS (assumed demo load, checkout requests per second),
          DISK_BUDGET_MB (assumed budget for the log volume)
 """
@@ -38,7 +38,7 @@ from datetime import datetime, timezone
 COMPOSE = shlex.split(os.environ["COMPOSE"])
 TEMPO = os.environ.get("TEMPO_URL", "http://localhost:3200")
 CHECKOUT = os.environ.get("CHECKOUT_URL", "http://localhost:8081")
-# Compose service of the demo database: database-nolab without the lab, database on the lab (D-031).
+# Compose service of the demo database: database-nolab without the lab, database-app on the lab (D-034).
 DB_SERVICE = os.environ.get("DB_SERVICE", "database-nolab")
 DEMO_LOAD_RPS = float(os.environ.get("DEMO_LOAD_RPS", "5"))
 DISK_BUDGET_MB = float(os.environ.get("DISK_BUDGET_MB", "1024"))
