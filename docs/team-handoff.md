@@ -14,7 +14,7 @@ PostgreSQL 17, Tempo 2.10.1 and Prometheus 3.13.5.
 | All Phase 1 contract endpoints: topology, paths, link metrics, topology health, trace records, health | Done [Confirmed] | `contracts/openapi.yaml`, `backend/` |
 | Platform database: schema, seed generated from `topology.yaml`, path function | Done [Confirmed] | `db/platform/`, `scripts/platform_seed.py` |
 | checkout demo app with tracing (V10, V13, V18, V20 passed outside the lab) | Done [Confirmed] | `demo/checkout/` |
-| Collector and Tempo (DO-4), top-level Compose with the lab included (DO-9) | Done [Confirmed] | `ops/tracing/`, `/compose.yaml` |
+| Collector and Tempo (DO-4), top-level Compose with the lab and the front-end included (DO-9) | Done [Confirmed] | `ops/tracing/`, `/compose.yaml`, D-035 |
 | Database JSON log, `pg_stat_statements`, read-only log mount (DO-6, demo database) | Done outside the lab [Confirmed] | `db/demo/README.md`, D-026 |
 | `server_ms` spike (BE-3): C (estimate) kept; B re-measured on the lab | Decided [Confirmed] | `docs/be-3-server-ms.md`, D-027 |
 | Grafana as code (DO-8a) | Done [Confirmed] | `ops/grafana/`, D-029 |
@@ -103,7 +103,9 @@ second, tell Omar: BE-3 criterion 4 would need a new check.
 | Trace records | `server_ms_source` is `estimated` (C, D-027), so `server_ms_status` is `estimated` and `outside_db_ms` is `null` (it is set only when measured). Without probe data `server_ms_status` is `source_unavailable` and `server_ms` is `null` |
 | Errors | ProblemDetails with a `code` field (contract enum): 400 `validation_failed`, `invalid_time_range`; 404 `unknown_node`, `unknown_link`, `unknown_trace`; 422 `no_path`; 500 `topology_not_loaded`; 502 `upstream_error`; 503 `upstream_unavailable`, `platform_db_unavailable`; 504 `upstream_timeout` |
 | Running the back-end locally | `cp .env.example .env`, set passwords, `docker compose --profile no-lab up -d --build`; back-end on `BACKEND_PORT` (8080 by default) |
-| Still open | Confirm `frontend/package.json` with `lint` and `build` scripts and a `package-lock.json`, so the CI front-end job runs them (D-017); contract tests (FE-8) |
+| Done (2026-12-10) [Confirmed] | Pages on the real back-end through the generated client, 5 s polling (FE-6); map with health colours and the checkout → database path (FE-4); real login stub; Prism mock `npm run mock` (FE-2); demo mode `?demo=1` and tour (FE-7) |
+| In Docker Compose (D-035) | `frontend/Dockerfile` (Vite build, served by nginx); nginx forwards `/api` to the back-end, so the UI and API share one origin. UI on `http://localhost:4173` (`FRONTEND_PORT`). CI checks the UI and `/api` through it on the running lab |
+| Still open | Contract tests in CI (FE-8): part 1 against the Prism mock, part 2 against the real back-end. A first look at the UI on a lab host |
 
 ## 4. Lab-day checklist
 

@@ -2,6 +2,9 @@
 
 React UI, Cytoscape topology map, Prism mock server, contract tests. Owner: Abdaltwab.
 
+In Docker Compose (D-035) the UI is built by `Dockerfile` and served by nginx (`nginx.conf`), which also
+forwards `/api` to the back-end: `docker compose --profile lab up -d --build`, then `http://localhost:4173`.
+
 Plain JavaScript (no TypeScript), built with Vite. Styling with Tailwind CSS, animation with Motion,
 requests with axios, form validation with Zod, topology map with Cytoscape.js.
 

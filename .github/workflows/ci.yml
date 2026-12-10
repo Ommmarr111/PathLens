@@ -79,6 +79,13 @@ jobs:
           -e "Prometheus__BaseUrl=http://prometheus.invalid"
           -e "Tempo__BaseUrl=http://tempo.invalid"
 
+      - name: Build front-end image
+        run: docker build -t pathlens-frontend:ci frontend
+
+      # nginx serves the build; /api is only resolved per request, so no back-end is needed here.
+      - name: Front-end container becomes healthy
+        run: .github/scripts/smoke-test-image.sh pathlens-frontend:ci
+
       - name: Build checkout image
         run: docker build -t pathlens-checkout:ci demo/checkout
 
@@ -466,6 +473,15 @@ jobs:
 
       - name: The back-end returns real lab data (health, paths, link metrics, topology health, trace records)
         run: python3 -I .github/scripts/lab-backend-check.py
+
+      # Phase 1 item 7: the UI on the real back-end, through the front-end container (same origin).
+      - name: The UI is served and reaches the back-end through nginx
+        run: |
+          ui=http://localhost:4173
+          curl -sf "$ui/" | grep -q '<div id="root"'
+          curl -sf "$ui/topology" | grep -q '<div id="root"'   # client-side route
+          curl -sf "$ui/api/health" | python3 -c 'import sys, json; h = json.load(sys.stdin); print(h); sys.exit(h["status"] != "ok")'
+          curl -sf "$ui/api/links/metrics" | python3 -c 'import sys, json; print(len(json.load(sys.stdin)["links"]), "links through the UI origin")'
 
       - name: Prometheus targets
         if: always()
