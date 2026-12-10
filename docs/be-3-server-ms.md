@@ -6,7 +6,7 @@ Spike for Technical Baseline §7.3 (Execution Plan BE-3, T-09). Decision recorde
 
 **B is used** (`server_ms_source = pg_log`) as a **documented deviation** from Baseline §7.3:
 criteria 1, 3, 4 and 5 pass on the lab, but criterion 2 (logging overhead) is not met reliably
-(7.8 % to 19.5 %, 0.04 to 0.16 ms, four runs). The reasons, the numbers and the known limitation
+(7.8 % to 32.3 %, 0.04 to 0.25 ms, five runs). The reasons, the numbers and the known limitation
 this leaves in `outside_db_ms` are in "Lab re-run" below, so a reader can judge it.
 
 ### First decision (2026-12-04, D-027), without the lab
@@ -97,23 +97,24 @@ These definitions are the ones B uses since D-036 (`PgLogStatement`, `PgLogServe
   `database-app` in the lab nodes' network namespaces (D-034), so every DB call crosses R2, R1 and
   R3 (traceroute in each run: 10.0.5.1, 10.0.2.1, 10.0.3.2, 10.0.6.10). br_netfilter on, as in CI.
 - **Tool and method:** the same script and order as above (S1, S2, S1, S2, S1, S2, S1; 100 calls a
-  phase). Runs 1 to 3 on commit `1918f78`, run 4 on `1c21093` (same spike, same order):
+  phase). Runs 1 to 3 on commit `1918f78`, run 4 on `1c21093`, run 5 on `3024bcc` (same spike, same order):
   [48579251623](https://github.com/Ommmarr111/PathLens/actions/runs/48579251623),
   [48580782933](https://github.com/Ommmarr111/PathLens/actions/runs/48580782933),
   [48580788374](https://github.com/Ommmarr111/PathLens/actions/runs/48580788374),
-  [48583103502](https://github.com/Ommmarr111/PathLens/actions/runs/48583103502).
+  [48583103502](https://github.com/Ommmarr111/PathLens/actions/runs/48583103502),
+  [48585098169](https://github.com/Ommmarr111/PathLens/actions/runs/48585098169).
 
-| Criterion | Limit | Run 1 | Run 2 | Run 3 | Run 4 |
-|---|---|---|---|---|---|
-| 1. DB spans `measured` | ≥ 95 % | 100 % | 100 % | 100 % | 100 % |
-| 2. Logging overhead on median `client_ms` | ≤ 10 % | 7.8 % | **11.1 %** | **13.9 %** | **19.5 %** |
-| 2. Same, in ms (reported, not a limit) | | 0.040 | 0.089 | 0.074 | 0.160 |
-| 3. ≥ 60 min of log within 1 GiB | | 244 MB | 244 MB | 244 MB | 244 MB |
-| 4. Read 60 minutes of log | ≤ 1 s | 0.44 s | 0.70 s | 0.33 s | 0.75 s |
-| 5. Mean of B against `pg_stat_statements` | ≤ 20 % | 10.3 % | 9.1 % | 10.5 % | 9.8 % |
+| Criterion | Limit | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 |
+|---|---|---|---|---|---|---|
+| 1. DB spans `measured` | ≥ 95 % | 100 % | 100 % | 100 % | 100 % | 100 % |
+| 2. Logging overhead on median `client_ms` | ≤ 10 % | 7.8 % | **11.1 %** | **13.9 %** | **19.5 %** | **32.3 %** |
+| 2. Same, in ms (reported, not a limit) | | 0.040 | 0.089 | 0.074 | 0.160 | 0.252 |
+| 3. ≥ 60 min of log within 1 GiB | | 244 MB | 244 MB | 244 MB | 244 MB | 244 MB |
+| 4. Read 60 minutes of log | ≤ 1 s | 0.44 s | 0.70 s | 0.33 s | 0.75 s | pass |
+| 5. Mean of B against `pg_stat_statements` | ≤ 20 % | 10.3 % | 9.1 % | 10.5 % | 9.8 % | pass |
 
 Median of phase medians of `client_ms` (logging off → on): 0.509 → 0.549, 0.806 → 0.895,
-0.533 → 0.607, 0.820 → 0.981 ms.
+0.533 → 0.607, 0.820 → 0.981, 0.779 → 1.031 ms.
 
 **Why the lab did not change the result as D-027 expected.** The lab's routers are network
 namespaces on one host: each hop adds about 0.005 ms (traceroute), so a DB call on the lab is still
@@ -129,12 +130,12 @@ limit was put back to its original text instead of being moved again.
   lab), so without B `outside_db_ms`, the Proposal's main measurement, is never reported.
 - B does what it is for: with 5 ms netem on L3 the median `outside_db_ms` rose by 5.1 ms while
   `server_ms` stayed flat (next section).
-- The criterion protects the demo app from a noticeable slowdown; 0.04 to 0.16 ms per statement at
+- The criterion protects the demo app from a noticeable slowdown; 0.04 to 0.25 ms per statement at
   5 calls per second is not noticeable.
 
 **Known limitation (to state in the report and to the supervisor).** PostgreSQL writes each log
 line after the step's duration was taken, so the logging cost is in `client_ms` but not in
-`server_ms`. `outside_db_ms` therefore includes about 0.04 to 0.16 ms of logging overhead per
+`server_ms`. `outside_db_ms` therefore includes about 0.04 to 0.25 ms of logging overhead per
 statement. On an idle lab that is a large share of the median (about 0.54 ms); against a fault
 (+5 ms with netem) it is small. The overhead also varies with the runner: the logging-off baselines
 alone differ by up to 30 % between phases of one run.
