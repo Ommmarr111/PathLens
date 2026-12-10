@@ -23,14 +23,6 @@ public sealed class ServerTimeOptions : IValidatableObject
                 [nameof(Source)]);
         }
 
-        if (Source == SourcePgLog)
-        {
-            // B needs PgLogServerTimeSource (T-17b), built only if the BE-3 spike passes (Baseline §7.3).
-            yield return new ValidationResult(
-                "Source 'pg_log' is not available yet: PgLogServerTimeSource is built in T-17b, only if the BE-3 spike passes. Use 'estimated'.",
-                [nameof(Source)]);
-        }
-
         if (Source == SourcePgLog && string.IsNullOrWhiteSpace(PgLog.Directory))
         {
             yield return new ValidationResult(

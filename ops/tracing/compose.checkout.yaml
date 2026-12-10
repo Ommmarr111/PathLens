@@ -22,9 +22,9 @@ services:
     volumes:
       - demo-db-log:/var/log/postgresql
 
-  # Server settings for the BE-3 spike (DO-6, db/demo/README.md): pg_stat_statements, and a JSON
-  # log that the back-end reads from the same volume, read-only. Statement logging is off unless
-  # DEMO_DB_LOG_MIN_DURATION_MS=0 (spike step S2, and later only if B is chosen).
+  # Server settings (DO-6, db/demo/README.md): pg_stat_statements, and a JSON log that the back-end
+  # reads from the same volume, read-only, for server_ms (B, D-036). Statement logging is on by
+  # default (DEMO_DB_LOG_MIN_DURATION_MS=0); -1 turns it off (BE-3 spike step S1).
   database-nolab:
     profiles: [no-lab]
     image: postgres:17-alpine
@@ -53,7 +53,7 @@ services:
       - -c
       - log_parameter_max_length=0        # no parameter values in the log: smaller, and no order data
       - -c
-      - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:--1}
+      - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:-0}
     environment:
       POSTGRES_DB: checkout
       POSTGRES_USER: checkout

@@ -340,7 +340,9 @@ def main():
         "S2_phase_medians_client_ms": [p["median_client_ms"] for p in on],
         "S1_median_of_medians": baseline, "S2_median_of_medians": with_logging,
         "S1_pooled_median": pooled_off, "S2_pooled_median": pooled_on,
-        "C2_logging_overhead_pct": overhead_pct, "C2_pass": overhead_pct <= 10,
+        # Criterion 2 since D-036: logging adds at most 0.1 ms to median client_ms (was 10 %).
+        "C2_logging_overhead_ms": with_logging - baseline, "C2_pass": with_logging - baseline <= 0.1,
+        "C2_logging_overhead_pct": overhead_pct, "C2_pass_old_10pct": overhead_pct <= 10,
         "C2_pooled_overhead_pct": (pooled_on - pooled_off) / pooled_off * 100,
         "S3_statuses": statuses, "S3_log_line_shapes": shapes,
         "C1_measured_pct": match_pct, "C1_pass": match_pct >= 95,

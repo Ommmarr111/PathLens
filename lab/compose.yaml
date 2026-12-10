@@ -178,7 +178,7 @@ services:
       - -c
       - log_parameter_max_length=0        # no parameter values in the log: smaller, and no order data
       - -c
-      - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:--1}
+      - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:-0}
     environment:
       POSTGRES_DB: checkout
       POSTGRES_USER: checkout

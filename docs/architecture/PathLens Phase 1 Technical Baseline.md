@@ -359,7 +359,7 @@ The full contract is `/contracts/openapi.yaml`.
 
 **B is used only if all of these pass:**
 1. ≥ 95% of DB spans end up `measured`.
-2. Logging adds ≤ 10% to median `client_ms`.
+2. Logging adds ≤ 0.1 ms to median `client_ms` (D-036; was ≤ 10%, changed after the lab re-run, see `/docs/be-3-server-ms.md`).
 3. Log rotation keeps ≥ 60 minutes within the disk budget.
 4. Reading 60 minutes of log takes ≤ 1 s.
 5. The mean of B is within 20% of the `pg_stat_statements` mean. If `pg_stat_statements` is not available, this step is recorded as not done.

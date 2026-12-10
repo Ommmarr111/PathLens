@@ -5,7 +5,7 @@ namespace PathLens.Domain.Traces;
 /// <c>measured</c> only if all four pass:
 /// <list type="number">
 /// <item>Same call: the log entry has the span's <c>trace_id</c> and <c>span_id</c>.</item>
-/// <item>One statement: exactly one entry matches the span.</item>
+/// <item>One statement: exactly one entry matches the span, and it is one statement.</item>
 /// <item>Inside the span: the server time falls between the span's start and end, with only the
 /// log timestamp precision as tolerance.</item>
 /// <item>Size: 0 &lt; server_ms ≤ client_ms, on the rounded values the API returns (D-016).</item>
@@ -44,7 +44,7 @@ public static class TimingValidator
         }
 
         // Check 2: one statement.
-        if (matches.Count > 1)
+        if (matches.Count > 1 || !matches[0].IsOneStatement)
         {
             return ServerTimeResult.Ambiguous;
         }

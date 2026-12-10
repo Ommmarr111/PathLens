@@ -53,6 +53,8 @@ health = show("/api/health")
 if health:
     for name in ("platform_db", "prometheus", "tempo"):
         check(health["components"][name] == "ok", f"health: {name} is {health['components'][name]}")
+    source = health["components"]["server_time_source"]
+    check(source == {"active": "pg_log", "status": "ok"}, f"health: server_time_source {source}, expected pg_log ok (D-036)")
 
 # Path (item 5).
 path = show("/api/paths?from=checkout&to=database")
@@ -86,7 +88,7 @@ if topo:
     for node in topo["nodes"]:
         check(node["status"] == "reachable", f"health {node['node_id']}: {node['status']} {node['reasons']}")
 
-# Trace records (item 4): checkout -> database calls from the lab, server_ms estimated by C.
+# Trace records (item 4): checkout -> database calls from the lab, server_ms measured by B (D-036).
 traces = show("/api/trace-records?limit=100")
 if traces:
     records = traces["records"]
@@ -94,10 +96,16 @@ if traces:
     check(traces["skipped"] == {"invalid_span": 0, "unresolved_peer": 0}, f"skipped {traces['skipped']}")
     for r in records:
         check((r["from"], r["to"]) == ("checkout", "database"), f"{r['span_id']}: {r['from']} -> {r['to']}")
-        check(r["server_ms_source"] == "estimated", f"{r['span_id']}: source {r['server_ms_source']}")
-    estimated = [r for r in records if r["server_ms_status"] == "estimated" and r["server_ms"] is not None]
-    print(f"{len(estimated)} of {len(records)} records have an estimated server_ms")
-    check(len(estimated) > 0, "no record has an estimated server_ms (C needs the hop probes)")
+        check(r["server_ms_source"] == "pg_log", f"{r['span_id']}: source {r['server_ms_source']}")
+        if r["server_ms_status"] == "measured":
+            check(r["outside_db_ms"] is not None and abs(r["outside_db_ms"] - (r["client_ms"] - r["server_ms"])) <= 0.0015,
+                  f"{r['span_id']}: outside_db_ms {r['outside_db_ms']} is not client_ms - server_ms")
+    counts = {}
+    for r in records:
+        counts[r["server_ms_status"]] = counts.get(r["server_ms_status"], 0) + 1
+    print(f"server_ms_status of {len(records)} records: {counts}")
+    # Spike criterion 1 (Baseline §7.3): at least 95 % measured.
+    check(records and counts.get("measured", 0) >= 0.95 * len(records), f"fewer than 95 % measured: {counts}")
 
 for p in problems:
     print(f"::error::{p}")

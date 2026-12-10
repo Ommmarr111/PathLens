@@ -296,7 +296,7 @@ Expected errors (unknown ID, no path, validation) come back from Application as 
   - sums the latest `a`-end probe latency of each link on the path
   - missing probe → `source_unavailable`
   - result ≤ 0 → `out_of_bounds`
-- **`PgLogServerTimeSource`** (T-17b, only if the spike passed):
+- **`PgLogServerTimeSource`** (T-17b, built after the lab re-run, D-036):
   - reads `ServerTime:PgLog:Directory` (read-only)
   - only reads files changed within the requested range
   - matches entries by the SQL comment (§14)
@@ -330,7 +330,7 @@ Every options class is validated at startup. If a required value is missing, the
 | `TraceRecords:MaxLimit` | 100 | |
 | `LinkRange:MaxRangeMinutes` | 60 | |
 | `LinkRange:DefaultStepSeconds` | 5 | |
-| `ServerTime:Source` | `estimated` | |
+| `ServerTime:Source` | `estimated` | Compose sets `pg_log` (`SERVER_TIME_SOURCE`, D-036) |
 | `ServerTime:PgLog:Directory` | — | Only when `pg_log` |
 | `Auth:Stub:Username` / `Password` / `Role` | — / — / `admin` | Env only, never in the repo |
 | `Cors:AllowedOrigins` | — (env) | |

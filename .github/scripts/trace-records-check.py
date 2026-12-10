@@ -1,5 +1,7 @@
-"""The back-end's trace records on a real Tempo (T-17a "Done when"). Run after trace-flow-check.py,
-which sent 5 checkout requests = 7 DB calls. Without Prometheus, C gives source_unavailable.
+"""The back-end's trace records on a real Tempo (T-17a, T-17b "Done when"). Run after
+trace-flow-check.py, which sent 5 checkout requests = 7 DB calls. server_ms comes from B, the demo
+database's JSON log (D-036), so it needs no Prometheus: records are measured, and outside_db_ms is
+client_ms - server_ms.
 Usage: python3 -I trace-records-check.py   (BACKEND_URL, default http://localhost:8080)
 """
 import json
@@ -43,10 +45,13 @@ for _ in range(90):
 else:
     sys.exit("The back-end did not start.")
 
-show("GET /api/health", *get("/api/health"))
+status, health = get("/api/health")
+show("GET /api/health", status, health)
+problems = []
+if health.get("components", {}).get("server_time_source") != {"active": "pg_log", "status": "ok"}:
+    problems.append(f"server_time_source is {health.get('components', {}).get('server_time_source')}, expected pg_log ok")
 status, body = get("/api/trace-records?limit=100")
 show("GET /api/trace-records?limit=100", status, body)
-problems = []
 if status != 200:
     sys.exit(f"/api/trace-records returned {status}")
 records = body["records"]
@@ -59,8 +64,20 @@ for r in records:
         problems.append(f"{r['span_id']}: {r['from']} -> {r['to']}")
     if not r["client_ms"] > 0:
         problems.append(f"{r['span_id']}: client_ms {r['client_ms']}")
-    if (r["server_ms_source"], r["server_ms_status"], r["server_ms"], r["outside_db_ms"]) != ("estimated", "source_unavailable", None, None):
-        problems.append(f"{r['span_id']}: server_ms fields {r['server_ms_source']}, {r['server_ms_status']}, {r['server_ms']}")
+    if r["server_ms_source"] != "pg_log":
+        problems.append(f"{r['span_id']}: server_ms_source {r['server_ms_source']}")
+    if r["server_ms_status"] == "measured":
+        if not (r["server_ms"] and 0 < r["server_ms"] <= r["client_ms"]):
+            problems.append(f"{r['span_id']}: measured server_ms {r['server_ms']} with client_ms {r['client_ms']}")
+        elif r["outside_db_ms"] is None or abs(r["outside_db_ms"] - (r["client_ms"] - r["server_ms"])) > 0.0015:
+            problems.append(f"{r['span_id']}: outside_db_ms {r['outside_db_ms']} is not client_ms - server_ms")
+    elif r["server_ms"] is not None or r["outside_db_ms"] is not None:
+        problems.append(f"{r['span_id']}: {r['server_ms_status']} with server_ms {r['server_ms']}, outside_db_ms {r['outside_db_ms']}")
+measured = sum(r["server_ms_status"] == "measured" for r in records)
+print(f"{measured} of {len(records)} records measured")
+# Spike criterion 1 is >= 95 % over 600 spans; on 7 calls right after start, allow one miss.
+if measured < len(records) - 1:
+    problems.append(f"only {measured} of {len(records)} records are measured")
 
 if records:
     trace_id = records[0]["trace_id"]

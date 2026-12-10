@@ -56,10 +56,12 @@ services:
       Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:?set CORS_ALLOWED_ORIGIN in .env}
       Auth__Stub__Username: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
       Auth__Stub__Password: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
-      # The demo database's JSON log, for B (T-17b, only if BE-3 passes). Source stays "estimated".
+      # server_ms from the demo database's JSON log: B (pg_log), D-036. "estimated" switches to C.
+      # B needs statement logging on in the demo database (DEMO_DB_LOG_MIN_DURATION_MS=0).
+      ServerTime__Source: ${SERVER_TIME_SOURCE:-pg_log}
       ServerTime__PgLog__Directory: /pg-log
     volumes:
-      # DO-6: read-only. Filled by the no-lab demo database (ops/tracing/compose.checkout.yaml).
+      # DO-6: read-only. Filled by the demo database (database-nolab, or database-app on the lab).
       - demo-db-log:/pg-log:ro
     depends_on:
       platform-db:
