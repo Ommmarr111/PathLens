@@ -66,8 +66,13 @@ public static class DependencyInjection
         });
         services.AddScoped<IMetricsReader, PrometheusMetricsReader>();
 
-        // server_ms (Guidelines §9.4): only C until T-17b; ServerTimeOptions refuses pg_log for now.
-        services.AddScoped<IServerTimeSource, EstimatedServerTimeSource>();
+        // server_ms (Guidelines §9.4): B (pg_log, T-17b, D-036) or C (estimated), from ServerTime:Source.
+        services.AddScoped<EstimatedServerTimeSource>();
+        services.AddScoped<PgLogServerTimeSource>();
+        services.AddScoped<IServerTimeSource>(provider =>
+            provider.GetRequiredService<IOptions<ServerTimeOptions>>().Value.Source == ServerTimeOptions.SourcePgLog
+                ? (IServerTimeSource)provider.GetRequiredService<PgLogServerTimeSource>()
+                : provider.GetRequiredService<EstimatedServerTimeSource>());
 
         services.AddScoped<IDependencyChecks, DependencyChecks>();
         services.AddSingleton(TimeProvider.System);

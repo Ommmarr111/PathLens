@@ -49,13 +49,15 @@ public class OptionsValidationTests
         Assert.NotEmpty(Validate(options));
     }
 
-    [Fact]
-    public void Validate_ServerTimePgLog_IsRefusedUntilT17b()
+    [Theory]
+    [InlineData("pg_log", "/pg-log")]
+    [InlineData("estimated", null)]
+    public void Validate_ServerTimeSource_IsValid(string source, string? directory)
     {
-        // B (pg_log) has no source yet; it is built in T-17b only if the BE-3 spike passes.
-        var options = new ServerTimeOptions { Source = "pg_log", PgLog = new PgLogOptions { Directory = "/pglog" } };
+        // B (pg_log) is available since T-17b (D-036); it needs the log folder.
+        var options = new ServerTimeOptions { Source = source, PgLog = new PgLogOptions { Directory = directory } };
 
-        Assert.Contains(Validate(options), r => r.ErrorMessage!.Contains("T-17b"));
+        Assert.Empty(Validate(options));
     }
 
     [Theory]

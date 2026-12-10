@@ -16,7 +16,8 @@ PostgreSQL 17, Tempo 2.10.1 and Prometheus 3.13.5.
 | checkout demo app with tracing (V10, V13, V18, V20 passed outside the lab) | Done [Confirmed] | `demo/checkout/` |
 | Collector and Tempo (DO-4), top-level Compose with the lab and the front-end included (DO-9) | Done [Confirmed] | `ops/tracing/`, `/compose.yaml`, D-035 |
 | Database JSON log, `pg_stat_statements`, read-only log mount (DO-6, demo database) | Done outside the lab [Confirmed] | `db/demo/README.md`, D-026 |
-| `server_ms` spike (BE-3): C (estimate) kept; B re-measured on the lab | Decided [Confirmed] | `docs/be-3-server-ms.md`, D-027 |
+| `server_ms` spike (BE-3), re-run on the lab: **B is used** (`pg_log`) as a documented deviation: the logging-overhead criterion is not met reliably (0.04–0.16 ms), so `outside_db_ms` carries about that much logging cost (D-036) | Decided [Confirmed] | `docs/be-3-server-ms.md`, D-027, D-036 |
+| B in the back-end (T-17b): `server_ms` from the demo database's JSON log, `outside_db_ms` reported; CI: netem on L3 raises `outside_db_ms`, `server_ms` flat | Done [Confirmed], CI run 48583103608: 100 of 100 lab records `measured`; 5 ms netem on L3 raised median `outside_db_ms` 0.539 → 5.650 ms while `server_ms` moved 0.295 → 0.362 ms | `PgLogServerTimeSource`, D-036 |
 | Grafana as code (DO-8a) | Done [Confirmed] | `ops/grafana/`, D-029 |
 | Metric catalogue: labels confirmed on the lab (V1, V2), `qdisc_drops` active (V5) | Done [Confirmed] | `backend/config/metric-catalog.json` |
 | AI-1 contracts (Raghad), reviewed: node reasons use `HealthReason`, `date-time` checked | Done [Confirmed] | `contracts/ai/` |
@@ -27,9 +28,7 @@ Left for the back-end. No new code is planned; all of it waits for the lab or th
 
 | Item | Waits for |
 |---|---|
-| C on the idle lab: 71 of 100 trace records are `out_of_bounds` (client_ms ≤ Σ hop RTT, both under 1 ms), 29 `estimated` (run 48193333992). Expected for C (D-027); re-check under faults and with B in the BE-3 re-run | BE-3 on the lab |
 | BE-4 "Done when" on a lab host: L2 and L3 under the real load | NW-7 part 2 (George) |
-| BE-3 re-run on the lab database; T-17b (B) only if all five criteria pass there | NW-7 |
 | V14 (JSON log) and V17 (lookback) on the lab | NW-7, Prometheus on the lab |
 | Contract tests against the real back-end (FE-8 part 2) | Abdaltwab (§3) |
 | End-to-end test and demo script (BE-7, FE-7) | Everything above |
@@ -100,7 +99,7 @@ second, tell Omar: BE-3 criterion 4 would need a new check.
 | Refresh | Poll `/api/topology/health` and `/api/links/metrics` every 5 s (D-030). No WebSockets |
 | Map colours | Take `status` from `/api/topology/health`; do not recompute from numbers (D-015) |
 | Values that are `null` | A metric whose status is not `ok` (`stale`, `no_data`, `upstream_error`, `not_available`) comes back as `null` with its status (D-023). Show it as missing, not as 0 |
-| Trace records | `server_ms_source` is `estimated` (C, D-027), so `server_ms_status` is `estimated` and `outside_db_ms` is `null` (it is set only when measured). Without probe data `server_ms_status` is `source_unavailable` and `server_ms` is `null` |
+| Trace records | `server_ms_source` is `pg_log` (B, D-036): most records are `measured`, with `server_ms` and `outside_db_ms` (= `client_ms − server_ms`, time outside PostgreSQL, not pure network time; it includes about 0.04–0.16 ms of logging cost, D-036). `unmatched`, `ambiguous`, `out_of_bounds` and `source_unavailable` come with `server_ms` and `outside_db_ms` `null` |
 | Errors | ProblemDetails with a `code` field (contract enum): 400 `validation_failed`, `invalid_time_range`; 404 `unknown_node`, `unknown_link`, `unknown_trace`; 422 `no_path`; 500 `topology_not_loaded`; 502 `upstream_error`; 503 `upstream_unavailable`, `platform_db_unavailable`; 504 `upstream_timeout` |
 | Running the back-end locally | `cp .env.example .env`, set passwords, `docker compose --profile no-lab up -d --build`; back-end on `BACKEND_PORT` (8080 by default) |
 | Done (2026-12-10) [Confirmed] | Pages on the real back-end through the generated client, 5 s polling (FE-6); map with health colours and the checkout → database path (FE-4); real login stub; Prism mock `npm run mock` (FE-2); demo mode `?demo=1` and tour (FE-7) |
@@ -126,9 +125,10 @@ Run in this order when George says the lab is up. Expected result in brackets.
    [L5, L2, L3, L6 carry checkout traffic].
 9. `/api/topology/health` [colours; L2 and L3 turn warning under the 10 Mbit shaping].
 10. `/api/trace-records` [`from: checkout`, `to: database` (resolved from `10.0.6.10`),
-    `server_ms_source: estimated`, `server_ms_status: estimated` with a number].
+    `server_ms_source: pg_log`, most records `server_ms_status: measured` with `server_ms` and `outside_db_ms`].
 11. Grafana `http://localhost:3000`, dashboard "PathLens: links" [4 panels with data].
-12. **BE-3 on the lab:** run `.github/scripts/be3-spike.py` with `COMPOSE="docker compose --profile lab"`,
-    `DB_SERVICE=database-app`, `CHECKOUT_URL` = the published checkout address [criterion 2 decides B or C].
+12. **BE-3 on the lab:** done in CI (D-036, `docs/be-3-server-ms.md`). To repeat it on a lab host, run
+    `.github/scripts/be3-spike.py` with `COMPOSE="docker compose --profile lab"`, `DB_SERVICE=database-app`,
+    `CHECKOUT_URL=http://localhost:8081` [compare with the four CI runs in `docs/be-3-server-ms.md`].
 13. Record every result in `docs/verification.md`, and fix the catalogue if §2.2 differs.
 14. **NW-9:** one netem fault run and one congestion run, screenshots from Grafana.

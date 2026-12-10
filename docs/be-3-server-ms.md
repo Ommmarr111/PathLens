@@ -2,7 +2,14 @@
 
 Spike for Technical Baseline §7.3 (Execution Plan BE-3, T-09). Decision recorded as D-027.
 
-## Decision
+## Decision (updated 2026-12-10, D-036)
+
+**B is used** (`server_ms_source = pg_log`) as a **documented deviation** from Baseline §7.3:
+criteria 1, 3, 4 and 5 pass on the lab, but criterion 2 (logging overhead) is not met reliably
+(7.8 % to 19.5 %, 0.04 to 0.16 ms, four runs). The reasons, the numbers and the known limitation
+this leaves in `outside_db_ms` are in "Lab re-run" below, so a reader can judge it.
+
+### First decision (2026-12-04, D-027), without the lab
 
 **C stays** (`server_ms = client_ms − Σ latest a-end probe RTT on the path`, `server_ms_source = estimated`).
 B (PostgreSQL JSON log) passed four of the five criteria but not criterion 2: statement logging
@@ -82,7 +89,65 @@ its own duration and the same trace comment (600 of 600 spans). For the spike:
   This reads criterion 5 more narrowly than its words ("the mean of B"); flagged here, to be
   confirmed by the team.
 
-These definitions apply if the lab re-run enables B.
+These definitions are the ones B uses since D-036 (`PgLogStatement`, `PgLogServerTimeSource`).
+
+## Lab re-run (2026-12-10, D-036)
+
+- **Where:** the full Compose with `--profile lab` on GitHub-hosted runners: `checkout-app` and
+  `database-app` in the lab nodes' network namespaces (D-034), so every DB call crosses R2, R1 and
+  R3 (traceroute in each run: 10.0.5.1, 10.0.2.1, 10.0.3.2, 10.0.6.10). br_netfilter on, as in CI.
+- **Tool and method:** the same script and order as above (S1, S2, S1, S2, S1, S2, S1; 100 calls a
+  phase). Runs 1 to 3 on commit `1918f78`, run 4 on `1c21093` (same spike, same order):
+  [48579251623](https://github.com/Ommmarr111/PathLens/actions/runs/48579251623),
+  [48580782933](https://github.com/Ommmarr111/PathLens/actions/runs/48580782933),
+  [48580788374](https://github.com/Ommmarr111/PathLens/actions/runs/48580788374),
+  [48583103502](https://github.com/Ommmarr111/PathLens/actions/runs/48583103502).
+
+| Criterion | Limit | Run 1 | Run 2 | Run 3 | Run 4 |
+|---|---|---|---|---|---|
+| 1. DB spans `measured` | ≥ 95 % | 100 % | 100 % | 100 % | 100 % |
+| 2. Logging overhead on median `client_ms` | ≤ 10 % | 7.8 % | **11.1 %** | **13.9 %** | **19.5 %** |
+| 2. Same, in ms (reported, not a limit) | | 0.040 | 0.089 | 0.074 | 0.160 |
+| 3. ≥ 60 min of log within 1 GiB | | 244 MB | 244 MB | 244 MB | 244 MB |
+| 4. Read 60 minutes of log | ≤ 1 s | 0.44 s | 0.70 s | 0.33 s | 0.75 s |
+| 5. Mean of B against `pg_stat_statements` | ≤ 20 % | 10.3 % | 9.1 % | 10.5 % | 9.8 % |
+
+Median of phase medians of `client_ms` (logging off → on): 0.509 → 0.549, 0.806 → 0.895,
+0.533 → 0.607, 0.820 → 0.981 ms.
+
+**Why the lab did not change the result as D-027 expected.** The lab's routers are network
+namespaces on one host: each hop adds about 0.005 ms (traceroute), so a DB call on the lab is still
+about 0.5 to 0.8 ms. The relative overhead stayed near 10 %, and two of three runs failed the old
+limit.
+
+**What was tried, in order (all recorded in D-036).** After runs 1 to 3, criterion 2 was first
+changed to an absolute limit (≤ 0.1 ms); run 4 then measured 0.160 ms and failed that too. The
+limit was put back to its original text instead of being moved again.
+
+**Why B is used anyway (D-036, decided by Omar).**
+- C does not work on the lab: about 71 % of records are `out_of_bounds` (full-stack CI job, idle
+  lab), so without B `outside_db_ms`, the Proposal's main measurement, is never reported.
+- B does what it is for: with 5 ms netem on L3 the median `outside_db_ms` rose by 5.1 ms while
+  `server_ms` stayed flat (next section).
+- The criterion protects the demo app from a noticeable slowdown; 0.04 to 0.16 ms per statement at
+  5 calls per second is not noticeable.
+
+**Known limitation (to state in the report and to the supervisor).** PostgreSQL writes each log
+line after the step's duration was taken, so the logging cost is in `client_ms` but not in
+`server_ms`. `outside_db_ms` therefore includes about 0.04 to 0.16 ms of logging overhead per
+statement. On an idle lab that is a large share of the median (about 0.54 ms); against a fault
+(+5 ms with netem) it is small. The overhead also varies with the runner: the logging-off baselines
+alone differ by up to 30 % between phases of one run.
+
+## B in the back-end, checked on the lab (T-17b, D-036)
+
+CI job "Full stack on the lab" (run [48583103608](https://github.com/Ommmarr111/PathLens/actions/runs/48583103608)),
+with about 5 checkout calls per second from `client`:
+
+- 100 of 100 trace records `measured`, `outside_db_ms = client_ms − server_ms`.
+- T-17b "Done when" (Baseline §10): 5 ms netem delay on R1 eth1 (L3, towards the database).
+  Medians before → with netem: `client_ms` 0.851 → 6.016, `outside_db_ms` 0.539 → **5.650** ms,
+  `server_ms` 0.295 → 0.362 ms. The delay shows up outside the database, not inside it.
 
 ## What else the spike confirmed (no lab)
 
@@ -95,15 +160,14 @@ These definitions apply if the lab re-run enables B.
 
 ## What changed in the setup
 
-- Statement logging stays off by default (`DEMO_DB_LOG_MIN_DURATION_MS=-1`), so the demo pays no
-  logging overhead.
+- Statement logging is on by default since D-036 (`DEMO_DB_LOG_MIN_DURATION_MS=0`), because B
+  needs it; the back-end uses B (`SERVER_TIME_SOURCE=pg_log`). Before D-036 it was off.
 - The log keeps 2 to 3 hours instead of 24 (service `database-log-cleanup`), and
   `log_parameter_max_length=0` keeps parameter values out of it.
 - The read-only log mount in the back-end stays (DO-6), ready for the lab re-run.
 
 ## Re-running on the lab
 
-The same script runs against any Compose that has a database service (`DB_SERVICE`, default
-`database-nolab`; `database` on the lab), checkout and `backend`,
-the volume mounted at `/pg-log` and Tempo: set `COMPOSE`, `CHECKOUT_URL` and `TEMPO_URL`. On the lab
-the database settings in `db/demo/README.md` must be applied to the lab's database first (George).
+`.github/workflows/be3-spike.yml` runs the script on the lab (`--profile lab`, `DB_SERVICE=database-app`,
+`CHECKOUT_URL=http://localhost:8081`). The same script still runs without the lab with
+`--profile no-lab` and the defaults (`database-nolab`).
