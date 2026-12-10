@@ -1,64 +1,120 @@
-import { Fragment, useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { Link } from 'react-router'
+import { motion } from 'motion/react'
+import { ArrowRight, Cable, Gauge, Route, ScrollText, Waypoints } from 'lucide-react'
+import { DEMO_PATH, useLinkMetrics, usePath, useTopology, useTopologyHealth, useTraceRecords } from '../api/live.js'
+import AnimatedNumber from '../components/AnimatedNumber.jsx'
+import ErrorNote from '../components/ErrorNote.jsx'
+import LiveBadge from '../components/LiveBadge.jsx'
 import Panel from '../components/Panel.jsx'
-import SampleDataNote from '../components/SampleDataNote.jsx'
+import PathFlow from '../components/PathFlow.jsx'
+import Stagger from '../components/Stagger.jsx'
 import StatusDot from '../components/StatusDot.jsx'
 import TraceTable from '../components/TraceTable.jsx'
-import { path, topology, topologyHealth, traceRecords } from '../fake/examples.js'
-import { countBy, linkRows, nodeRows } from '../lib/health.js'
+import UtilisationBars from '../components/UtilisationBars.jsx'
+import { panelVariants } from '../lib/motion.js'
+import { countBy, LINK_STATUSES, linkRows, NODE_STATUSES, nodeRows } from '../lib/health.js'
 
-function Counts({ rows }) {
+// three.js is loaded only when this page (or a sign-in page) opens.
+const LiveBackground = lazy(() => import('../components/LiveBackground.jsx'))
+
+function StatCards({ rows, title, icon: Icon, total, id }) {
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {rows.map(({ status, count }) => (
-        <li key={status} className="rounded-md border border-card p-3">
-          <p className="font-mono text-2xl">{count}</p>
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-            <StatusDot status={status} />
-            {status}
-          </p>
-        </li>
-      ))}
-    </ul>
+    <Panel title={`${title} (${total})`} icon={Icon} id={id}>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {rows.map(({ status, count }) => (
+          <motion.li
+            key={status}
+            whileHover={{ y: -3 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+            className="rounded-lg border border-card bg-background/50 p-3"
+          >
+            <AnimatedNumber value={count} className="block font-mono text-3xl font-semibold" />
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+              <StatusDot status={status} />
+              {status}
+            </p>
+          </motion.li>
+        ))}
+      </ul>
+    </Panel>
   )
 }
 
 export default function OverviewPage() {
-  const links = useMemo(() => linkRows(topology, topologyHealth), [])
-  const nodes = useMemo(() => nodeRows(topology, topologyHealth), [])
-  const linkStatus = new Map(links.map((l) => [l.id, l.status]))
+  const topology = useTopology()
+  const health = useTopologyHealth()
+  const metrics = useLinkMetrics()
+  const path = usePath()
+  const traces = useTraceRecords(5)
+
+  const links = useMemo(() => linkRows(topology.data, health.data, metrics.data), [topology.data, health.data, metrics.data])
+  const nodes = useMemo(() => nodeRows(topology.data, health.data), [topology.data, health.data])
+  const linkById = useMemo(() => new Map(links.map((l) => [l.id, l])), [links])
+  const typeById = useMemo(() => Object.fromEntries(nodes.map((n) => [n.id, n.type])), [nodes])
+  const pathLinks = (path.data?.links ?? []).map((id) => linkById.get(id)).filter(Boolean)
 
   return (
     <>
-      <SampleDataNote />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title={`Links (${links.length})`}>
-          <Counts rows={countBy(links, ['ok', 'warning', 'critical', 'unknown'])} />
+      <Suspense fallback={null}>
+        <LiveBackground intensity={0.8} />
+      </Suspense>
+      <Stagger className="space-y-5">
+        <motion.header variants={panelVariants} className="flex flex-wrap items-end justify-between gap-4 pt-2">
+          <div>
+            <p className="mb-2 inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs text-accent-light">
+              <Waypoints className="size-3.5" aria-hidden="true" />
+              Topology {topology.data?.version_label ?? '—'} · {DEMO_PATH.from} → {DEMO_PATH.to}
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              <span className="text-gradient">Network-aware</span> application monitoring
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-muted">
+              Every database call from checkout, matched with the links it crossed. Colours come from the back-end&apos;s
+              health rules; grey dashed means there is no evidence yet.
+            </p>
+          </div>
+          <LiveBadge updatedAt={health.updatedAt} loading={health.loading} />
+        </motion.header>
+
+        <ErrorNote error={topology.error} prefix="Topology:" />
+        <ErrorNote error={health.error} prefix="Health:" />
+
+        <div className="grid gap-5 lg:grid-cols-2">
+          <StatCards id="tour-links" title="Links" icon={Cable} total={links.length} rows={countBy(links, LINK_STATUSES)} />
+          <StatCards title="Nodes" icon={Waypoints} total={nodes.length} rows={countBy(nodes, NODE_STATUSES)} />
+        </div>
+
+        <Panel id="tour-path" title={`Path ${DEMO_PATH.from} → ${DEMO_PATH.to}`} icon={Route}>
+          <ErrorNote error={path.error} />
+          {path.data ? (
+            <PathFlow path={path.data} linkById={linkById} typeById={typeById} />
+          ) : (
+            !path.error && <p className="text-sm text-muted">Loading the path…</p>
+          )}
         </Panel>
-        <Panel title={`Nodes (${nodes.length})`}>
-          <Counts rows={countBy(nodes, ['reachable', 'unreachable', 'unknown'])} />
-        </Panel>
-      </div>
-      <Panel title={`Path ${path.from} → ${path.to}`} className="mt-4">
-        <ol className="flex flex-wrap items-center gap-2 font-mono text-xs">
-          <li>{path.from}</li>
-          {path.hops.map((hop) => (
-            <Fragment key={hop.hop_no}>
-              <li className="flex items-center gap-1.5 rounded border border-card px-2 py-1 text-muted">
-                <StatusDot status={linkStatus.get(hop.link_id)} />
-                {hop.link_id}
-              </li>
-              <li>{hop.to_node}</li>
-            </Fragment>
-          ))}
-        </ol>
-      </Panel>
-      <Panel title="Latest trace records" className="mt-4">
-        <TraceTable records={traceRecords.records.slice(0, 5)} />
-        <Link to="/traces" className="mt-3 inline-block text-sm text-accent-light hover:underline">
-          All trace records
-        </Link>
-      </Panel>
+
+        <Panel
+            id="tour-util"
+            title="Utilisation on the path"
+            icon={Gauge}
+            action={<LiveBadge updatedAt={metrics.updatedAt} loading={metrics.loading} />}
+          >
+            <ErrorNote error={metrics.error} />
+            {pathLinks.length ? <UtilisationBars links={pathLinks} /> : <p className="text-sm text-muted">No path links yet.</p>}
+          </Panel>
+          <Panel
+            title="Latest trace records"
+            icon={ScrollText}
+            action={<LiveBadge live={false} updatedAt={traces.updatedAt} loading={traces.loading} onRefresh={traces.refresh} />}
+          >
+            <ErrorNote error={traces.error} />
+            {traces.data && <TraceTable records={traces.data.records} />}
+            <Link to="/traces" className="mt-3 inline-flex items-center gap-1 text-sm text-accent-light hover:underline">
+              All trace records <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </Panel>
+      </Stagger>
     </>
   )
 }

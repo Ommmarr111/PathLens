@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { Outlet, useLocation, useMatches } from 'react-router'
 import { motion } from 'motion/react'
+import DemoBanner from './DemoBanner.jsx'
 import Sidebar from './Sidebar.jsx'
 import TopBar from './TopBar.jsx'
 
@@ -16,8 +17,11 @@ export default function Layout({ children }) {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
+      {/* Soft colour glow behind every dashboard page (the 3D network is added by Overview). */}
+      <div aria-hidden="true" className="bg-aurora pointer-events-none fixed inset-0 -z-20" />
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
+        <DemoBanner />
         <TopBar title={title} />
         {/* Subtle page fade. Only opacity is animated, never status colours. */}
         <motion.main
@@ -27,7 +31,7 @@ export default function Layout({ children }) {
           transition={{ duration: 0.15 }}
           className="flex-1 p-6"
         >
-          {children ?? <Outlet />}
+          <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>{children ?? <Outlet />}</Suspense>
         </motion.main>
       </div>
     </div>

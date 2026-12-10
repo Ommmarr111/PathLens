@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
+import { motion } from 'motion/react'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { NAV } from '../nav.js'
 import Logo from './Logo.jsx'
@@ -18,13 +19,25 @@ function Item({ page, collapsed }) {
         // When collapsed, the label is still read by screen readers and shown as a tooltip.
         title={collapsed ? page.label : undefined}
         className={({ isActive }) =>
-          `flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-card ${isActive ? 'bg-nav-active text-text' : ''} ${
+          `relative flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-card/60 ${isActive ? 'text-text' : ''} ${
             page.phase2 && !isActive ? 'text-muted' : ''
           } ${collapsed ? 'md:justify-center md:px-0' : ''}`
         }
       >
-        <Icon className="size-4 shrink-0" aria-hidden="true" />
-        <span className={collapsed ? 'md:sr-only' : ''}>{page.label}</span>
+        {({ isActive }) => (
+          <>
+            {/* The active background slides from the old page to the new one. */}
+            {isActive && (
+              <motion.span
+                layoutId="nav-active"
+                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                className="absolute inset-0 rounded-md bg-nav-active shadow-[inset_0_0_0_1px] shadow-accent/40"
+              />
+            )}
+            <Icon className="relative size-4 shrink-0" aria-hidden="true" />
+            <span className={`relative ${collapsed ? 'md:sr-only' : ''}`}>{page.label}</span>
+          </>
+        )}
       </NavLink>
     </li>
   )
@@ -44,7 +57,7 @@ export default function Sidebar() {
   // every collapsed style is behind the md: prefix.
   return (
     <aside
-      className={`border-b border-card bg-surface p-4 md:shrink-0 md:border-r md:border-b-0 md:transition-[width] md:duration-200 ${
+      className={`glass border-b border-card/70 p-4 md:sticky md:top-0 md:h-screen md:shrink-0 md:border-r md:border-b-0 md:transition-[width] md:duration-200 ${
         collapsed ? 'md:w-18 md:px-3' : 'md:w-56'
       }`}
     >

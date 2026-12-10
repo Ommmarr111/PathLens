@@ -1,6 +1,47 @@
-// FAKE DATA: the example responses from /contracts/openapi.yaml, copied as they are.
+// DEMO DATA (FE-7): the example responses from /contracts/openapi.yaml, copied as they are.
 // The contract says: "All example values are illustrative, not lab results."
-// Used until the pages switch to the real back-end (FE-6).
+// Served by demo/demoAdapter.js only in demo mode, with a "Demo mode" banner on every page.
+
+// GET /api/health
+export const health = {
+  status: 'degraded',
+  time: '2026-12-10T14:00:00Z',
+  components: {
+    platform_db: 'ok',
+    prometheus: 'ok',
+    tempo: 'unavailable',
+    server_time_source: { active: 'estimated', status: 'ok' },
+  },
+  topology: { version_label: 'v6', source_hash: 'sha256:…', loaded_at: '2026-12-10T13:58:00Z' },
+}
+
+// GET /api/links/metrics
+export const linkMetrics = {
+  time: '2026-12-10T14:00:00Z',
+  rate_window_s: 5,
+  loss_window_s: 30,
+  links: [
+    {
+      link_id: 'L2',
+      capacity_mbps: 10,
+      measured_at: 'R1:eth0',
+      directions: [
+        { from_node: 'R1', to_node: 'R2', bps: 8400000, util_pct: 84.0, status: 'ok' },
+        { from_node: 'R2', to_node: 'R1', bps: 1200000, util_pct: 12.0, status: 'ok' },
+      ],
+      util_pct_max: 84.0,
+      probes: [
+        { src_if: 'R1:eth0', dst: 'R2', loss_pct: 0.0, latency_ms: 0.42, status: 'ok' },
+        { src_if: 'R2:eth0', dst: 'R1', loss_pct: null, latency_ms: null, status: 'stale' },
+      ],
+      qdisc_drops_per_s: null,
+      qdisc_status: 'not_available',
+    },
+  ],
+}
+
+// POST /api/auth/login (200). In demo mode the user is the one who typed, role from the example.
+export const loginResponse = { access_token: 'stub-token', token_type: 'stub', user: { username: 'demo', role: 'admin' } }
 
 // GET /api/topology
 export const topology = {

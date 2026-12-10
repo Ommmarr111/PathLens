@@ -24,7 +24,7 @@ function pillsFrom({ health, error }) {
 export default function HealthPills() {
   const pills = pillsFrom(useHealth())
   return (
-    <ul className="flex flex-wrap gap-2" aria-label="Dependency status">
+    <ul id="tour-health" className="flex flex-wrap gap-2" aria-label="Dependency status">
       {pills.map(({ label, status }) => {
         const style = STYLES[status] ?? UNKNOWN
         const statusText = STYLES[status] ? status : 'unknown'

@@ -20,6 +20,12 @@
   --color-status-warning: var(--color-amber-500);
   --color-status-critical: var(--color-red-500);
   --color-status-unknown: var(--color-slate-400);
+
+  /* Decoration only (glows, gradients, the live background). Never used to show a status. */
+  --color-glow-indigo: var(--color-indigo-500);
+  --color-glow-violet: var(--color-violet-500);
+  --color-glow-cyan: var(--color-cyan-400);
+  --color-glow-fuchsia: var(--color-fuchsia-500);
 }
 
 @layer base {
@@ -28,6 +34,49 @@
   }
   body {
     @apply bg-background font-sans text-text antialiased;
+  }
+}
+
+@layer utilities {
+  /* Soft colour glows: under the live background, and its fallback without WebGL. */
+  .bg-aurora {
+    background:
+      radial-gradient(60% 50% at 20% 10%, color-mix(in oklab, var(--color-glow-indigo) 24%, transparent), transparent),
+      radial-gradient(50% 40% at 85% 30%, color-mix(in oklab, var(--color-glow-fuchsia) 14%, transparent), transparent),
+      radial-gradient(60% 50% at 60% 100%, color-mix(in oklab, var(--color-glow-cyan) 12%, transparent), transparent);
+  }
+  /* Gradient text for headings. */
+  .text-gradient {
+    background: linear-gradient(100deg, var(--color-glow-cyan), var(--color-accent-light) 45%, var(--color-glow-fuchsia));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* Frosted panel: translucent surface over the background. */
+  .glass {
+    background: color-mix(in oklab, var(--color-surface) 72%, transparent);
+    backdrop-filter: blur(14px) saturate(140%);
+  }
+  /* A 1 px gradient border that lights up on hover (for panels and stat cards). */
+  .glow-border {
+    position: relative;
+  }
+  .glow-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, color-mix(in oklab, var(--color-glow-cyan) 55%, transparent), transparent 40%, transparent 60%, color-mix(in oklab, var(--color-glow-fuchsia) 55%, transparent));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.35;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .glow-border:hover::before {
+    opacity: 1;
   }
 }
 
@@ -61,3 +110,49 @@
   .nf-ride, .nf-wheel, .nf-tail, .nf-scarf { animation: none; }
   .nf-ride { transform: translateX(31%); }
 }
+
+/* Overview path: a dot runs along each link of checkout -> database (components/PathFlow.jsx). */
+@keyframes path-packet {
+  0% { left: 0; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { left: calc(100% - 7px); opacity: 0; }
+}
+.path-packet { animation: path-packet 1.6s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .path-packet { animation: none; left: calc(50% - 3px); }
+}
+
+/* Guided tour (driver.js, demo/tour.js): the popover in the app's dark theme. */
+.driver-popover.pathlens-tour {
+  background: color-mix(in oklab, var(--color-surface) 92%, transparent);
+  color: var(--color-text);
+  border: 1px solid color-mix(in oklab, var(--color-accent) 45%, transparent);
+  border-radius: 14px;
+  box-shadow: 0 20px 50px -12px rgb(0 0 0 / 0.6), 0 0 40px -10px color-mix(in oklab, var(--color-accent) 60%, transparent);
+  backdrop-filter: blur(12px);
+  font-family: var(--font-sans);
+  max-width: 340px;
+}
+.pathlens-tour .driver-popover-title { font-size: 1rem; font-weight: 600; }
+.pathlens-tour .driver-popover-description { color: var(--color-muted); font-size: 0.85rem; line-height: 1.5; }
+.pathlens-tour .driver-popover-progress-text { color: var(--color-muted); }
+.pathlens-tour .driver-popover-close-btn { color: var(--color-muted); }
+.pathlens-tour .driver-popover-footer button {
+  background: var(--color-card);
+  color: var(--color-text);
+  border: 1px solid var(--color-strong);
+  border-radius: 8px;
+  text-shadow: none;
+  padding: 4px 12px;
+  font-size: 0.8rem;
+}
+.pathlens-tour .driver-popover-footer .driver-popover-next-btn {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.pathlens-tour .driver-popover-arrow { border-color: var(--color-surface); }
+.pathlens-tour .driver-popover-arrow-side-left.driver-popover-arrow { border-color: transparent; border-left-color: var(--color-surface); }
+.pathlens-tour .driver-popover-arrow-side-right.driver-popover-arrow { border-color: transparent; border-right-color: var(--color-surface); }
+.pathlens-tour .driver-popover-arrow-side-top.driver-popover-arrow { border-color: transparent; border-top-color: var(--color-surface); }
+.pathlens-tour .driver-popover-arrow-side-bottom.driver-popover-arrow { border-color: transparent; border-bottom-color: var(--color-surface); }

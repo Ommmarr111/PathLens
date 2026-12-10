@@ -1,6 +1,8 @@
 // Runtime used by client.generated.js, built on axios. The contract's server URL is "/": same origin
 // (in development Vite forwards /api to the back-end, see vite.config.js).
 import axios from 'axios'
+import { isDemo } from '../demo/demo.js'
+import { demoAdapter } from '../demo/demoAdapter.js'
 
 export const api = axios.create({
   headers: { Accept: 'application/json, application/problem+json' },
@@ -39,6 +41,8 @@ export async function request(method, pathTemplate, { path = {}, query = {}, bod
       url: queryString ? `${url}?${queryString}` : url,
       data: body,
       signal,
+      // Demo mode (FE-7): answered in the browser from the contract's examples.
+      adapter: isDemo() ? demoAdapter : undefined,
     })
     return response.data
   } catch (error) {

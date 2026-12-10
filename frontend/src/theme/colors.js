@@ -11,4 +11,11 @@ export const HEX = {
   statusWarning: '#f59e0b', // amber-500
   statusCritical: '#ef4444', // red-500
   statusUnknown: '#94a3b8', // slate-400, drawn dashed
+  accent: '#6366f1', // indigo-500
+  // Decoration only (glow-* tokens): never a status.
+  glowIndigo: '#6366f1', // indigo-500
+  glowViolet: '#8b5cf6', // violet-500
+  glowCyan: '#22d3ee', // cyan-400
+  glowFuchsia: '#d946ef', // fuchsia-500
+  glowWhite: '#e0e7ff', // indigo-100
 }

@@ -37,6 +37,7 @@ export default function RegisterPage() {
   return (
     <AuthCard
       title="Create an account"
+      subtitle="Preview: registration is not connected to the back-end yet (not in Phase 1)."
       footer={
         <>
           Already registered?{' '}
@@ -70,7 +71,7 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-md bg-accent px-3 py-2 text-sm font-medium hover:bg-accent-light disabled:opacity-60"
+          className="w-full rounded-lg bg-gradient-to-r from-accent to-glow-violet px-3 py-2.5 text-sm font-semibold shadow-lg shadow-accent/30 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
         >
           {busy ? 'Creating account…' : 'Create account'}
         </button>

@@ -1,10 +1,4 @@
-import { ApiError } from '../api/http.js'
+import { problemMessage } from '../api/problems.js'
 
-// A short message for a failed login or register request.
-export function authErrorMessage(error) {
-  if (error instanceof ApiError) {
-    if (error.problem?.code === 'invalid_credentials') return 'Wrong email or password.'
-    return error.problem?.title ?? `The server answered with an error (HTTP ${error.status}).`
-  }
-  return 'Cannot reach the server. Check that the back-end is running.'
-}
+// A short message for a failed login or register request (same wording as the rest of the app).
+export const authErrorMessage = problemMessage

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, useEffect } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { MotionConfig } from 'motion/react'
 import { useAuth } from './auth/auth.js'
@@ -11,8 +11,10 @@ import LoginPage from './pages/auth/LoginPage.jsx'
 import RegisterPage from './pages/auth/RegisterPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import OverviewPage from './pages/OverviewPage.jsx'
-import TopologyPage from './pages/TopologyPage.jsx'
 import TracesPage from './pages/TracesPage.jsx'
+
+// Cytoscape (the map) is the largest library: it loads only when Topology opens.
+const TopologyPage = lazy(() => import('./pages/TopologyPage.jsx'))
 
 const PHASE1_PAGES = { overview: <OverviewPage />, topology: <TopologyPage />, traces: <TracesPage /> }
 
