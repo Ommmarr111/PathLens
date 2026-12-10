@@ -1,11 +1,11 @@
 # PathLens: one `docker compose up` for the platform (Execution Plan DO-9, decisions.md D-025).
-# Built step by step. Now: OTel Collector, Tempo, the platform database (schema, seed, path
-# function), the back-end and Grafana (DO-8a). Added later: the lab with Prometheus (George, NW-3)
-# and the front-end (FE-1).
+# OTel Collector, Tempo, the platform database (schema, seed, path function), the back-end, the
+# front-end, Grafana (DO-8a), and with profile "lab" the lab with Prometheus (lab/compose.yaml, D-031).
 #
 #   cp .env.example .env        # then set the passwords
+#   docker compose --profile lab up -d --build       # the demo: the lab and the platform
 #   docker compose --profile no-lab up -d --build    # without the lab: stand-ins for checkout and its database
-#   docker compose --profile lab up -d --build       # with the lab, once lab/compose.yaml exists (D-031)
+# UI: http://localhost:4173 (FRONTEND_PORT). Back-end: http://localhost:8080 (BACKEND_PORT).
 # Never both profiles at once.
 #
 # Every image is pinned (Baseline §4.6). Secrets come only from .env, which is not committed.
@@ -68,6 +68,17 @@ services:
         condition: service_started
     ports:
       - "${BACKEND_PORT:-8080}:8080"
+    networks: [management]
+    restart: unless-stopped
+
+  # The UI (FE, DO-9): the Vite build behind nginx, which forwards /api to the back-end (same origin).
+  # Open http://localhost:${FRONTEND_PORT:-4173}.
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-4173}:80"
     networks: [management]
     restart: unless-stopped
 
