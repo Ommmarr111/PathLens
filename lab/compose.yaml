@@ -268,14 +268,15 @@ services:
     restart: unless-stopped
     # Only what PathLens reads (Metrics.md: container_cpu_usage_seconds_total,
     # container_memory_working_set_bytes), only Docker containers, no Docker labels as Prometheus
-    # labels. Fixed 1 s housekeeping: with the default dynamic housekeeping cAdvisor refreshes a
-    # quiet container's stats less often, so the 1 s scrape stored only 12 to 13 new samples in 20 s
-    # (Execution Plan §1 item 3, D-039).
+    # labels. Housekeeping (when cAdvisor reads a container's stats) every 500 ms and not dynamic:
+    # with 1 s it refreshed every 1 to 2 s (12 to 13 new samples in 20 s on the GitHub runner, also
+    # with dynamic housekeeping off), so the 1 s scrape repeated old values (Execution Plan §1
+    # item 3, D-039).
     command:
       - --docker_only=true
       - --enable_metrics=cpu,memory
       - --store_container_labels=false
-      - --housekeeping_interval=1s
+      - --housekeeping_interval=500ms
       - --allow_dynamic_housekeeping=false
     privileged: true
     devices:
