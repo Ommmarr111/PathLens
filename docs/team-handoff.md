@@ -49,7 +49,7 @@ From PRs #17 (George), #20 and #21 (Ali), then fixed and measured in CI (D-032, 
 | Prometheus `v3.13.5`: 1 s for interface counters, qdisc drops, cAdvisor CPU and memory, probes; 15 s for the rest; 7-day retention | NW-8a, V4, V12 | `lab/prometheus.yml` |
 | node_exporter on R1 to R3 with `--collector.qdisc` (`node_qdisc_drops_total`) | NW-8a, NW-8b | CI "Lab network" |
 | 8 blackbox ICMP hop probes with `src`, `src_if`, `dst`; timeout 800 ms | DO-5a, V2 | `lab/blackbox.yml`, `lab/prometheus.yml` |
-| cAdvisor `v0.52.1` (per-container CPU and memory) | NW-8b, V3 | `lab/compose.yaml` |
+| cAdvisor `v0.55.1` (per-container CPU and memory; v0.52.1 lost the container names on Docker with the containerd image store, D-039) | NW-8b, V3 | `lab/compose.yaml` |
 | Images pinned (`nicolaka/netshoot:v0.17`, `prom/blackbox-exporter:v0.30.0`, ...) | Baseline §4.6 | `test_lab_compose.py` |
 | Real checkout and PostgreSQL in the lab (`checkout-app`, `database-app` in the nodes' namespaces), spans to Tempo with `server.address` `10.0.6.10`; L2, L3, L6 counters rise under requests from `client` | BE-2, NW-7 (part 1), V6, V10 | CI "Lab network" (D-034) |
 
