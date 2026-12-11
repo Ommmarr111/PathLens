@@ -186,6 +186,7 @@ services:
     volumes:
       - ./db/demo/001_demo.sql:/docker-entrypoint-initdb.d/001_demo.sql:ro
       - demo-db-log:/var/log/postgresql
+      - demo-db-data:/var/lib/postgresql/data
     depends_on:
       database:
         condition: service_healthy
@@ -280,10 +281,29 @@ services:
     container_name: pathlens-blackbox-r3
     network_mode: "service:R3"
 
+  postgres-exporter:
+    profiles: ["lab"]
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+    container_name: pathlens-postgres-exporter
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: "10.0.6.10:5432/checkout?sslmode=disable"
+      DATA_SOURCE_USER: checkout
+      DATA_SOURCE_PASS: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
+    networks:
+      L6:
+      management:
+    depends_on:
+      database-app:
+        condition: service_healthy
+
 networks:
   L2: {name: topology_L2, internal: true, ipam: {config: [{subnet: 10.0.2.0/24, gateway: 10.0.2.254}]}}
   L3: {name: topology_L3, internal: true, ipam: {config: [{subnet: 10.0.3.0/24, gateway: 10.0.3.254}]}}
   L4: {name: topology_L4, internal: true, ipam: {config: [{subnet: 10.0.4.0/24, gateway: 10.0.4.254}]}}
   L5: {name: topology_L5, internal: true, ipam: {config: [{subnet: 10.0.5.0/24, gateway: 10.0.5.254}]}}
-  L6: {name: topology_L6, internal: true, ipam: {config: [{subnet: 10.0.6.0/24, gateway: 10.0.6.254}]}}
+  L6: {name: topology_L6, external: true}
   L7: {name: topology_L7, internal: true, ipam: {config: [{subnet: 10.0.7.0/24, gateway: 10.0.7.254}]}}
+
+volumes:
+  demo-db-data:
