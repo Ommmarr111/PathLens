@@ -268,11 +268,15 @@ services:
     restart: unless-stopped
     # Only what PathLens reads (Metrics.md: container_cpu_usage_seconds_total,
     # container_memory_working_set_bytes), only Docker containers, no Docker labels as Prometheus
-    # labels: a smaller /metrics, so the 1 s scrape (timeout 900 ms) finishes in time (D-039).
+    # labels. Fixed 1 s housekeeping: with the default dynamic housekeeping cAdvisor refreshes a
+    # quiet container's stats less often, so the 1 s scrape stored only 12 to 13 new samples in 20 s
+    # (Execution Plan §1 item 3, D-039).
     command:
       - --docker_only=true
       - --enable_metrics=cpu,memory
       - --store_container_labels=false
+      - --housekeeping_interval=1s
+      - --allow_dynamic_housekeeping=false
     privileged: true
     devices:
       - /dev/kmsg
