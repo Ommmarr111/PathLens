@@ -24,14 +24,14 @@ PostgreSQL 17, Tempo 2.10.1 and Prometheus 3.13.5.
 | CI: 11 jobs (12 checks with the .NET matrix), including "Lab network" and "Full stack on the lab" | Done [Confirmed] | `.github/workflows/ci.yml` |
 | The back-end on the running lab: `--profile lab up`, ~5 req/s from `client`; `/api/health` all ok, `/api/paths` L5, L2, L3, L6, `/api/links/metrics` every link and probe `ok` with numbers, `/api/topology/health` no `unknown`, every node reachable, trace records checkout → database | Done in CI [Confirmed], run 48193333992 | `.github/scripts/lab-backend-check.py` |
 
-Left for the back-end. No new code is planned; all of it waits for the lab or the front-end:
+Left for the back-end:
 
 | Item | Waits for |
 |---|---|
-| BE-4 "Done when" on a lab host: L2 and L3 under the real load | NW-7 part 2 (George) |
-| V14 (JSON log) and V17 (lookback) on the lab | NW-7, Prometheus on the lab |
+| BE-4 "Done when" on a lab host: L2 and L3 under the real load | George: run `bash scripts/e2e/e2e.sh` once on a lab host (it checks L2 and L3 under the 5 req/s load) |
+| ~~V14 (JSON log) and V17 (lookback) on the lab~~ **Done** | V14 passed (T-17b), V17 passed in 0.7 s (D-038), see `docs/verification.md` |
 | Contract tests against the real back-end (FE-8 part 2) | Abdaltwab (§3) |
-| End-to-end test and demo script (BE-7, FE-7) | Everything above |
+| End-to-end test and demo script (BE-7, FE-7): **built** (D-039), `scripts/e2e/e2e.sh` and `docs/demo-script.md`; run in CI by "Full stack on the lab" | A clean-machine run (`--fresh`) on the demo laptop before Dec 30 (T-19) |
 
 ## 2. Network and lab (George, Ali)
 
