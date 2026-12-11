@@ -280,6 +280,26 @@ services:
     container_name: pathlens-blackbox-r3
     network_mode: "service:R3"
 
+  # Database metrics (DO-6, V7, V15; D-037). Runs in R3's network namespace, like node-exporter-r3
+  # and blackbox-r3: R3 is on L6 next to the database (10.0.6.10) and on management, where Prometheus
+  # scrapes it (pathlens-r3:9187). No extra host on a lab link. The database is not on management,
+  # so the exporter cannot live in its namespace. Logs in as checkout, the image's superuser (lab only).
+  postgres-exporter:
+    profiles: ["lab"]
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+    container_name: pathlens-postgres-exporter
+    network_mode: "service:R3"
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: "10.0.6.10:5432/checkout?sslmode=disable"
+      DATA_SOURCE_USER: checkout
+      DATA_SOURCE_PASS: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
+    depends_on:
+      R3:
+        condition: service_healthy
+      database-app:
+        condition: service_healthy
+
 networks:
   L2: {name: topology_L2, internal: true, ipam: {config: [{subnet: 10.0.2.0/24, gateway: 10.0.2.254}]}}
   L3: {name: topology_L3, internal: true, ipam: {config: [{subnet: 10.0.3.0/24, gateway: 10.0.3.254}]}}
@@ -287,3 +307,4 @@ networks:
   L5: {name: topology_L5, internal: true, ipam: {config: [{subnet: 10.0.5.0/24, gateway: 10.0.5.254}]}}
   L6: {name: topology_L6, internal: true, ipam: {config: [{subnet: 10.0.6.0/24, gateway: 10.0.6.254}]}}
   L7: {name: topology_L7, internal: true, ipam: {config: [{subnet: 10.0.7.0/24, gateway: 10.0.7.254}]}}
+
