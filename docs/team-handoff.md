@@ -57,12 +57,12 @@ From PRs #17 (George), #20 and #21 (Ali), then fixed and measured in CI (D-032, 
 
 | # | Item | Task, owner | Detail |
 |---|---|---|---|
-| 1 | Load from `client` | NW-7, George | About 5 `POST /checkout` per second to `http://10.0.5.10:8080/checkout`, body `{"product_id": 1, "quantity": 1}` (D-028), started with the lab (profile `lab`). Above 11 per second, tell Omar. Example of one request: the CI step "Load from client raises the counters" |
+| 1 | ~~Load from `client`~~ **Done 2026-12-11** | NW-7 part 2 | Service `client-load` starts with the lab: a new `POST /checkout` every 0.2 s (5 per second, D-028, D-038). CI checks the rate |
 | 2 | V6 with the real load | George | CI already shows L2, L3, L6 counters rise for 100 requests (D-034); confirm with the 5 req/s load on the lab host |
 | 3 | ~~postgres_exporter; V7 and V15 on the lab database~~ **Done 2026-12-11** | DO-6, Ali | V7, V15 passed on `database-app` (Ali, PR #29). The exporter runs in R3's namespace (D-037), not the database's: the database is not on management, so Prometheus could not reach it there (the earlier advice in this row was wrong). CI checks both on the lab |
-| 4 | lab-check script: interface names, IPs, paths against `topology.yaml` | NW-6, George | CI already checks the Compose file and runs a ping matrix; NW-6 checks the running lab |
+| 4 | ~~lab-check script~~ **Done 2026-12-11** | NW-6 | `bash lab/lab-check.sh` on the running lab: interfaces, IPs, tbf, paths, iperf3 both ways on every link; `LAB OK` at the end (55 checks passed in CI, D-038). George: run it once on a lab host |
 | 5 | Disk growth per day against the 7-day retention | NW-8b, George | Write the number in `docs/verification.md` |
-| 6 | One netem fault run and one congestion run in Grafana | NW-9, George | Screenshots saved |
+| 6 | ~~One netem fault run and one congestion run in Grafana~~ **Done in CI 2026-12-11** | NW-9 | Workflow "Lab runs" (run 48862109290): L2 critical (`utilisation`) under iperf3, L3 critical (`loss`) under 10 % netem loss, both back to ok; Grafana screenshots in its artifact `lab-runs`. For the demo, repeat once on a lab host and keep the screenshots (D-038) |
 | 7 | (S) dnsmasq records; DNS and HTTP probes | NW-5, DO-5b | Only if everything above is on track | — |
 
 Rules for every change to the lab [Confirmed]:
@@ -131,4 +131,4 @@ Run in this order when George says the lab is up. Expected result in brackets.
     `.github/scripts/be3-spike.py` with `COMPOSE="docker compose --profile lab"`, `DB_SERVICE=database-app`,
     `CHECKOUT_URL=http://localhost:8081` [compare with the four CI runs in `docs/be-3-server-ms.md`].
 13. Record every result in `docs/verification.md`, and fix the catalogue if §2.2 differs.
-14. **NW-9:** one netem fault run and one congestion run, screenshots from Grafana.
+14. **NW-9:** done in CI (workflow "Lab runs"); to repeat on the lab host, the steps are in `.github/scripts/lab-runs.py` (iperf3 R1 → R2 for 60 s; `tc qdisc replace dev eth1 root netem loss 10%` on R1 for 90 s, then `sh /lab/apply-tbf.sh`), with screenshots from Grafana.

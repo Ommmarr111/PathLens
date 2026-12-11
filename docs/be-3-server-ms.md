@@ -6,7 +6,7 @@ Spike for Technical Baseline §7.3 (Execution Plan BE-3, T-09). Decision recorde
 
 **B is used** (`server_ms_source = pg_log`) as a **documented deviation** from Baseline §7.3:
 criteria 1, 3, 4 and 5 pass on the lab, but criterion 2 (logging overhead) is not met reliably
-(7.8 % to 32.6 %, 0.04 to 0.34 ms, six runs). The reasons, the numbers and the known limitation
+(7.8 % to 35.7 %, 0.04 to 0.34 ms, seven runs). The reasons, the numbers and the known limitation
 this leaves in `outside_db_ms` are in "Lab re-run" below, so a reader can judge it.
 
 ### First decision (2026-12-04, D-027), without the lab
@@ -97,25 +97,26 @@ These definitions are the ones B uses since D-036 (`PgLogStatement`, `PgLogServe
   `database-app` in the lab nodes' network namespaces (D-034), so every DB call crosses R2, R1 and
   R3 (traceroute in each run: 10.0.5.1, 10.0.2.1, 10.0.3.2, 10.0.6.10). br_netfilter on, as in CI.
 - **Tool and method:** the same script and order as above (S1, S2, S1, S2, S1, S2, S1; 100 calls a
-  phase). Runs 1 to 3 on commit `1918f78`, run 4 on `1c21093`, run 5 on `3024bcc`, run 6 on `9f5ed61` (same spike, same order):
+  phase). Runs 1 to 3 on commit `1918f78`, run 4 on `1c21093`, run 5 on `3024bcc`, run 6 on `9f5ed61`, run 7 on `ac859c1` with the demo load stopped (same spike, same order):
   [48579251623](https://github.com/Ommmarr111/PathLens/actions/runs/48579251623),
   [48580782933](https://github.com/Ommmarr111/PathLens/actions/runs/48580782933),
   [48580788374](https://github.com/Ommmarr111/PathLens/actions/runs/48580788374),
   [48583103502](https://github.com/Ommmarr111/PathLens/actions/runs/48583103502),
   [48585098169](https://github.com/Ommmarr111/PathLens/actions/runs/48585098169),
-  [48858560963](https://github.com/Ommmarr111/PathLens/actions/runs/48858560963).
+  [48858560963](https://github.com/Ommmarr111/PathLens/actions/runs/48858560963),
+  [48861853956](https://github.com/Ommmarr111/PathLens/actions/runs/48861853956).
 
-| Criterion | Limit | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Run 6 |
-|---|---|---|---|---|---|---|---|
-| 1. DB spans `measured` | ≥ 95 % | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
-| 2. Logging overhead on median `client_ms` | ≤ 10 % | 7.8 % | **11.1 %** | **13.9 %** | **19.5 %** | **32.3 %** | **32.6 %** |
-| 2. Same, in ms (reported, not a limit) | | 0.040 | 0.089 | 0.074 | 0.160 | 0.252 | 0.344 |
-| 3. ≥ 60 min of log within 1 GiB | | 244 MB | 244 MB | 244 MB | 244 MB | 244 MB | pass |
-| 4. Read 60 minutes of log | ≤ 1 s | 0.44 s | 0.70 s | 0.33 s | 0.75 s | pass | pass |
-| 5. Mean of B against `pg_stat_statements` | ≤ 20 % | 10.3 % | 9.1 % | 10.5 % | 9.8 % | pass | pass |
+| Criterion | Limit | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Run 6 | Run 7 |
+|---|---|---|---|---|---|---|---|---|
+| 1. DB spans `measured` | ≥ 95 % | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
+| 2. Logging overhead on median `client_ms` | ≤ 10 % | 7.8 % | **11.1 %** | **13.9 %** | **19.5 %** | **32.3 %** | **32.6 %** | **35.7 %** |
+| 2. Same, in ms (reported, not a limit) | | 0.040 | 0.089 | 0.074 | 0.160 | 0.252 | 0.344 | 0.236 |
+| 3. ≥ 60 min of log within 1 GiB | | 244 MB | 244 MB | 244 MB | 244 MB | 244 MB | pass | pass |
+| 4. Read 60 minutes of log | ≤ 1 s | 0.44 s | 0.70 s | 0.33 s | 0.75 s | pass | pass | pass |
+| 5. Mean of B against `pg_stat_statements` | ≤ 20 % | 10.3 % | 9.1 % | 10.5 % | 9.8 % | pass | pass | pass |
 
 Median of phase medians of `client_ms` (logging off → on): 0.509 → 0.549, 0.806 → 0.895,
-0.533 → 0.607, 0.820 → 0.981, 0.779 → 1.031, 1.055 → 1.399 ms.
+0.533 → 0.607, 0.820 → 0.981, 0.779 → 1.031, 1.055 → 1.399, 0.661 → 0.898 ms.
 
 **Why the lab did not change the result as D-027 expected.** The lab's routers are network
 namespaces on one host: each hop adds about 0.005 ms (traceroute), so a DB call on the lab is still

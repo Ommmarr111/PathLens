@@ -209,8 +209,9 @@ services:
 
   # Demo load (NW-7 part 2, D-028, D-038): about 5 POST /checkout per second from client to checkout
   # (10.0.5.10), started with the lab. Runs in client's network namespace, so the requests cross
-  # L7, L2, L5 and each checkout call makes two DB calls across L5, L2, L3, L6. One request at a
-  # time, then LOAD_INTERVAL_S of pause (0.2 s: about 5 per second with ~1-5 ms per request).
+  # L7, L2, L5 and each checkout call makes two DB calls across L5, L2, L3, L6. A new request
+  # starts every LOAD_INTERVAL_S (0.2 s = 5 per second) without waiting for the previous one, so
+  # the rate stays 5 per second even when checkout slows down (a waiting loop measured 4.2 in CI).
   # Stop it with `docker compose stop client-load` (the BE-3 spike does).
   client-load:
     profiles: ["lab"]
@@ -226,7 +227,7 @@ services:
       - >-
         while true; do
         curl -s -o /dev/null -m 5 -X POST -H 'Content-Type: application/json'
-        -d '{"product_id": 1, "quantity": 1}' http://10.0.5.10:8080/checkout;
+        -d '{"product_id": 1, "quantity": 1}' http://10.0.5.10:8080/checkout &
         sleep "$$LOAD_INTERVAL_S";
         done
     depends_on:
