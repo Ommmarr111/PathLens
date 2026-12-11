@@ -11,8 +11,8 @@ on:
     paths:
       - .github/scripts/be3-spike.py
       - .github/workflows/be3-spike.yml
-      - ops/tracing/compose.checkout.yaml
-      - lab/compose.yaml
+      # Not on every lab or Compose change any more: each run is a measurement recorded in
+      # docs/be-3-server-ms.md (D-036). Run it by hand after a change that can affect it.
   workflow_dispatch:
 
 permissions:
@@ -49,7 +49,6 @@ jobs:
           sudo modprobe br_netfilter
           sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
 
-      # No load generator: the spike sends its own calls, one at a time.
       - name: Start the lab and the platform (statement logging off)
         run: $COMPOSE up -d --build
 
@@ -60,6 +59,10 @@ jobs:
             sleep 2
           done
           exit 1
+
+      # The spike sends its own calls, one at a time: the demo load must not run beside it (D-038).
+      - name: Stop the demo load
+        run: $COMPOSE stop client-load
 
       - name: The DB call crosses the routers (checkout to database)
         run: docker exec pathlens-checkout traceroute -n -w 1 -q 1 10.0.6.10

@@ -344,6 +344,10 @@ jobs:
           done
 
       # NW-3 "Done when": every host reaches every other host.
+      # The team's own check of a running lab against topology.yaml (NW-6, D-038), run here too.
+      - name: lab-check (interfaces, IPs, tbf, paths, iperf3 on every link)
+        run: bash lab/lab-check.sh
+
       - name: Every host reaches every other host
         run: |
           hosts="client:10.0.7.10 checkout:10.0.5.10 database:10.0.6.10 dns:10.0.4.10"
@@ -460,15 +464,17 @@ jobs:
       - name: Start everything (lab and platform)
         run: $COMPOSE up -d --build
 
-      # Stand-in for George's load generator (NW-7 part 2): about 5 POST /checkout per second (D-028).
-      - name: Load from client, about 5 requests per second
+      # The load generator starts with the lab (client-load, D-038): about 5 POST /checkout per second.
+      - name: Load from client is running, about 5 requests per second
         run: |
-          docker exec -d pathlens-client sh -c 'while true; do
-            curl -s -o /dev/null -X POST -H "Content-Type: application/json" \
-              -d "{\"product_id\": 1, \"quantity\": 1}" http://10.0.5.10:8080/checkout
-            sleep 0.2
-          done'
-          sleep 45
+          docker ps --filter name=pathlens-client-load --format '{{.Names}} {{.Status}}' | grep -q Up
+          before="$($COMPOSE exec -T database-app psql -U checkout -d checkout -Atc 'SELECT count(*) FROM orders;')"
+          sleep 30
+          after="$($COMPOSE exec -T database-app psql -U checkout -d checkout -Atc 'SELECT count(*) FROM orders;')"
+          rate="$(awk -v a="$before" -v b="$after" 'BEGIN { printf "%.1f", (b - a) / 30 }')"
+          echo "orders: $before -> $after in 30 s = $rate per second"
+          awk -v r="$rate" 'BEGIN { exit !(r >= 3.5 && r <= 6) }' || { echo "::error::load is $rate per second, expected about 5"; exit 1; }
+          sleep 15
 
       - name: The back-end returns real lab data (health, paths, link metrics, topology health, trace records)
         run: python3 -I .github/scripts/lab-backend-check.py
