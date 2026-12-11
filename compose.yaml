@@ -102,5 +102,24 @@ services:
     networks: [management]
     restart: unless-stopped
 
+  # BE-7 (D-039): the HTTP part of scripts/e2e/e2e.sh, on the management network, so the host needs no
+  # Python. Only with profile "e2e" and only through `run`: docker compose --profile lab --profile e2e run --rm e2e-check
+  e2e-check:
+    profiles: ["e2e"]
+    image: python:3.13-alpine
+    environment:
+      BACKEND_URL: http://backend:8080
+      UI_URL: http://frontend
+      PROMETHEUS_URL: http://prometheus:9090
+      GRAFANA_URL: http://grafana:3000
+      GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      AUTH_STUB_USERNAME: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
+      AUTH_STUB_PASSWORD: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
+    volumes:
+      - ./.github/scripts/lab-backend-check.py:/e2e/lab-backend-check.py:ro
+      - ./scripts/e2e/phase1_check.py:/e2e/phase1_check.py:ro
+    command: ["sh", "-c", "python -I /e2e/lab-backend-check.py && python -I /e2e/phase1_check.py"]
+    networks: [management]
+
 volumes:
   platform-db-data:

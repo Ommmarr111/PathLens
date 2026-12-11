@@ -1,0 +1,72 @@
+# NW-9 and V17 on the lab (D-038): one congestion run (iperf3 on L2) and one netem fault run (loss on
+# L3) with the demo load, checked through the back-end's topology health and captured from Grafana
+# (artifact "lab-runs": screenshots and runs.json, the ground truth of what was done when). Then V17.
+# A run of the demo, not a gate: it runs when its own files change, or by hand.
+name: Lab runs (congestion, fault, V17)
+
+on:
+  push:
+    branches: [omar]
+    paths:
+      - .github/scripts/lab-runs.py
+      - .github/workflows/lab-runs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runs:
+    name: Congestion and fault runs, Grafana screenshots, V17
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE: docker compose --env-file .env.example --profile lab -f compose.yaml -f ${{ github.workspace }}/.grafana-anonymous.yaml
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Passwords for this run only
+        run: |
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
+
+      # Only for this run: headless Chrome takes the screenshots without logging in.
+      - name: Grafana open to anonymous viewers (this run only)
+        run: |
+          cat > .grafana-anonymous.yaml <<'EOF'
+          services:
+            grafana:
+              environment:
+                GF_AUTH_ANONYMOUS_ENABLED: "true"
+                GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+          EOF
+
+      - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
+
+      - name: Start everything (lab, platform, demo load)
+        run: $COMPOSE up -d --build
+
+      - name: Congestion run, fault run, screenshots, V17
+        run: python3 -I .github/scripts/lab-runs.py "$RUNNER_TEMP/lab-runs"
+
+      - name: Keep the screenshots and runs.json
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-runs
+          path: ${{ runner.temp }}/lab-runs
+          if-no-files-found: ignore
+
+      - name: Service logs
+        if: failure()
+        run: $COMPOSE logs --no-color --tail 200
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v

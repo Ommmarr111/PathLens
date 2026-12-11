@@ -344,6 +344,10 @@ jobs:
           done
 
       # NW-3 "Done when": every host reaches every other host.
+      # The team's own check of a running lab against topology.yaml (NW-6, D-038), run here too.
+      - name: lab-check (interfaces, IPs, tbf, paths, iperf3 on every link)
+        run: bash lab/lab-check.sh
+
       - name: Every host reaches every other host
         run: |
           hosts="client:10.0.7.10 checkout:10.0.5.10 database:10.0.6.10 dns:10.0.4.10"
@@ -457,21 +461,12 @@ jobs:
           sudo modprobe br_netfilter
           sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
 
-      - name: Start everything (lab and platform)
-        run: $COMPOSE up -d --build
-
-      # Stand-in for George's load generator (NW-7 part 2): about 5 POST /checkout per second (D-028).
-      - name: Load from client, about 5 requests per second
-        run: |
-          docker exec -d pathlens-client sh -c 'while true; do
-            curl -s -o /dev/null -X POST -H "Content-Type: application/json" \
-              -d "{\"product_id\": 1, \"quantity\": 1}" http://10.0.5.10:8080/checkout
-            sleep 0.2
-          done'
-          sleep 45
-
-      - name: The back-end returns real lab data (health, paths, link metrics, topology health, trace records)
-        run: python3 -I .github/scripts/lab-backend-check.py
+      # BE-7 (D-039): the end-to-end script people run on their own machine, with the same demo command.
+      # Starts everything, lab-check with iperf3, the 5 req/s demo load, then the e2e-check container:
+      # the back-end on real lab data (items 4 to 6), Prometheus one-second metrics (item 3), the UI and
+      # login stub (item 7), Grafana (item 9). Everything stays up for the steps below.
+      - name: End-to-end test (scripts/e2e/e2e.sh)
+        run: bash scripts/e2e/e2e.sh
 
       # V7, V15 on the lab database, and its exporter scraped by Prometheus (D-037).
       - name: Lab database (PostgreSQL >= 15, pg_stat_statements) and postgres-exporter
@@ -498,15 +493,6 @@ jobs:
       # T-17b "Done when" (Baseline §10): a delay on L3 shows up in outside_db_ms, not in server_ms (B, D-036).
       - name: netem on L3 raises outside_db_ms, server_ms stays flat
         run: python3 -I .github/scripts/netem-outside-db-check.py
-
-      # Phase 1 item 7: the UI on the real back-end, through the front-end container (same origin).
-      - name: The UI is served and reaches the back-end through nginx
-        run: |
-          ui=http://localhost:4173
-          curl -sf "$ui/" | grep -q '<div id="root"'
-          curl -sf "$ui/topology" | grep -q '<div id="root"'   # client-side route
-          curl -sf "$ui/api/health" | python3 -c 'import sys, json; h = json.load(sys.stdin); print(h); sys.exit(h["status"] != "ok")'
-          curl -sf "$ui/api/links/metrics" | python3 -c 'import sys, json; print(len(json.load(sys.stdin)["links"]), "links through the UI origin")'
 
       - name: Prometheus targets
         if: always()

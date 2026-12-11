@@ -21,8 +21,11 @@ At start (D-032):
 - `checkout-app` and `database-app` (the real checkout and PostgreSQL) run in the network namespace of the nodes `checkout` and `database` and start once their routes are in place (D-034). checkout answers on `http://localhost:8081`.
 - node_exporter (with `--collector.qdisc`) and blackbox_exporter run in each router's network namespace; Prometheus scrapes them over `management`.
 - postgres_exporter runs in R3's namespace and reads the lab database (10.0.6.10) over L6; Prometheus scrapes it at `pathlens-r3:9187` (D-037).
+- `client-load` sends about 5 `POST /checkout` per second from `client` to checkout (D-028, D-038). `docker compose stop client-load` stops it; `LOAD_INTERVAL_S` in `.env` changes the rate (0.2 s = 5 per second).
 
 ## Checks
 
+- **`bash lab/lab-check.sh`** (NW-6), on the running lab: containers, interface names and IPs, tbf on both ends of every link, the traceroute path between every pair of hosts (expected hops worked out from `topology.yaml`), and iperf3 in both directions of every link (85 % to 105 % of `capacity_mbps`). Prints PASS or FAIL per check and `LAB OK` at the end. `--quick` skips iperf3. Works in Git Bash on Windows.
 - `python3 -m unittest discover -s scripts/tests`: `compose.yaml` interfaces, IPs, subnets and shaping rates against `topology.yaml`.
-- CI job "Lab network": starts the nodes, pings every host pair, checks both paths with traceroute, the tbf rates, iperf3 on L2 and L3, the qdisc metric, checkout's spans in Tempo, and the L2, L3, L6 counters under requests from `client`.
+- CI workflow "Lab runs" (NW-9, D-038): a congestion run (iperf3 on L2) and a netem fault run (10 % loss on L3) with the demo load; Grafana screenshots and the ground truth (`runs.json`) are in the run's artifact `lab-runs`.
+- CI job "Lab network": runs `lab-check.sh`, starts the nodes, pings every host pair, checks both paths with traceroute, the tbf rates, iperf3 on L2 and L3, the qdisc metric, checkout's spans in Tempo, and the L2, L3, L6 counters under requests from `client`.
