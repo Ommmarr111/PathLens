@@ -20,6 +20,7 @@ At start (D-032):
 - Every node runs `apply-tbf.sh` (rates from its `TBF` variable, equal to `capacity_mbps` in `topology.yaml` on both ends of each link) and `apply-routes.sh` (static routes; every host reaches every other host).
 - `checkout-app` and `database-app` (the real checkout and PostgreSQL) run in the network namespace of the nodes `checkout` and `database` and start once their routes are in place (D-034). checkout answers on `http://localhost:8081`.
 - node_exporter (with `--collector.qdisc`) and blackbox_exporter run in each router's network namespace; Prometheus scrapes them over `management`.
+- postgres_exporter runs in R3's namespace and reads the lab database (10.0.6.10) over L6; Prometheus scrapes it at `pathlens-r3:9187` (D-037).
 
 ## Checks
 

@@ -59,7 +59,7 @@ From PRs #17 (George), #20 and #21 (Ali), then fixed and measured in CI (D-032, 
 |---|---|---|---|
 | 1 | Load from `client` | NW-7, George | About 5 `POST /checkout` per second to `http://10.0.5.10:8080/checkout`, body `{"product_id": 1, "quantity": 1}` (D-028), started with the lab (profile `lab`). Above 11 per second, tell Omar. Example of one request: the CI step "Load from client raises the counters" |
 | 2 | V6 with the real load | George | CI already shows L2, L3, L6 counters rise for 100 requests (D-034); confirm with the 5 req/s load on the lab host |
-| 3 | postgres_exporter on the database host; V7 and V15 on the lab database | DO-6, Ali | V7 and V15 are about `database-app` (10.0.6.10), not `platform-db`. The exporter can join the database's namespace (`network_mode: "service:database"`, like the router exporters) and reach PostgreSQL on localhost |
+| 3 | ~~postgres_exporter; V7 and V15 on the lab database~~ **Done 2026-12-11** | DO-6, Ali | V7, V15 passed on `database-app` (Ali, PR #29). The exporter runs in R3's namespace (D-037), not the database's: the database is not on management, so Prometheus could not reach it there (the earlier advice in this row was wrong). CI checks both on the lab |
 | 4 | lab-check script: interface names, IPs, paths against `topology.yaml` | NW-6, George | CI already checks the Compose file and runs a ping matrix; NW-6 checks the running lab |
 | 5 | Disk growth per day against the 7-day retention | NW-8b, George | Write the number in `docs/verification.md` |
 | 6 | One netem fault run and one congestion run in Grafana | NW-9, George | Screenshots saved |

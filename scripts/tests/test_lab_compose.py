@@ -1,4 +1,3 @@
-
 """lab/compose.yaml against lab/topology.yaml (NW-3, NW-4). Run from the repository root:
 python3 -m unittest discover -s scripts/tests
 """
@@ -37,27 +36,23 @@ class LabCompose(unittest.TestCase):
                 self.assertEqual(attached["ipv4_address"], interface["ip"], interface["id"])
 
     def test_link_networks_match_the_topology_subnets(self):
-        external_links = {
-            link_id
-            for link_id, network in COMPOSE["networks"].items()
-            if network.get("external", False)
-        }
-
-        self.assertEqual(external_links, {"L6"})
-
         for link in TOPOLOGY["links"]:
             network = COMPOSE["networks"][link["id"]]
+            self.assertTrue(network["internal"], link["id"])
+            self.assertEqual(network["ipam"]["config"][0]["subnet"], link["subnet"], link["id"])
 
-            if link["id"] == "L6":
-                self.assertTrue(network["external"], link["id"])
-                self.assertEqual(network["name"], "topology_L6", link["id"])
-            else:
-                self.assertTrue(network["internal"], link["id"])
-                self.assertEqual(
-                    network["ipam"]["config"][0]["subnet"],
-                    link["subnet"],
-                    link["id"],
-                )
+    def test_no_network_is_external(self):
+        # A fresh `up` (CI, a teammate's laptop) must create every network itself.
+        for name, network in COMPOSE["networks"].items():
+            self.assertFalse(network.get("external", False), name)
+
+    def test_only_topology_nodes_are_on_link_networks(self):
+        # topology.yaml is fixed: no extra host on a lab link. Exporters and probes join a node's namespace.
+        nodes = {n["id"] for n in TOPOLOGY["nodes"]}
+        for name, service in SERVICES.items():
+            links = set(service.get("networks") or []) - {"management"}
+            if links:
+                self.assertIn(name, nodes, f"{name} is on {sorted(links)}")
 
     def test_both_ends_of_every_link_are_shaped_to_its_capacity(self):
         # Topology rule: capacity_mbps MUST equal the tbf rate on both ends of the link.
@@ -111,8 +106,9 @@ class LabCompose(unittest.TestCase):
     def test_postgres_exporter_connects_to_lab_database(self):
         exporter = SERVICES["postgres-exporter"]
 
-        self.assertIn("L6", exporter["networks"])
-        self.assertIn("management", exporter["networks"])
+        # In R3's namespace (D-037): R3 is on L6 next to the database, and on management for Prometheus.
+        self.assertEqual(exporter["network_mode"], "service:R3")
+        self.assertNotIn("networks", exporter)
 
         self.assertEqual(
             exporter["environment"]["DATA_SOURCE_URI"],
@@ -131,10 +127,9 @@ class LabCompose(unittest.TestCase):
         }
 
         self.assertIn("postgres-exporter", jobs)
-        self.assertIn(
-            "postgres-exporter:9187",
-            jobs["postgres-exporter"]["static_configs"][0]["targets"],
-        )
+        target = jobs["postgres-exporter"]["static_configs"][0]
+        self.assertEqual(target["targets"], ["pathlens-r3:9187"])
+        self.assertEqual(target["labels"], {"node": "database"})
 
 
 if __name__ == "__main__":
