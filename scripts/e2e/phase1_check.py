@@ -72,6 +72,9 @@ if any(m.startswith("item 3: cAdvisor") for m in failed):
         {"query": 'count by (name, id) (container_cpu_usage_seconds_total{job="cadvisor-fast"})'}))
     for series in json.loads(body)["data"]["result"][:15]:
         print("      cAdvisor series:", series["metric"])
+    for query in ('scrape_duration_seconds{job="cadvisor-fast"}', 'avg_over_time(up{job="cadvisor-fast"}[1m])',
+                  'scrape_samples_scraped{job="cadvisor-fast"}'):
+        print(f"      {query} = {promql(query)}")
 probes = promql('count(probe_success{job="blackbox-icmp"})')
 check(probes == 8, f"item 3: {probes} hop probes, expected 8")
 

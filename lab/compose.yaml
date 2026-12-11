@@ -266,6 +266,13 @@ services:
     image: gcr.io/cadvisor/cadvisor:v0.55.1
     container_name: pathlens-cadvisor
     restart: unless-stopped
+    # Only what PathLens reads (Metrics.md: container_cpu_usage_seconds_total,
+    # container_memory_working_set_bytes), only Docker containers, no Docker labels as Prometheus
+    # labels: a smaller /metrics, so the 1 s scrape (timeout 900 ms) finishes in time (D-039).
+    command:
+      - --docker_only=true
+      - --enable_metrics=cpu,memory
+      - --store_container_labels=false
     privileged: true
     devices:
       - /dev/kmsg
