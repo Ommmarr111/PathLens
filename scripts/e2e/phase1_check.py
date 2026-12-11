@@ -66,6 +66,12 @@ ONE_SECOND = {
 for name, series in ONE_SECOND.items():
     samples = promql(f"min(count_over_time({series}[20s]))")
     check(samples is not None and samples >= 16, f"item 3: {name} every second ({samples} samples in 20 s, at least 16)")
+if any(m.startswith("item 3: cAdvisor") for m in failed):
+    # V3: which container names cAdvisor reports on this machine.
+    _, body = request(f"{PROMETHEUS}/api/v1/query?" + urllib.parse.urlencode(
+        {"query": 'count by (name, id) (container_cpu_usage_seconds_total{job="cadvisor-fast"})'}))
+    for series in json.loads(body)["data"]["result"][:15]:
+        print("      cAdvisor series:", series["metric"])
 probes = promql('count(probe_success{job="blackbox-icmp"})')
 check(probes == 8, f"item 3: {probes} hop probes, expected 8")
 
