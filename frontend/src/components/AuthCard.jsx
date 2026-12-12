@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { Network, Route, ScrollText } from 'lucide-react'
 import Logo from './Logo.jsx'
 
-// three.js is loaded only with the pages that show the live background.
+// The live background is loaded only with the pages that show it.
 const LiveBackground = lazy(() => import('./LiveBackground.jsx'))
 
 const FEATURES = [

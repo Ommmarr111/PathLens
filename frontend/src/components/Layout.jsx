@@ -5,7 +5,7 @@ import DemoBanner from './DemoBanner.jsx'
 import Sidebar from './Sidebar.jsx'
 import TopBar from './TopBar.jsx'
 
-// three.js loads with the first dashboard page, not with the sign-in bundle.
+// The live background loads with the first dashboard page, not with the sign-in bundle.
 const LiveBackground = lazy(() => import('./LiveBackground.jsx'))
 
 // The dashboard frame. Pages come from the router (<Outlet />), or as children for the NotFound
@@ -21,9 +21,9 @@ export default function Layout({ children }) {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       {/* The live network behind every dashboard page. It lives here, not in a page, so it keeps
-          running across page changes. The colour glow shows while it loads and without WebGL. */}
+          running across page changes. The colour glow shows while it loads. */}
       <Suspense fallback={<div aria-hidden="true" className="bg-aurora pointer-events-none fixed inset-0 -z-10" />}>
-        <LiveBackground intensity={0.8} />
+        <LiveBackground subtle />
       </Suspense>
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">

@@ -91,8 +91,10 @@ Demo mode (FE-7): "Explore the demo" on the login page, or `?demo=1` in the addr
 then answered by `src/demo/demoAdapter.js` with the contract's example responses
 (`src/demo/examples.js`), and a banner on every page says so. The tour is in `src/demo/tour.js`.
 
-The live network background (`src/components/LiveBackground.jsx`, three.js) is mounted once by
-`Layout.jsx`, so it stays on every dashboard page, and by the sign-in pages.
+The live network background (`src/components/LiveBackground.jsx`, a 2D canvas) is mounted once by
+`Layout.jsx`, so it stays on every dashboard page, and by the sign-in pages. Built like Stockly's
+background: drifting colour blobs, and nodes that link up and carry pulses; nodes near the pointer are
+pulled towards it, light up and link to it. `subtle` (the dashboard) draws fewer, fainter nodes.
 
 ## Contract tests (FE-8)
 
