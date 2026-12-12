@@ -468,6 +468,19 @@ jobs:
       - name: End-to-end test (scripts/e2e/e2e.sh)
         run: bash scripts/e2e/e2e.sh
 
+      # FE-8 part 2 (D-041): Schemathesis against the real back-end on real lab data. Every operation
+      # of the contract except the x-phase2 placeholders (checked by e2e.sh): valid and invalid
+      # requests, every check (status codes, content types, response schemas, rejects bad input, no 5xx).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Contract tests against the real back-end (FE-8 part 2, Schemathesis)
+        run: |
+          pip install schemathesis==4.35.3
+          schemathesis run contracts/openapi.yaml --url http://localhost:8080 \
+            --checks all --exclude-tag phase2 --max-examples 20 --workers 1 --request-timeout 30
+
       # V7, V15 on the lab database, and its exporter scraped by Prometheus (D-037).
       - name: Lab database (PostgreSQL >= 15, pg_stat_statements) and postgres-exporter
         run: |
@@ -505,6 +518,44 @@ jobs:
       - name: Stop
         if: always()
         run: $COMPOSE down -v
+
+  # FE-8 part 1 (D-041): Schemathesis against the Prism mock of contracts/openapi.yaml. Prism answers
+  # with the contract's own examples, so this catches examples that do not match their schema and
+  # responses the contract does not declare. Only positive requests: the mock does not validate input
+  # the way the back-end does (part 2 in "Full stack on the lab" covers that).
+  contract-mock:
+    name: Contract tests against the mock (FE-8 part 1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Prism (front-end dev dependencies) and Schemathesis
+        run: |
+          (cd frontend && npm ci)
+          pip install schemathesis==4.35.3
+
+      - name: Start the Prism mock (npm run mock, port 4600)
+        run: |
+          (cd frontend && nohup npm run mock > /tmp/prism.log 2>&1 &)
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:4600/api/health > /dev/null && exit 0; sleep 1; done
+          cat /tmp/prism.log
+          exit 1
+
+      - name: Schemathesis against the mock
+        run: |
+          schemathesis run contracts/openapi.yaml --url http://127.0.0.1:4600 \
+            --phases examples,coverage,fuzzing --mode positive --max-examples 30 --workers 1 \
+            --checks response_schema_conformance,content_type_conformance,status_code_conformance,response_headers_conformance \
+            --exclude-tag phase2
 
   compose:
     name: docker compose config
