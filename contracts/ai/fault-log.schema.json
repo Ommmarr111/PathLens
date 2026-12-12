@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pathlens.local/contracts/ai/fault-log.schema.json",
+  "title": "PathLens fault log (ground truth) v1.0",
+  "description": "fault_log.json: one entry per injected fault, appended by the fault runner (Proposal §8.4, Baseline §4.7). The ground truth of the evaluation. The analyzers never read it; only the evaluation does. scripts/ai_contracts.py checks every run against the scenario catalogue and topology.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "catalogue_version", "runs"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "catalogue_version": { "type": "string", "description": "catalogue_version of the scenario catalogue the runs were taken from." },
+    "runs": {
+      "type": "array",
+      "description": "In the order the runs started. Runs never overlap.",
+      "items": { "$ref": "#/$defs/Run" }
+    }
+  },
+  "$defs": {
+    "Timestamp": { "type": "string", "format": "date-time", "pattern": "Z$", "description": "ISO-8601 UTC, as in /contracts/openapi.yaml." },
+    "NodeId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+    "LinkId": { "type": "string", "pattern": "^L[0-9]+$" },
+    "InterfaceId": { "type": "string", "pattern": "^[A-Za-z0-9._-]+:[A-Za-z0-9._-]+$" },
+    "Run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "scenario_id", "repeat", "fault_no", "fault_type", "variant", "layer", "target", "target_link", "parameters", "start", "end", "status", "commands"],
+      "properties": {
+        "run_id": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" },
+        "scenario_id": { "type": "string", "description": "A scenario of the catalogue." },
+        "repeat": { "type": "integer", "minimum": 1, "description": "1 for the first run of this scenario, 2 for the second ..." },
+        "fault_no": { "type": "integer", "minimum": 1, "description": "Proposal §8.4 number, copied from the catalogue." },
+        "fault_type": { "type": "string" },
+        "variant": { "type": "string" },
+        "layer": { "type": "string", "enum": ["application", "database", "dns", "network"] },
+        "target": { "type": "string", "description": "Interface ID for network faults (e.g. R1:eth1), node ID otherwise." },
+        "target_link": { "description": "The link of the target interface for network faults (e.g. L3); null otherwise." },
+        "parameters": { "type": "object", "additionalProperties": { "type": "number" } },
+        "start": { "$ref": "#/$defs/Timestamp", "description": "When the first inject command was started." },
+        "end": { "$ref": "#/$defs/Timestamp", "description": "When the fault was removed: the last undo command finished, or the fault stopped by itself." },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "aborted"],
+          "description": "aborted: an inject or undo command failed or the run was stopped early. Aborted runs are kept but not scored."
+        },
+        "commands": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["inject", "undo"],
+          "description": "The commands as actually run, placeholders filled.",
+          "properties": {
+            "inject": { "type": "array", "items": { "type": "string" } },
+            "undo": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "notes": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "layer": { "const": "network" } } },
+          "then": { "properties": { "target": { "$ref": "#/$defs/InterfaceId" }, "target_link": { "$ref": "#/$defs/LinkId" } } },
+          "else": { "properties": { "target": { "$ref": "#/$defs/NodeId" }, "target_link": { "type": "null" } } }
+        }
+      ]
+    }
+  }
+}
