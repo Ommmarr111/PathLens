@@ -71,7 +71,9 @@ demo_load() {
 
 if [ "$FRESH" = 1 ]; then
   echo "===== --fresh: removing every container and volume of this project first"
-  $COMPOSE down -v
+  # Also the no-lab profile: its containers survive a `down` with --profile lab only, and then fail
+  # step 1 (found on the first lab-host run, docs/team-handoff.md).
+  $COMPOSE --profile no-lab down -v
 fi
 step "1. Lab and platform start with one command (item 1)" services_up
 step "2. lab-check: interfaces, IPs, tbf, paths$([ -z "$QUICK" ] && echo ', iperf3') (item 2)" bash lab/lab-check.sh $QUICK
