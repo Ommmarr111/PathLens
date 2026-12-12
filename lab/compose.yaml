@@ -178,7 +178,7 @@ services:
       - -c
       - log_parameter_max_length=0        # no parameter values in the log: smaller, and no order data
       - -c
-      - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:--1}
+      - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:-0}
     environment:
       POSTGRES_DB: checkout
       POSTGRES_USER: checkout
@@ -207,6 +207,35 @@ services:
     networks:
       L7: {interface_name: eth0, ipv4_address: 10.0.7.10}
 
+  # Demo load (NW-7 part 2, D-028, D-038): about 5 POST /checkout per second from client to checkout
+  # (10.0.5.10), started with the lab. Runs in client's network namespace, so the requests cross
+  # L7, L2, L5 and each checkout call makes two DB calls across L5, L2, L3, L6. A new request
+  # starts every LOAD_INTERVAL_S (0.2 s = 5 per second) without waiting for the previous one, so
+  # the rate stays 5 per second even when checkout slows down (a waiting loop measured 4.2 in CI).
+  # Stop it with `docker compose stop client-load` (the BE-3 spike does).
+  client-load:
+    profiles: ["lab"]
+    image: nicolaka/netshoot:v0.17
+    container_name: pathlens-client-load
+    network_mode: "service:client"
+    restart: unless-stopped
+    environment:
+      LOAD_INTERVAL_S: ${LOAD_INTERVAL_S:-0.2}
+    command:
+      - sh
+      - -c
+      - >-
+        while true; do
+        curl -s -o /dev/null -m 5 -X POST -H 'Content-Type: application/json'
+        -d '{"product_id": 1, "quantity": 1}' http://10.0.5.10:8080/checkout &
+        sleep "$$LOAD_INTERVAL_S";
+        done
+    depends_on:
+      client:
+        condition: service_healthy
+      checkout-app:
+        condition: service_healthy
+
   dns:
     <<: *lab-node
     container_name: pathlens-dns
@@ -234,9 +263,21 @@ services:
 
   cadvisor:
     profiles: ["lab"]
-    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
     container_name: pathlens-cadvisor
     restart: unless-stopped
+    # Only what PathLens reads (Metrics.md: container_cpu_usage_seconds_total,
+    # container_memory_working_set_bytes), only Docker containers, no Docker labels as Prometheus
+    # labels. Housekeeping (when cAdvisor reads a container's stats) every 500 ms and not dynamic:
+    # with 1 s it refreshed every 1 to 2 s (12 to 13 new samples in 20 s on the GitHub runner, also
+    # with dynamic housekeeping off), so the 1 s scrape repeated old values (Execution Plan §1
+    # item 3, D-039).
+    command:
+      - --docker_only=true
+      - --enable_metrics=cpu,memory
+      - --store_container_labels=false
+      - --housekeeping_interval=500ms
+      - --allow_dynamic_housekeeping=false
     privileged: true
     devices:
       - /dev/kmsg
@@ -280,6 +321,26 @@ services:
     container_name: pathlens-blackbox-r3
     network_mode: "service:R3"
 
+  # Database metrics (DO-6, V7, V15; D-037). Runs in R3's network namespace, like node-exporter-r3
+  # and blackbox-r3: R3 is on L6 next to the database (10.0.6.10) and on management, where Prometheus
+  # scrapes it (pathlens-r3:9187). No extra host on a lab link. The database is not on management,
+  # so the exporter cannot live in its namespace. Logs in as checkout, the image's superuser (lab only).
+  postgres-exporter:
+    profiles: ["lab"]
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+    container_name: pathlens-postgres-exporter
+    network_mode: "service:R3"
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: "10.0.6.10:5432/checkout?sslmode=disable"
+      DATA_SOURCE_USER: checkout
+      DATA_SOURCE_PASS: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
+    depends_on:
+      R3:
+        condition: service_healthy
+      database-app:
+        condition: service_healthy
+
 networks:
   L2: {name: topology_L2, internal: true, ipam: {config: [{subnet: 10.0.2.0/24, gateway: 10.0.2.254}]}}
   L3: {name: topology_L3, internal: true, ipam: {config: [{subnet: 10.0.3.0/24, gateway: 10.0.3.254}]}}
@@ -287,3 +348,4 @@ networks:
   L5: {name: topology_L5, internal: true, ipam: {config: [{subnet: 10.0.5.0/24, gateway: 10.0.5.254}]}}
   L6: {name: topology_L6, internal: true, ipam: {config: [{subnet: 10.0.6.0/24, gateway: 10.0.6.254}]}}
   L7: {name: topology_L7, internal: true, ipam: {config: [{subnet: 10.0.7.0/24, gateway: 10.0.7.254}]}}
+

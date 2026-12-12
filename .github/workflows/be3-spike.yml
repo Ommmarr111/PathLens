@@ -1,6 +1,8 @@
-# BE-3 spike (Baseline §7.3): measures option B (server_ms from PostgreSQL's JSON log) on the no-lab
-# Compose and prints the numbers for /docs/be-3-server-ms.md. A measurement, not a test: it fails
-# only when the run itself breaks. Runs when the spike script changes, or by hand.
+# BE-3 spike (Baseline §7.3): measures option B (server_ms from PostgreSQL's JSON log) and prints the
+# numbers for /docs/be-3-server-ms.md. A measurement, not a test: it fails only when the run itself
+# breaks. Runs when the spike script changes, or by hand.
+# Since D-034 it runs on the lab (checkout-app and database-app in the lab, so every DB call crosses
+# R2, R1 and R3), as D-027 asks. The first run, without the lab, is run 47389584471.
 name: BE-3 spike
 
 on:
@@ -9,7 +11,8 @@ on:
     paths:
       - .github/scripts/be3-spike.py
       - .github/workflows/be3-spike.yml
-      - ops/tracing/compose.checkout.yaml
+      # Not on every lab or Compose change any more: each run is a measurement recorded in
+      # docs/be-3-server-ms.md (D-036). Run it by hand after a change that can affect it.
   workflow_dispatch:
 
 permissions:
@@ -17,14 +20,16 @@ permissions:
 
 jobs:
   spike:
-    name: BE-3 spike (S1 to S6)
+    name: BE-3 spike on the lab (S1 to S6)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      COMPOSE: docker compose --env-file .env.example --profile no-lab
-      PROMETHEUS_URL: http://prometheus.invalid
+      COMPOSE: docker compose --env-file .env.example --profile lab
       DEMO_DB_LOG_MIN_DURATION_MS: '-1'
-      # Assumptions until the team fixes them (docs/be-3-server-ms.md): demo load and log disk budget.
+      # The demo database on the lab (D-034). checkout is reached on the checkout node's port 8081.
+      DB_SERVICE: database-app
+      CHECKOUT_URL: http://localhost:8081
+      # Demo load and log disk budget (D-028).
       DEMO_LOAD_RPS: '5'
       DISK_BUDGET_MB: '1024'
     steps:
@@ -38,7 +43,13 @@ jobs:
             echo "$name=$password" >> "$GITHUB_ENV"
           done
 
-      - name: Start the no-lab Compose (statement logging off)
+      # As in CI's lab jobs: with br_netfilter on, lab-firewall's rule is needed (D-033).
+      - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
+
+      - name: Start the lab and the platform (statement logging off)
         run: $COMPOSE up -d --build
 
       - name: Wait for checkout and Tempo
@@ -48,6 +59,13 @@ jobs:
             sleep 2
           done
           exit 1
+
+      # The spike sends its own calls, one at a time: the demo load must not run beside it (D-038).
+      - name: Stop the demo load
+        run: $COMPOSE stop client-load
+
+      - name: The DB call crosses the routers (checkout to database)
+        run: docker exec pathlens-checkout traceroute -n -w 1 -q 1 10.0.6.10
 
       - name: Run the spike
         run: python3 -I .github/scripts/be3-spike.py "$RUNNER_TEMP/be3"

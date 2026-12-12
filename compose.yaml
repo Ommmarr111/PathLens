@@ -56,10 +56,12 @@ services:
       Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:?set CORS_ALLOWED_ORIGIN in .env}
       Auth__Stub__Username: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
       Auth__Stub__Password: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
-      # The demo database's JSON log, for B (T-17b, only if BE-3 passes). Source stays "estimated".
+      # server_ms from the demo database's JSON log: B (pg_log), D-036. "estimated" switches to C.
+      # B needs statement logging on in the demo database (DEMO_DB_LOG_MIN_DURATION_MS=0).
+      ServerTime__Source: ${SERVER_TIME_SOURCE:-pg_log}
       ServerTime__PgLog__Directory: /pg-log
     volumes:
-      # DO-6: read-only. Filled by the no-lab demo database (ops/tracing/compose.checkout.yaml).
+      # DO-6: read-only. Filled by the demo database (database-nolab, or database-app on the lab).
       - demo-db-log:/pg-log:ro
     depends_on:
       platform-db:
@@ -99,6 +101,25 @@ services:
       - "${GRAFANA_PORT:-3000}:3000"
     networks: [management]
     restart: unless-stopped
+
+  # BE-7 (D-039): the HTTP part of scripts/e2e/e2e.sh, on the management network, so the host needs no
+  # Python. Only with profile "e2e" and only through `run`: docker compose --profile lab --profile e2e run --rm e2e-check
+  e2e-check:
+    profiles: ["e2e"]
+    image: python:3.13-alpine
+    environment:
+      BACKEND_URL: http://backend:8080
+      UI_URL: http://frontend
+      PROMETHEUS_URL: http://prometheus:9090
+      GRAFANA_URL: http://grafana:3000
+      GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      AUTH_STUB_USERNAME: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
+      AUTH_STUB_PASSWORD: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
+    volumes:
+      - ./.github/scripts/lab-backend-check.py:/e2e/lab-backend-check.py:ro
+      - ./scripts/e2e/phase1_check.py:/e2e/phase1_check.py:ro
+    command: ["sh", "-c", "python -I /e2e/lab-backend-check.py && python -I /e2e/phase1_check.py"]
+    networks: [management]
 
 volumes:
   platform-db-data:

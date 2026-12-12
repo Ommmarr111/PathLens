@@ -52,6 +52,15 @@ public class TimingValidatorTests
         Assert.Null(result.ServerMs);
     }
 
+    [Fact]
+    public void Validate_EntryThatIsNotOneStatement_ReturnsAmbiguous()
+    {
+        // Check 2: one entry, but its log lines were not exactly one statement (D-027).
+        var entry = Entry(2, 6, 4) with { IsOneStatement = false };
+
+        Assert.Equal(ServerMsStatus.Ambiguous, TimingValidator.Validate(Span, [entry], Precision).Status);
+    }
+
     [Theory]
     [InlineData(-1.5, 4, 2)]   // starts before the span, beyond the precision
     [InlineData(5, 11.5, 2)]   // ends after the span, beyond the precision

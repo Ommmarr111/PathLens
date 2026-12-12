@@ -1,6 +1,6 @@
 # PathLens CI (Execution Plan DO-2): .NET build and test, Docker images, the trace flow
 # (DO-4), the platform database scripts (BE-A3), yamllint on topology.yaml, docker compose
-# config, front-end lint and build, API contract tests (FE-8).
+# config, front-end lint and build.
 # Jobs for parts that do not exist yet (/compose.yaml, /frontend) pass with a notice
 # until those parts are added.
 name: CI
@@ -103,8 +103,7 @@ jobs:
       # The top-level Compose (DO-9) with checkout and its database, as without the lab. No Prometheus here.
       COMPOSE: docker compose --env-file .env.example --profile no-lab
       PROMETHEUS_URL: http://prometheus.invalid
-      # Log every statement in the demo database's JSON log, so the DO-6 check can read one (BE-3 S2 setting).
-      DEMO_DB_LOG_MIN_DURATION_MS: '0'
+      # Statement logging is on by default (D-036): the DO-6 check reads it, and the back-end uses it for B.
     steps:
       - uses: actions/checkout@v4
 
@@ -345,6 +344,10 @@ jobs:
           done
 
       # NW-3 "Done when": every host reaches every other host.
+      # The team's own check of a running lab against topology.yaml (NW-6, D-038), run here too.
+      - name: lab-check (interfaces, IPs, tbf, paths, iperf3 on every link)
+        run: bash lab/lab-check.sh
+
       - name: Every host reaches every other host
         run: |
           hosts="client:10.0.7.10 checkout:10.0.5.10 database:10.0.6.10 dns:10.0.4.10"
@@ -458,41 +461,56 @@ jobs:
           sudo modprobe br_netfilter
           sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
 
-      - name: Start everything (lab and platform)
-        run: $COMPOSE up -d --build
+      # BE-7 (D-039): the end-to-end script people run on their own machine, with the same demo command.
+      # Starts everything, lab-check with iperf3, the 5 req/s demo load, then the e2e-check container:
+      # the back-end on real lab data (items 4 to 6), Prometheus one-second metrics (item 3), the UI and
+      # login stub (item 7), Grafana (item 9). Everything stays up for the steps below.
+      - name: End-to-end test (scripts/e2e/e2e.sh)
+        run: bash scripts/e2e/e2e.sh
 
-      # Stand-in for George's load generator (NW-7 part 2): about 5 POST /checkout per second (D-028).
-      - name: Load from client, about 5 requests per second
+      # V7, V15 on the lab database, and its exporter scraped by Prometheus (D-037).
+      - name: Lab database (PostgreSQL >= 15, pg_stat_statements) and postgres-exporter
         run: |
-          docker exec -d pathlens-client sh -c 'while true; do
-            curl -s -o /dev/null -X POST -H "Content-Type: application/json" \
-              -d "{\"product_id\": 1, \"quantity\": 1}" http://10.0.5.10:8080/checkout
-            sleep 0.2
-          done'
-          sleep 45
+          sql() { $COMPOSE exec -T database-app psql -U checkout -d checkout -Atc "$1"; }
+          version="$(sql "SHOW server_version_num;")"
+          libs="$(sql "SHOW shared_preload_libraries;")"
+          ext="$(sql "SELECT extversion FROM pg_extension WHERE extname = 'pg_stat_statements';")"
+          calls="$(sql "SELECT coalesce(sum(calls), 0) FROM pg_stat_statements WHERE query ILIKE '%orders%';")"
+          echo "server_version_num=$version shared_preload_libraries=$libs pg_stat_statements=$ext calls_on_orders=$calls"
+          [ "$version" -ge 150000 ] || { echo "::error::PostgreSQL $version is older than 15"; exit 1; }
+          [[ "$libs" == *pg_stat_statements* ]] || { echo "::error::pg_stat_statements is not preloaded"; exit 1; }
+          [ -n "$ext" ] || { echo "::error::extension pg_stat_statements is not installed"; exit 1; }
+          [ "$calls" -gt 0 ] || { echo "::error::pg_stat_statements counted no checkout calls"; exit 1; }
+          for _ in $(seq 1 30); do
+            up="$(curl -s 'http://localhost:9090/api/v1/query' --data-urlencode 'query=up{job="postgres-exporter"}' | jq -r '.data.result[0].value[1] // empty')"
+            pg="$(curl -s 'http://localhost:9090/api/v1/query' --data-urlencode 'query=pg_up{job="postgres-exporter"}' | jq -r '.data.result[0].value[1] // empty')"
+            [ "$up" = 1 ] && [ "$pg" = 1 ] && { echo "postgres-exporter: up=1, pg_up=1"; exit 0; }
+            sleep 2
+          done
+          echo "::error::postgres-exporter not scraped or not connected (up=$up, pg_up=$pg)"
+          exit 1
 
-      - name: The back-end returns real lab data (health, paths, link metrics, topology health, trace records)
-        run: python3 -I .github/scripts/lab-backend-check.py
+      # T-17b "Done when" (Baseline §10): a delay on L3 shows up in outside_db_ms, not in server_ms (B, D-036).
+      - name: netem on L3 raises outside_db_ms, server_ms stays flat
+        run: python3 -I .github/scripts/netem-outside-db-check.py
 
-      # Phase 1 item 7: the UI on the real back-end, through the front-end container (same origin).
-      - name: The UI is served and reaches the back-end through nginx
-        run: |
-          ui=http://localhost:4173
-          curl -sf "$ui/" | grep -q '<div id="root"'
-          curl -sf "$ui/topology" | grep -q '<div id="root"'   # client-side route
-          curl -sf "$ui/api/health" | python3 -c 'import sys, json; h = json.load(sys.stdin); print(h); sys.exit(h["status"] != "ok")'
-          curl -sf "$ui/api/links/metrics" | python3 -c 'import sys, json; print(len(json.load(sys.stdin)["links"]), "links through the UI origin")'
-
-      # FE-8 part 2: every operation against the contract, on real lab data. Known mismatches,
-      # already reported, are in frontend/contract-tests/baseline.json; anything new fails.
+      # FE-8 part 2 (D-041), after the netem check, so its load does not shift that check's medians: Schemathesis against the real back-end on real lab data. Every operation
+      # of the contract except the x-phase2 placeholders (checked by e2e.sh) and getLinkMetricsRange
+      # (FE-5, nice-to-have, not built): valid and invalid requests, every check except
+      # positive_data_acceptance, because the contract's rules across parameters (from differs from
+      # to, end after start) cannot be written in OpenAPI 3.0, so a request can match the schema and
+      # still be a documented 400.
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Contract tests against the real back-end (FE-8 part 2)
+      - name: Contract tests against the real back-end (FE-8 part 2, Schemathesis)
         run: |
-          pip install -r frontend/contract-tests/requirements.txt
-          bash frontend/contract-tests/run.sh backend http://localhost:8080
+          pip install schemathesis==4.35.3
+          schemathesis run contracts/openapi.yaml --url http://localhost:8080 \
+            --checks all --exclude-checks positive_data_acceptance \
+            --exclude-tag phase2 --exclude-operation-id getLinkMetricsRange \
+            --max-examples 20 --workers 1 --request-timeout 30
 
       - name: Prometheus targets
         if: always()
@@ -505,6 +523,44 @@ jobs:
       - name: Stop
         if: always()
         run: $COMPOSE down -v
+
+  # FE-8 part 1 (D-041): Schemathesis against the Prism mock of contracts/openapi.yaml. Prism answers
+  # with the contract's own examples, so this catches examples that do not match their schema and
+  # responses the contract does not declare. Only positive requests: the mock does not validate input
+  # the way the back-end does (part 2 in "Full stack on the lab" covers that).
+  contract-mock:
+    name: Contract tests against the mock (FE-8 part 1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Prism (front-end dev dependencies) and Schemathesis
+        run: |
+          (cd frontend && npm ci)
+          pip install schemathesis==4.35.3
+
+      - name: Start the Prism mock (npm run mock, port 4600)
+        run: |
+          (cd frontend && nohup npm run mock > /tmp/prism.log 2>&1 &)
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:4600/api/health > /dev/null && exit 0; sleep 1; done
+          cat /tmp/prism.log
+          exit 1
+
+      - name: Schemathesis against the mock
+        run: |
+          schemathesis run contracts/openapi.yaml --url http://127.0.0.1:4600 \
+            --phases examples,coverage,fuzzing --mode positive --max-examples 30 --workers 1 \
+            --checks response_schema_conformance,content_type_conformance,status_code_conformance,response_headers_conformance \
+            --exclude-tag phase2
 
   compose:
     name: docker compose config
@@ -563,43 +619,3 @@ jobs:
       - if: steps.check.outputs.present == 'true'
         name: Build
         run: npm run build
-
-  contract-mock:
-    name: Contract tests on the Prism mock (FE-8 part 1)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install
-        run: |
-          npm ci
-          pip install -r contract-tests/requirements.txt
-
-      - name: Start the Prism mock
-        run: |
-          npm run mock > prism.log 2>&1 &
-          for i in $(seq 1 60); do
-            curl -sf -o /dev/null http://127.0.0.1:4600/api/health && exit 0
-            sleep 1
-          done
-          cat prism.log
-          exit 1
-
-      - name: Contract tests
-        run: bash contract-tests/run.sh mock
-
-      - name: Prism log
-        if: failure()
-        run: cat prism.log

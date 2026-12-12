@@ -1,0 +1,114 @@
+"""BE-7 / FE-7: the Phase 1 items that the back-end check does not cover (Execution Plan §1).
+
+Runs in the e2e-check container on the management network (compose.yaml, profile "e2e"), after
+lab-backend-check.py has checked items 4, 5 and 6. Checks:
+  item 3  Prometheus: every target up; interface counters, qdisc drops, cAdvisor CPU and memory,
+          and the 8 hop probes arrive every second (counted samples, not the config file)
+  item 7  the UI is served, reaches the back-end through nginx, the login stub accepts the fixed user
+          and rejects a wrong password, the Phase 2 placeholders answer 501 (x-phase2)
+  item 9  Grafana is up with the Prometheus data source and the links dashboard
+Prints PASS or FAIL for each check. Exit code 0 only if everything passes.
+"""
+import base64
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+UI = os.environ.get("UI_URL", "http://frontend")
+PROMETHEUS = os.environ.get("PROMETHEUS_URL", "http://prometheus:9090")
+GRAFANA = os.environ.get("GRAFANA_URL", "http://grafana:3000")
+failed = []
+
+
+def request(url, data=None, headers=None):
+    req = urllib.request.Request(url, data=data, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status, resp.read().decode()
+    except urllib.error.HTTPError as err:
+        return err.code, err.read().decode()
+
+
+def check(ok, message):
+    print(("PASS  " if ok else "FAIL  ") + message)
+    if not ok:
+        failed.append(message)
+
+
+def promql(query):
+    status, body = request(f"{PROMETHEUS}/api/v1/query?" + urllib.parse.urlencode({"query": query}))
+    result = json.loads(body)["data"]["result"] if status == 200 else []
+    return float(result[0]["value"][1]) if result else None
+
+
+# ----- item 3: Prometheus, one-second metrics
+for _ in range(30):
+    _, body = request(f"{PROMETHEUS}/api/v1/targets")
+    targets = json.loads(body)["data"]["activeTargets"]
+    if targets and all(t["health"] == "up" for t in targets):
+        break
+    time.sleep(2)
+down = [f"{t['labels']['job']} {t['scrapeUrl']}" for t in targets if t["health"] != "up"]
+check(targets and not down, f"item 3: {len(targets)} Prometheus targets, down: {down or 'none'}")
+
+# 20 s window: a series scraped every second has about 20 samples, one scraped every 15 s has 1 or 2.
+ONE_SECOND = {
+    "interface counters": 'node_network_transmit_bytes_total{job="node-exporter-fast"}',
+    "qdisc drops": 'node_qdisc_drops_total{job="node-exporter-fast"}',
+    "cAdvisor CPU": 'container_cpu_usage_seconds_total{job="cadvisor-fast", name=~"pathlens-r[123]"}',
+    "cAdvisor memory": 'container_memory_working_set_bytes{job="cadvisor-fast", name=~"pathlens-r[123]"}',
+    "hop probes": 'probe_success{job="blackbox-icmp"}',
+}
+for name, series in ONE_SECOND.items():
+    samples = promql(f"min(count_over_time({series}[20s]))")
+    check(samples is not None and samples >= 16, f"item 3: {name} every second ({samples} samples in 20 s, at least 16)")
+if any(m.startswith("item 3: cAdvisor") for m in failed):
+    # V3: which container names cAdvisor reports on this machine.
+    _, body = request(f"{PROMETHEUS}/api/v1/query?" + urllib.parse.urlencode(
+        {"query": 'count by (name, id) (container_cpu_usage_seconds_total{job="cadvisor-fast"})'}))
+    for series in json.loads(body)["data"]["result"][:15]:
+        print("      cAdvisor series:", series["metric"])
+    for query in ('scrape_duration_seconds{job="cadvisor-fast"}', 'avg_over_time(up{job="cadvisor-fast"}[1m])',
+                  'scrape_samples_scraped{job="cadvisor-fast"}'):
+        print(f"      {query} = {promql(query)}")
+probes = promql('count(probe_success{job="blackbox-icmp"})')
+check(probes == 8, f"item 3: {probes} hop probes, expected 8")
+
+# ----- item 7: the UI on the real back-end and the login stub
+for page in ("/", "/overview", "/topology", "/traces"):
+    status, body = request(UI + page)
+    check(status == 200 and '<div id="root"' in body, f"item 7: UI page {page} ({status})")
+status, body = request(UI + "/api/health")
+check(status == 200 and json.loads(body)["status"] == "ok", f"item 7: /api/health through the UI origin ({status})")
+
+login = lambda password: request(
+    UI + "/api/auth/login",
+    json.dumps({"username": os.environ["AUTH_STUB_USERNAME"], "password": password}).encode(),
+    {"Content-Type": "application/json"},
+)
+status, body = login(os.environ["AUTH_STUB_PASSWORD"])
+check(status == 200 and json.loads(body)["token_type"] == "stub", f"item 7: login stub accepts the fixed user ({status})")
+status, _ = login(os.environ["AUTH_STUB_PASSWORD"] + "-wrong")
+check(status == 401, f"item 7: login stub rejects a wrong password ({status})")
+
+for method, path in (("GET", "/api/incidents"), ("GET", "/api/uptime"), ("GET", "/api/mttr"),
+                     ("GET", "/api/sla/reports"), ("POST", "/api/analysis")):
+    status, body = request(UI + path, b"" if method == "POST" else None)
+    check(status == 501 and json.loads(body).get("code") == "internal_error",
+          f"item 7: Phase 2 placeholder {method} {path} answers 501 ({status}, D-040)")
+
+# ----- item 9: Grafana with the links dashboard (the fault and congestion runs are watched here)
+auth = {"Authorization": "Basic " + base64.b64encode(f"admin:{os.environ['GRAFANA_ADMIN_PASSWORD']}".encode()).decode()}
+status, body = request(f"{GRAFANA}/api/health")
+check(status == 200 and json.loads(body).get("database") == "ok", f"item 9: Grafana is up ({status})")
+status, body = request(f"{GRAFANA}/api/datasources/uid/prometheus", headers=auth)
+check(status == 200 and json.loads(body).get("type") == "prometheus", f"item 9: Grafana data source prometheus ({status})")
+status, body = request(f"{GRAFANA}/api/dashboards/uid/pathlens-links", headers=auth)
+check(status == 200, f"item 9: Grafana dashboard pathlens-links ({status})")
+
+print(f"\n{len(failed)} failed" if failed else "\nAll checks passed.")
+sys.exit(1 if failed else 0)

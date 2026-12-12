@@ -143,3 +143,11 @@ scrape_configs:
       - source_labels: [__name__]
         regex: "container_cpu_usage_seconds_total|container_memory_working_set_bytes"
         action: drop
+
+  # PostgreSQL exporter (D-037): metrics of the lab database, from R3's namespace (see lab/compose.yaml).
+  - job_name: "postgres-exporter"
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["pathlens-r3:9187"]
+        labels:
+          node: database

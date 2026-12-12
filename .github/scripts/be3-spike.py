@@ -1,6 +1,6 @@
 """BE-3 spike: can server_ms come from PostgreSQL's JSON log (option B)? (Baseline §7.3)
 
-Runs on the no-lab Compose (checkout, its demo database, Collector, Tempo, back-end), already up
+Runs on the Compose (checkout, its demo database, Collector, Tempo, back-end; on the lab since D-034), already up
 with statement logging off. Phases, each a fresh demo database and 100 POST /checkout calls
 after a warm-up, alternating so that drift on the runner cancels out:
 
@@ -15,7 +15,7 @@ of B against the pg_stat_statements mean). Prints a summary and writes all numbe
 criterion: the numbers decide, in /docs/be-3-server-ms.md.
 
 Usage:   python3 -I be3-spike.py <output folder>
-Env:     COMPOSE (docker compose command with --profile no-lab), TEMPO_URL, CHECKOUT_URL, DB_SERVICE,
+Env:     COMPOSE (docker compose command with --profile lab or no-lab), TEMPO_URL, CHECKOUT_URL, DB_SERVICE,
          DEMO_LOAD_RPS (assumed demo load, checkout requests per second),
          DISK_BUDGET_MB (assumed budget for the log volume)
 """
@@ -38,7 +38,7 @@ from datetime import datetime, timezone
 COMPOSE = shlex.split(os.environ["COMPOSE"])
 TEMPO = os.environ.get("TEMPO_URL", "http://localhost:3200")
 CHECKOUT = os.environ.get("CHECKOUT_URL", "http://localhost:8081")
-# Compose service of the demo database: database-nolab without the lab, database on the lab (D-031).
+# Compose service of the demo database: database-nolab without the lab, database-app on the lab (D-034).
 DB_SERVICE = os.environ.get("DB_SERVICE", "database-nolab")
 DEMO_LOAD_RPS = float(os.environ.get("DEMO_LOAD_RPS", "5"))
 DISK_BUDGET_MB = float(os.environ.get("DISK_BUDGET_MB", "1024"))
@@ -340,7 +340,10 @@ def main():
         "S2_phase_medians_client_ms": [p["median_client_ms"] for p in on],
         "S1_median_of_medians": baseline, "S2_median_of_medians": with_logging,
         "S1_pooled_median": pooled_off, "S2_pooled_median": pooled_on,
+        # Criterion 2 (Baseline §7.3): at most 10 %. Not met reliably on the lab; B is used anyway as a
+        # documented deviation (D-036). The absolute overhead is reported too.
         "C2_logging_overhead_pct": overhead_pct, "C2_pass": overhead_pct <= 10,
+        "C2_logging_overhead_ms": with_logging - baseline,
         "C2_pooled_overhead_pct": (pooled_on - pooled_off) / pooled_off * 100,
         "S3_statuses": statuses, "S3_log_line_shapes": shapes,
         "C1_measured_pct": match_pct, "C1_pass": match_pct >= 95,

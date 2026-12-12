@@ -11,6 +11,7 @@ COMPOSE = yaml.safe_load((ROOT / "lab" / "compose.yaml").read_text())
 TOPOLOGY = yaml.safe_load((ROOT / "lab" / "topology.yaml").read_text())
 SERVICES = COMPOSE["services"]
 NOLAB = yaml.safe_load((ROOT / "ops" / "tracing" / "compose.checkout.yaml").read_text())["services"]
+PROMETHEUS = yaml.safe_load((ROOT / "lab" / "prometheus.yml").read_text())
 
 
 def tbf_rates(node):
@@ -39,6 +40,19 @@ class LabCompose(unittest.TestCase):
             network = COMPOSE["networks"][link["id"]]
             self.assertTrue(network["internal"], link["id"])
             self.assertEqual(network["ipam"]["config"][0]["subnet"], link["subnet"], link["id"])
+
+    def test_no_network_is_external(self):
+        # A fresh `up` (CI, a teammate's laptop) must create every network itself.
+        for name, network in COMPOSE["networks"].items():
+            self.assertFalse(network.get("external", False), name)
+
+    def test_only_topology_nodes_are_on_link_networks(self):
+        # topology.yaml is fixed: no extra host on a lab link. Exporters and probes join a node's namespace.
+        nodes = {n["id"] for n in TOPOLOGY["nodes"]}
+        for name, service in SERVICES.items():
+            links = set(service.get("networks") or []) - {"management"}
+            if links:
+                self.assertIn(name, nodes, f"{name} is on {sorted(links)}")
 
     def test_both_ends_of_every_link_are_shaped_to_its_capacity(self):
         # Topology rule: capacity_mbps MUST equal the tbf rate on both ends of the link.
@@ -73,7 +87,6 @@ class LabCompose(unittest.TestCase):
             self.assertIn(":", image, name)
             self.assertFalse(image.endswith(":latest"), name)
 
-
     def test_apps_run_in_their_node_namespace_and_carry_the_node_name(self):
         # cAdvisor's `name` label is the container name; it must be a node alias (Metrics.md R2).
         aliases = {n["id"]: n["aliases"] for n in TOPOLOGY["nodes"]}
@@ -89,6 +102,34 @@ class LabCompose(unittest.TestCase):
     def test_lab_database_has_the_same_server_settings_as_database_nolab(self):
         self.assertEqual(SERVICES["database-app"]["command"], NOLAB["database-nolab"]["command"])
         self.assertEqual(SERVICES["database-app"]["environment"], NOLAB["database-nolab"]["environment"])
+
+    def test_postgres_exporter_connects_to_lab_database(self):
+        exporter = SERVICES["postgres-exporter"]
+
+        # In R3's namespace (D-037): R3 is on L6 next to the database, and on management for Prometheus.
+        self.assertEqual(exporter["network_mode"], "service:R3")
+        self.assertNotIn("networks", exporter)
+
+        self.assertEqual(
+            exporter["environment"]["DATA_SOURCE_URI"],
+            "10.0.6.10:5432/checkout?sslmode=disable",
+        )
+        self.assertEqual(exporter["environment"]["DATA_SOURCE_USER"], "checkout")
+        self.assertEqual(
+            exporter["depends_on"]["database-app"]["condition"],
+            "service_healthy",
+        )
+
+    def test_prometheus_scrapes_postgres_exporter(self):
+        jobs = {
+            job["job_name"]: job
+            for job in PROMETHEUS["scrape_configs"]
+        }
+
+        self.assertIn("postgres-exporter", jobs)
+        target = jobs["postgres-exporter"]["static_configs"][0]
+        self.assertEqual(target["targets"], ["pathlens-r3:9187"])
+        self.assertEqual(target["labels"], {"node": "database"})
 
 
 if __name__ == "__main__":

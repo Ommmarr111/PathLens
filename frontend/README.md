@@ -96,28 +96,17 @@ The live network background (`src/components/LiveBackground.jsx`, three.js) is m
 
 ## Contract tests (FE-8)
 
-`contract-tests/run.sh` runs [Schemathesis](https://schemathesis.readthedocs.io/) against
-`/contracts/openapi.yaml`: it sends generated requests to each operation and checks every response
-(status code, content type, headers, body schema). Python 3.10 or newer:
-`pip install -r contract-tests/requirements.txt`.
+[Schemathesis](https://schemathesis.readthedocs.io/) checks responses against `/contracts/openapi.yaml`
+(status code, content type, headers, body schema). Both parts run in CI (D-041); the commands are in
+`.github/workflows/ci.yml`. To run one locally: `pip install schemathesis==4.35.3` (Python 3.10 or newer).
 
-| Command | What it checks | In CI |
+| Part | What it checks | In CI |
 |---|---|---|
-| `npm run mock`, then `bash contract-tests/run.sh mock` | Part 1: the Prism mock. Catches a contract whose examples or responses do not match its schemas. Valid requests only; Phase 2 placeholders left out | Job "Contract tests on the Prism mock" |
-| `bash contract-tests/run.sh backend [url]` | Part 2: the real back-end (default `http://localhost:8080`), every check, valid and invalid input. Run it on the lab (`--profile lab`): without the lab, Prometheus is missing and its 504s fail the run | Step in "Full stack on the lab" |
+| 1: the Prism mock (`npm run mock`, port 4600) | The contract's examples and declared responses match its schemas. Valid requests only; Phase 2 placeholders left out | Job "Contract tests against the mock (FE-8 part 1)" |
+| 2: the real back-end on the lab | Valid and invalid requests on real lab data; Phase 2 placeholders (checked by `scripts/e2e/e2e.sh`) and `getLinkMetricsRange` left out | Step in "Full stack on the lab" |
 
-Known mismatches of the back-end, reported to the back-end lead (2026-12-10):
-
-| Where | Contract | Back-end | In the tests |
-|---|---|---|---|
-| Phase 2 placeholders (`/api/incidents`, `/api/uptime`, `/api/mttr`, `/api/sla/reports`, `/api/analysis`) | 501 ProblemDetails | 404, empty body | Left out of part 2 |
-| `GET /api/links/{link_id}/metrics/range` (optional, FE-5) | Implemented | 404, empty body (not built yet) | Left out of part 2 |
-| `POST /api/auth/login` without a JSON body | 400 `validation_failed` | 415, ProblemDetails without `code` | `baseline.json` |
-| `GET /api/trace-records?start=` (empty `start`) | 400 (not a date-time) | 200 | `baseline.json` |
-| `GET /api/paths` with `from` = `to`; `GET /api/trace-records` with `end` not after `start` | Schema allows them | 400 `validation_failed` / `invalid_time_range` (the right answer; the rule is not in the contract's schema) | `baseline.json` |
-
-Entries in `baseline.json` do not fail the run; anything new does. When the back-end fixes one,
-delete its entry (or run once with `--baseline-prune`), and put left-out operations back in `run.sh`.
+The back-end mismatches found on 2026-12-10 are fixed: Phase 2 placeholders answer 501 (D-040), and a
+login body that is not JSON or an empty query value answers 400 `validation_failed` (D-041).
 
 ## Design tokens
 
