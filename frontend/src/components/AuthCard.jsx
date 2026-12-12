@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { motion } from 'motion/react'
 import { Network, Route, ScrollText } from 'lucide-react'
+import BackgroundToggle from './BackgroundToggle.jsx'
 import Logo from './Logo.jsx'
 
 // The live background is loaded only with the pages that show it.
@@ -25,6 +26,7 @@ export default function AuthCard({ title, subtitle, children, footer }) {
       <Suspense fallback={null}>
         <LiveBackground />
       </Suspense>
+      <BackgroundToggle className="glass fixed right-4 bottom-4 z-10" />
 
       <section className="hidden max-w-xl lg:block">
         <motion.div {...rise(0)} className="mb-8 flex items-center gap-3">

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { HEX } from '../theme/colors.js'
+import { prefersReducedMotion, useBackgroundAnimation } from '../lib/background.js'
 
 // A live network behind the sign-in pages and the dashboard, built like Stockly's background:
 // blurred colour blobs drift (CSS, animate-blob), and on a 2D canvas nodes drift, nodes close to
@@ -9,7 +10,8 @@ import { HEX } from '../theme/colors.js'
 //     and link to it, and pulses start more often near it.
 //   - Two levels: normal (sign-in pages) and subtle (dashboard): fewer, fainter nodes.
 //   - Over the canvas: a vignette and film grain (index.css).
-//   - Paused while the tab is hidden; one still frame when the OS asks for reduced motion.
+//   - Still (one frame) when switched off (BackgroundToggle, lib/background.js) or when the OS asks
+//     for reduced motion; paused while the tab is hidden.
 // Decorative only: the colours here never mean a status.
 
 const LINK_DISTANCE = 150 // px: nodes closer than this are linked
@@ -48,12 +50,23 @@ function makeNodes(width, height, density) {
 
 export default function LiveBackground({ subtle = false, className = '' }) {
   const canvasRef = useRef(null)
+  const controls = useRef(null)
+  const animationOn = useBackgroundAnimation()
+  const reduced = prefersReducedMotion()
+  const animate = animationOn && !reduced
+  const animateRef = useRef(animate)
+
+  // The switch stops or restarts the running network in place, without building a new one.
+  useEffect(() => {
+    animateRef.current = animate
+    controls.current?.setStill(!animate)
+  }, [animate])
 
   useEffect(() => {
     const canvas = canvasRef.current
     const ctx = canvas.getContext('2d')
     if (!ctx) return undefined // no canvas: the CSS glows stay
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let still = !animateRef.current
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const level = subtle ? LEVELS.subtle : LEVELS.normal
 
@@ -75,7 +88,7 @@ export default function LiveBackground({ subtle = false, className = '' }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       nodes = makeNodes(width, height, level.density)
       pulses.length = 0
-      if (reduced) draw(0)
+      if (still) draw(0)
     }
 
     function update(k) {
@@ -200,7 +213,7 @@ export default function LiveBackground({ subtle = false, className = '' }) {
       frame = requestAnimationFrame(loop)
     }
     function start() {
-      if (reduced || frame || document.hidden) return
+      if (still || frame || document.hidden) return
       last = performance.now()
       frame = requestAnimationFrame(loop)
     }
@@ -209,8 +222,22 @@ export default function LiveBackground({ subtle = false, className = '' }) {
       frame = 0
     }
 
+    function setStill(value) {
+      still = value
+      if (still) {
+        stop()
+        pointer.active = false
+        pointer.presence = 0
+        pulses.length = 0
+        draw(0)
+      } else {
+        start()
+      }
+    }
+    controls.current = { setStill }
+
     function onPointerMove(e) {
-      if (e.pointerType === 'touch') return // no hover on touch screens
+      if (still || e.pointerType === 'touch') return // no hover on touch screens
       if (!pointer.active && pointer.presence < 0.05) {
         pointer.sx = e.clientX // appear where the pointer is, not slide in from the last spot
         pointer.sy = e.clientY
@@ -225,14 +252,13 @@ export default function LiveBackground({ subtle = false, className = '' }) {
     resize()
     window.addEventListener('resize', resize)
     document.addEventListener('visibilitychange', onVisibility)
-    if (!reduced) {
-      window.addEventListener('pointermove', onPointerMove)
-      document.documentElement.addEventListener('pointerleave', onPointerLeave)
-      window.addEventListener('blur', onPointerLeave)
-      start()
-    }
+    window.addEventListener('pointermove', onPointerMove)
+    document.documentElement.addEventListener('pointerleave', onPointerLeave)
+    window.addEventListener('blur', onPointerLeave)
+    start()
 
     return () => {
+      controls.current = null
       stop()
       window.removeEventListener('resize', resize)
       document.removeEventListener('visibilitychange', onVisibility)
@@ -242,15 +268,17 @@ export default function LiveBackground({ subtle = false, className = '' }) {
     }
   }, [subtle])
 
+  const blobState = { animationPlayState: animate ? 'running' : 'paused' }
+
   // Rendered at <body> level, so no page container (fading, transformed) can change its layer.
   return createPortal(
     <div aria-hidden="true" className={`pointer-events-none fixed inset-0 -z-10 overflow-hidden ${className}`}>
       {/* Soft colour glows under the network; also what is left without a canvas. */}
       <div className="bg-aurora absolute inset-0" />
       {/* Drifting colour blobs, as in Stockly; the negative delays start them at different points. */}
-      <div className="animate-blob absolute -top-40 -left-32 h-[34rem] w-[34rem] rounded-full bg-glow-indigo/25 blur-3xl" />
-      <div className="animate-blob absolute top-1/3 -right-40 h-[30rem] w-[30rem] rounded-full bg-glow-violet/20 blur-3xl [animation-delay:-6s]" />
-      <div className="animate-blob absolute -bottom-48 left-1/4 h-[28rem] w-[28rem] rounded-full bg-glow-cyan/10 blur-3xl [animation-delay:-12s]" />
+      <div style={blobState} className="animate-blob absolute -top-40 -left-32 h-[34rem] w-[34rem] rounded-full bg-glow-indigo/25 blur-3xl" />
+      <div style={blobState} className="animate-blob absolute top-1/3 -right-40 h-[30rem] w-[30rem] rounded-full bg-glow-violet/20 blur-3xl [animation-delay:-6s]" />
+      <div style={blobState} className="animate-blob absolute -bottom-48 left-1/4 h-[28rem] w-[28rem] rounded-full bg-glow-cyan/10 blur-3xl [animation-delay:-12s]" />
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
       <div className="bg-vignette absolute inset-0" />
       <div className="bg-grain absolute inset-0" />

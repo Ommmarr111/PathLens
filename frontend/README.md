@@ -95,6 +95,8 @@ The live network background (`src/components/LiveBackground.jsx`, a 2D canvas) i
 `Layout.jsx`, so it stays on every dashboard page, and by the sign-in pages. Built like Stockly's
 background: drifting colour blobs, and nodes that link up and carry pulses; nodes near the pointer are
 pulled towards it, light up and link to it. `subtle` (the dashboard) draws fewer, fainter nodes.
+The "Animation on/off" button (top bar, and bottom right on the sign-in pages) stops it on one still
+frame; the choice is kept in this browser (`src/lib/background.js`). With reduced motion in the OS it is always still.
 
 ## Contract tests (FE-8)
 

@@ -3,6 +3,7 @@ import { Compass, FlaskConical } from 'lucide-react'
 import { useAuth } from '../auth/auth.js'
 import { isDemo, setDemo } from '../demo/demo.js'
 import { startTour } from '../demo/tour.js'
+import BackgroundToggle from './BackgroundToggle.jsx'
 import HealthPills from './HealthPills.jsx'
 
 const ghost = 'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm transition-colors'
@@ -33,6 +34,7 @@ export default function TopBar({ title }) {
           <FlaskConical className="size-4" aria-hidden="true" />
           Demo {demo ? 'on' : 'off'}
         </button>
+        <BackgroundToggle />
         <span className={`text-sm ${user ? '' : 'text-muted'}`}>{user ? `${user.username} · ${user.role}` : 'Not signed in'}</span>
         <button
           type="button"
