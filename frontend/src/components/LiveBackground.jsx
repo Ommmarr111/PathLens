@@ -33,19 +33,28 @@ const NODE = rgb('#a5b4fc') // indigo-300
 const HOT = rgb(HEX.glowCyan)
 const ACCENT = HEX.accent
 
+// Own drift of each node, in px per frame at 60 fps (as in Stockly): a random direction at
+// 0.08 to 0.30 px, so every node visibly moves. Raise both numbers to speed the network up.
+const MIN_SPEED = 0.08
+const MAX_SPEED = 0.3
+
 function makeNodes(width, height, density) {
   const count = Math.min(MAX_NODES, Math.round((width * height) / density))
-  return Array.from({ length: count }, () => ({
-    x: Math.random() * width,
-    y: Math.random() * height,
-    vx: (Math.random() - 0.5) * 0.25, // own drift, px per frame at 60 fps
-    vy: (Math.random() - 0.5) * 0.25,
-    ox: 0, // extra velocity from the pointer and clicks; decays back to the drift
-    oy: 0,
-    r: 1.4 + Math.random() * 1.8,
-    phase: Math.random() * Math.PI * 2, // for the gentle brightness pulse
-    heat: 0, // 0..1: how lit the node is (near the pointer)
-  }))
+  return Array.from({ length: count }, () => {
+    const angle = Math.random() * Math.PI * 2
+    const speed = MIN_SPEED + Math.random() * (MAX_SPEED - MIN_SPEED)
+    return {
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      ox: 0, // extra velocity from the pointer; decays back to the drift
+      oy: 0,
+      r: 1.4 + Math.random() * 1.8,
+      phase: Math.random() * Math.PI * 2, // for the gentle brightness pulse
+      heat: 0, // 0..1: how lit the node is (near the pointer)
+    }
+  })
 }
 
 export default function LiveBackground({ subtle = false, className = '' }) {
