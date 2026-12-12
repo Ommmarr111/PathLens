@@ -28,10 +28,10 @@ Left for the back-end:
 
 | Item | Waits for |
 |---|---|
-| BE-4 "Done when" on a lab host: L2 and L3 under the real load | George: run `bash scripts/e2e/e2e.sh` once on a lab host (it checks L2 and L3 under the 5 req/s load) |
+| BE-4 "Done when" on a lab host: L2 and L3 under the real load | George: run `bash scripts/e2e/e2e.sh` once on a lab host (it checks L2 and L3 under the 5 req/s load). First lab-host run, 2026-12-12 (Abdaltwab's laptop, Windows 11, Docker Desktop 29.10.1, 3.6 GB for Docker): `E2E OK`, all four steps, 100 of 100 trace records `measured` |
 | ~~V14 (JSON log) and V17 (lookback) on the lab~~ **Done** | V14 passed (T-17b), V17 passed in 0.7 s (D-038), see `docs/verification.md` |
 | ~~Contract tests against the real back-end (FE-8 part 2)~~ **Done** | Schemathesis in CI, parts 1 and 2 (D-041) |
-| End-to-end test and demo script (BE-7, FE-7): **built** (D-039), `scripts/e2e/e2e.sh` and `docs/demo-script.md`; run in CI by "Full stack on the lab" | A clean-machine run (`--fresh`) on the demo laptop before Dec 30 (T-19) |
+| End-to-end test and demo script (BE-7, FE-7): **built** (D-039), `scripts/e2e/e2e.sh` and `docs/demo-script.md`; run in CI by "Full stack on the lab" | A clean-machine run (`--fresh`) on the demo laptop before Dec 30 (T-19). The `--fresh` run on 2026-12-12 did not pass on its own: `down -v` with `--profile lab` leaves containers of the `no-lab` profile, which then fail step 1 (remove them with `docker compose --profile no-lab down -v` first); a Docker Hub timeout stopped step 4. Re-run without `--fresh`: `E2E OK` |
 
 ## 2. Network and lab (George, Ali)
 
@@ -60,7 +60,7 @@ From PRs #17 (George), #20 and #21 (Ali), then fixed and measured in CI (D-032, 
 | 1 | ~~Load from `client`~~ **Done 2026-12-11** | NW-7 part 2 | Service `client-load` starts with the lab: a new `POST /checkout` every 0.2 s (5 per second, D-028, D-038). CI checks the rate |
 | 2 | V6 with the real load | George | CI already shows L2, L3, L6 counters rise for 100 requests (D-034); confirm with the 5 req/s load on the lab host |
 | 3 | ~~postgres_exporter; V7 and V15 on the lab database~~ **Done 2026-12-11** | DO-6, Ali | V7, V15 passed on `database-app` (Ali, PR #29). The exporter runs in R3's namespace (D-037), not the database's: the database is not on management, so Prometheus could not reach it there (the earlier advice in this row was wrong). CI checks both on the lab |
-| 4 | ~~lab-check script~~ **Done 2026-12-11** | NW-6 | `bash lab/lab-check.sh` on the running lab: interfaces, IPs, tbf, paths, iperf3 both ways on every link; `LAB OK` at the end (55 checks passed in CI, D-038). George: run it once on a lab host |
+| 4 | ~~lab-check script~~ **Done 2026-12-11** | NW-6 | `bash lab/lab-check.sh` on the running lab: interfaces, IPs, tbf, paths, iperf3 both ways on every link; `LAB OK` at the end (55 checks passed in CI, D-038). George: run it once on a lab host. 55 of 55 on Abdaltwab's laptop, 2026-12-12; one earlier run right after the build read 5.44 Mbit/s on L2 R1 → R2 (limit 8.5), then passed twice |
 | 5 | Disk growth per day against the 7-day retention | NW-8b, George | Write the number in `docs/verification.md` |
 | 6 | ~~One netem fault run and one congestion run in Grafana~~ **Done in CI 2026-12-11** | NW-9 | Workflow "Lab runs" (run 48862109290): L2 critical (`utilisation`) under iperf3, L3 critical (`loss`) under 10 % netem loss, both back to ok; Grafana screenshots in its artifact `lab-runs`. For the demo, repeat once on a lab host and keep the screenshots (D-038) |
 | 7 | (S) dnsmasq records; DNS and HTTP probes | NW-5, DO-5b | Only if everything above is on track | — |
@@ -101,11 +101,12 @@ second, tell Omar: BE-3 criterion 4 would need a new check.
 | Values that are `null` | A metric whose status is not `ok` (`stale`, `no_data`, `upstream_error`, `not_available`) comes back as `null` with its status (D-023). Show it as missing, not as 0 |
 | Trace records | `server_ms_source` is `pg_log` (B, D-036): most records are `measured`, with `server_ms` and `outside_db_ms` (= `client_ms − server_ms`, time outside PostgreSQL, not pure network time; it includes about 0.04–0.34 ms of logging cost, D-036). `unmatched`, `ambiguous`, `out_of_bounds` and `source_unavailable` come with `server_ms` and `outside_db_ms` `null` |
 | Errors | ProblemDetails with a `code` field (contract enum): 400 `validation_failed`, `invalid_time_range`; 404 `unknown_node`, `unknown_link`, `unknown_trace`; 422 `no_path`; 500 `topology_not_loaded`; 502 `upstream_error`; 503 `upstream_unavailable`, `platform_db_unavailable`; 504 `upstream_timeout` |
-| Running the back-end locally | `cp .env.example .env`, set passwords, `docker compose --profile no-lab up -d --build`; back-end on `BACKEND_PORT` (8080 by default) |
+| Running the back-end locally | `cp .env.example .env`, set passwords, `docker compose --profile no-lab up -d --build`; back-end on `BACKEND_PORT` (8080 by default). A `.env` made before D-036 still has `DEMO_DB_LOG_MIN_DURATION_MS=-1`: set it to `0`, or every trace record is `unmatched` (B needs every statement in the log) |
 | Done (2026-12-10) [Confirmed] | Pages on the real back-end through the generated client, 5 s polling (FE-6); map with health colours and the checkout → database path (FE-4); real login stub; Prism mock `npm run mock` (FE-2); demo mode `?demo=1` and tour (FE-7) |
 | In Docker Compose (D-035) | `frontend/Dockerfile` (Vite build, served by nginx); nginx forwards `/api` to the back-end, so the UI and API share one origin. UI on `http://localhost:4173` (`FRONTEND_PORT`). CI checks the UI and `/api` through it on the running lab |
 | Done (2026-12-12) [Confirmed] | Contract tests in CI (FE-8, D-041): part 1 Schemathesis against the Prism mock (job "Contract tests against the mock"), part 2 against the real back-end (step in "Full stack on the lab") |
-| Still open | A first look at the UI on a lab host |
+| UI on a lab host (2026-12-12) | `e2e.sh` step 4 passed on Abdaltwab's laptop: the UI pages and `/api` through nginx on `http://localhost:4173`, the login stub |
+| Still open | A look by eye at every page on the lab host |
 
 ## 4. Lab-day checklist
 
