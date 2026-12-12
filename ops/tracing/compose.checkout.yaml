@@ -10,11 +10,19 @@
 #   DEMO_DB_PASSWORD=<any> docker compose --project-directory . -f ops/tracing/compose.yaml \
 #     -f ops/tracing/compose.checkout.yaml --profile no-lab up -d --build
 
+# Docker's json logs of every service rotate at 10 MB, 3 files: at most 30 MB per container (D-044, NW-8b).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # The log folder is a named volume, created owned by root. PostgreSQL runs as "postgres", so the
   # folder is handed over first (like tempo-init), with the same image so the user name is right.
   # Shared with the lab's database (profile lab, lab/compose.yaml).
   database-log-init:
+    logging: *default-logging
     profiles: [no-lab, lab]
     image: postgres:17-alpine
     user: root
@@ -26,6 +34,7 @@ services:
   # reads from the same volume, read-only, for server_ms (B, D-036). Statement logging is on by
   # default (DEMO_DB_LOG_MIN_DURATION_MS=0); -1 turns it off (BE-3 spike step S1).
   database-nolab:
+    logging: *default-logging
     profiles: [no-lab]
     image: postgres:17-alpine
     command:
@@ -77,6 +86,7 @@ services:
   # deletes hourly files last written more than 125 minutes ago. Runs as the log files' owner.
   # Shared with the lab's database (profile lab, lab/compose.yaml).
   database-log-cleanup:
+    logging: *default-logging
     profiles: [no-lab, lab]
     image: busybox:1.37.0
     user: "70:70"
@@ -89,6 +99,7 @@ services:
     restart: unless-stopped
 
   checkout-nolab:
+    logging: *default-logging
     profiles: [no-lab]
     build: ./demo/checkout
     environment:
