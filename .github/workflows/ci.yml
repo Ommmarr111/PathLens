@@ -468,24 +468,6 @@ jobs:
       - name: End-to-end test (scripts/e2e/e2e.sh)
         run: bash scripts/e2e/e2e.sh
 
-      # FE-8 part 2 (D-041): Schemathesis against the real back-end on real lab data. Every operation
-      # of the contract except the x-phase2 placeholders (checked by e2e.sh) and getLinkMetricsRange
-      # (FE-5, nice-to-have, not built): valid and invalid requests, every check except
-      # positive_data_acceptance, because the contract's rules across parameters (from differs from
-      # to, end after start) cannot be written in OpenAPI 3.0, so a request can match the schema and
-      # still be a documented 400.
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Contract tests against the real back-end (FE-8 part 2, Schemathesis)
-        run: |
-          pip install schemathesis==4.35.3
-          schemathesis run contracts/openapi.yaml --url http://localhost:8080 \
-            --checks all --exclude-checks positive_data_acceptance \
-            --exclude-tag phase2 --exclude-operation-id getLinkMetricsRange \
-            --max-examples 20 --workers 1 --request-timeout 30
-
       # V7, V15 on the lab database, and its exporter scraped by Prometheus (D-037).
       - name: Lab database (PostgreSQL >= 15, pg_stat_statements) and postgres-exporter
         run: |
@@ -511,6 +493,24 @@ jobs:
       # T-17b "Done when" (Baseline §10): a delay on L3 shows up in outside_db_ms, not in server_ms (B, D-036).
       - name: netem on L3 raises outside_db_ms, server_ms stays flat
         run: python3 -I .github/scripts/netem-outside-db-check.py
+
+      # FE-8 part 2 (D-041), after the netem check, so its load does not shift that check's medians: Schemathesis against the real back-end on real lab data. Every operation
+      # of the contract except the x-phase2 placeholders (checked by e2e.sh) and getLinkMetricsRange
+      # (FE-5, nice-to-have, not built): valid and invalid requests, every check except
+      # positive_data_acceptance, because the contract's rules across parameters (from differs from
+      # to, end after start) cannot be written in OpenAPI 3.0, so a request can match the schema and
+      # still be a documented 400.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Contract tests against the real back-end (FE-8 part 2, Schemathesis)
+        run: |
+          pip install schemathesis==4.35.3
+          schemathesis run contracts/openapi.yaml --url http://localhost:8080 \
+            --checks all --exclude-checks positive_data_acceptance \
+            --exclude-tag phase2 --exclude-operation-id getLinkMetricsRange \
+            --max-examples 20 --workers 1 --request-timeout 30
 
       - name: Prometheus targets
         if: always()
