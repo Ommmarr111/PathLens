@@ -31,7 +31,7 @@ Left for the back-end:
 | BE-4 "Done when" on a lab host: L2 and L3 under the real load | George: run `bash scripts/e2e/e2e.sh` once on a lab host (it checks L2 and L3 under the 5 req/s load). First lab-host run, 2026-12-12 (Abdaltwab's laptop, Windows 11, Docker Desktop 29.10.1, 3.6 GB for Docker): `E2E OK`, all four steps, 100 of 100 trace records `measured` |
 | ~~V14 (JSON log) and V17 (lookback) on the lab~~ **Done** | V14 passed (T-17b), V17 passed in 0.7 s (D-038), see `docs/verification.md` |
 | ~~Contract tests against the real back-end (FE-8 part 2)~~ **Done** | Schemathesis in CI, parts 1 and 2 (D-041) |
-| End-to-end test and demo script (BE-7, FE-7): **built** (D-039), `scripts/e2e/e2e.sh` and `docs/demo-script.md`; run in CI by "Full stack on the lab" | A clean-machine run (`--fresh`) on the demo laptop before Dec 30 (T-19). The `--fresh` run on 2026-12-12 did not pass on its own: `down -v` with `--profile lab` leaves containers of the `no-lab` profile, which then fail step 1 (remove them with `docker compose --profile no-lab down -v` first); a Docker Hub timeout stopped step 4. Re-run without `--fresh`: `E2E OK` |
+| End-to-end test and demo script (BE-7, FE-7): **built** (D-039), `scripts/e2e/e2e.sh` and `docs/demo-script.md`; run in CI by "Full stack on the lab" | A clean-machine run (`--fresh`) on the demo laptop before Dec 30 (T-19). The `--fresh` run on 2026-12-12 did not pass on its own: `down -v` with `--profile lab` leaves containers of the `no-lab` profile, which then fail step 1 (remove them with `docker compose --profile no-lab down -v` first; since 2026-12-12 `--fresh` does this itself); a Docker Hub timeout stopped step 4. Re-run without `--fresh`: `E2E OK` |
 
 ## 2. Network and lab (George, Ali)
 
