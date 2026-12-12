@@ -40,7 +40,10 @@ builder.Services
         // request body that is not JSON is a 400 validation_failed like any other bad input, not
         // ASP.NET's own 415 that the contract does not declare.
         options.Filters.Add<StrictQueryFilter>();
-        options.Filters.RemoveType<Microsoft.AspNetCore.Mvc.ModelBinding.UnsupportedContentTypeFilter>();
+        foreach (var filter in options.Filters.Where(f => f is Microsoft.AspNetCore.Mvc.ModelBinding.UnsupportedContentTypeFilter).ToList())
+        {
+            options.Filters.Remove(filter);
+        }
     })
     .AddJsonOptions(options => JsonSetup.Apply(options.JsonSerializerOptions))
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ProblemFactory.FromInvalidModelState);

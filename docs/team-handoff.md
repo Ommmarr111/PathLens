@@ -30,7 +30,7 @@ Left for the back-end:
 |---|---|
 | BE-4 "Done when" on a lab host: L2 and L3 under the real load | George: run `bash scripts/e2e/e2e.sh` once on a lab host (it checks L2 and L3 under the 5 req/s load) |
 | ~~V14 (JSON log) and V17 (lookback) on the lab~~ **Done** | V14 passed (T-17b), V17 passed in 0.7 s (D-038), see `docs/verification.md` |
-| Contract tests against the real back-end (FE-8 part 2) | Abdaltwab (§3) |
+| ~~Contract tests against the real back-end (FE-8 part 2)~~ **Done** | Schemathesis in CI, parts 1 and 2 (D-041) |
 | End-to-end test and demo script (BE-7, FE-7): **built** (D-039), `scripts/e2e/e2e.sh` and `docs/demo-script.md`; run in CI by "Full stack on the lab" | A clean-machine run (`--fresh`) on the demo laptop before Dec 30 (T-19) |
 
 ## 2. Network and lab (George, Ali)
@@ -104,7 +104,8 @@ second, tell Omar: BE-3 criterion 4 would need a new check.
 | Running the back-end locally | `cp .env.example .env`, set passwords, `docker compose --profile no-lab up -d --build`; back-end on `BACKEND_PORT` (8080 by default) |
 | Done (2026-12-10) [Confirmed] | Pages on the real back-end through the generated client, 5 s polling (FE-6); map with health colours and the checkout → database path (FE-4); real login stub; Prism mock `npm run mock` (FE-2); demo mode `?demo=1` and tour (FE-7) |
 | In Docker Compose (D-035) | `frontend/Dockerfile` (Vite build, served by nginx); nginx forwards `/api` to the back-end, so the UI and API share one origin. UI on `http://localhost:4173` (`FRONTEND_PORT`). CI checks the UI and `/api` through it on the running lab |
-| Still open | Contract tests in CI (FE-8): part 1 against the Prism mock, part 2 against the real back-end. A first look at the UI on a lab host |
+| Done (2026-12-12) [Confirmed] | Contract tests in CI (FE-8, D-041): part 1 Schemathesis against the Prism mock (job "Contract tests against the mock"), part 2 against the real back-end (step in "Full stack on the lab") |
+| Still open | A first look at the UI on a lab host |
 
 ## 4. Lab-day checklist
 
