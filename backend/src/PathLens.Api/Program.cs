@@ -34,7 +34,14 @@ builder.Services.AddScoped<TraceRecordService>();
 
 // JSON (Guidelines §6.3): the same settings for controllers and for ProblemDetails written by the exception handler.
 builder.Services
-    .AddControllers()
+    .AddControllers(options =>
+    {
+        // D-041 (found by the FE-8 contract tests): empty or repeated query values are a 400, and a
+        // request body that is not JSON is a 400 validation_failed like any other bad input, not
+        // ASP.NET's own 415 that the contract does not declare.
+        options.Filters.Add<StrictQueryFilter>();
+        options.Filters.RemoveType<Microsoft.AspNetCore.Mvc.ModelBinding.UnsupportedContentTypeFilter>();
+    })
     .AddJsonOptions(options => JsonSetup.Apply(options.JsonSerializerOptions))
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ProblemFactory.FromInvalidModelState);
 builder.Services.ConfigureHttpJsonOptions(options => JsonSetup.Apply(options.SerializerOptions));
