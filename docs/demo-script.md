@@ -26,8 +26,8 @@ with `E2E OK` or `E2E NOT OK`:
 
 Items 8 and 10 are not about the running machine. Check them on GitHub before the demo:
 
-- **Item 8:** CI green on `main`. The plan also asks for a protected repo. Branch protection on `main`
-  is off at the moment (Omar's choice), so either turn it on before the demo or say so.
+- **Item 8:** CI green on `main`. The plan also asks for a protected repo; `main` stays unprotected by
+  Omar's decision (D-042), so say so when this item comes up.
 - **Item 10:** AI-1 schemas are merged (`contracts/ai`). AI-3 (scenario catalogue) is Raghad's.
 
 If `E2E NOT OK`: the FAIL lines say which step. `docker compose --profile lab logs <service>` shows why.
