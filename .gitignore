@@ -11,6 +11,10 @@ coverage*/
 # --- Node / frontend
 node_modules/
 dist/
+# Schemathesis example cache (frontend/contract-tests)
+.schemathesis/
+.hypothesis/
+schemathesis-report/
 build/
 .npm/
 *.log

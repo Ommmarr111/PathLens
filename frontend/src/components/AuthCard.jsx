@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { motion } from 'motion/react'
 import { Network, Route, ScrollText } from 'lucide-react'
-import CatRider from './CatRider.jsx'
 import Logo from './Logo.jsx'
 
 // three.js is loaded only with the pages that show the live background.
@@ -47,14 +46,6 @@ export default function AuthCard({ title, subtitle, children, footer }) {
             </motion.li>
           ))}
         </ul>
-        <motion.div {...rise(0.4)} className="mt-6 w-80">
-          <motion.div
-            animate={{ y: [0, -4, 0] }}
-            transition={{ duration: 0.9, repeat: Infinity, ease: 'easeInOut' }}
-          >
-            <CatRider className="w-full" />
-          </motion.div>
-        </motion.div>
       </section>
 
       <motion.div

@@ -1,6 +1,6 @@
 # Front-end
 
-React UI, Cytoscape topology map, Prism mock server, contract tests. Owner: Abdaltwab.
+React UI, Cytoscape topology map, Prism mock server, contract tests (FE-8). Owner: Abdaltwab.
 
 In Docker Compose (D-035) the UI is built by `Dockerfile` and served by nginx (`nginx.conf`), which also
 forwards `/api` to the back-end: `docker compose --profile lab up -d --build`, then `http://localhost:4173`.
@@ -19,6 +19,7 @@ Run them in this folder. Node.js LTS (the CI front-end job uses `lts/*`).
 | `npm run build` | Production build into `dist/` |
 | `npm run lint` | ESLint, then checks that the API client matches the contract |
 | `npm run api:gen` | Regenerates the API client after `/contracts/openapi.yaml` changes |
+| `npm run mock` | Prism mock of the contract on http://127.0.0.1:4600; `npm run dev:mock` points the dev server at it |
 
 Port 5173 is the origin the back-end allows (`CORS_ALLOWED_ORIGIN` in `/.env.example`).
 
@@ -61,22 +62,62 @@ collapse, because it is already a bar above the page.
 ## NotFound page
 
 Any unknown address shows `src/pages/NotFoundPage.jsx`: inside the dashboard when signed in, on its
-own when signed out. The riding cat is made of layers in `public/images/not-found/`, cut with a
-one-off script from `design/Moonlit_Cat_Cyclist_Adventure.png`:
-`scene` (background without the cat), `body`, `tail`, `scarf`, `wheel` (used twice) and `light`
-(headlight beam). The animation is CSS in `src/index.css` (`nf-*`); it stops when the operating
-system asks for reduced motion.
+own when signed out. The riding cat (`src/components/CatRider.jsx`) appears only on this page. Its
+layers in `public/images/not-found/` were cut from `design/Moonlit_Cat_Cyclist_Adventure.png`:
+`scene` (background without the cat), `rider` (cat, tail and bike frame in one piece, with the
+helmet's see-through gaps filled from the source picture), `scarf`, `wheel` (used twice) and
+`light` (headlight beam).
+
+The animation uses Motion: the bike rides across the stage while the wheels turn at the matching
+speed (`TURN_S`, so they roll without slipping), each tyre has a contact shadow on the road, the
+rider dips slightly with each push on the pedals, the scarf flutters from the neck and the
+headlight hums. With "reduce motion" in the operating system the cat stands still in the middle.
 
 ## Icons for the browser tab
 
 `public/logo.svg`, `public/favicon-32.png` and `public/apple-touch-icon.png` (phones), linked in
 `index.html`; `public/logo.png` is a 512 px copy for documents and slides.
 
-## Fake data
+## Live data and demo mode
 
-Overview, Topology and Traces show `src/fake/examples.js`: the contract's own example responses,
-copied unchanged, with a "Sample data" note on each page. They switch to the back-end in FE-6.
-The map uses fixed node positions from `src/topology/layout.js`.
+Pages use the hooks in `src/api/live.js`, which call the generated client (FE-6).
+`/api/topology/health` and `/api/links/metrics` are polled every 5 s (D-030); polling pauses while
+the tab is hidden. A request is cancelled after 12 s, longer than the back-end's own upstream
+timeouts (Prometheus 5 s, Tempo 10 s), so its 504 `upstream_timeout` answer is shown rather than lost.
+A `null` value is shown as missing (`—`), never as 0. The map takes its colours from
+`/api/topology/health` and highlights the checkout → database path (FE-4).
+
+Demo mode (FE-7): "Explore the demo" on the login page, or `?demo=1` in the address. Requests are
+then answered by `src/demo/demoAdapter.js` with the contract's example responses
+(`src/demo/examples.js`), and a banner on every page says so. The tour is in `src/demo/tour.js`.
+
+The live network background (`src/components/LiveBackground.jsx`, three.js) is mounted once by
+`Layout.jsx`, so it stays on every dashboard page, and by the sign-in pages.
+
+## Contract tests (FE-8)
+
+`contract-tests/run.sh` runs [Schemathesis](https://schemathesis.readthedocs.io/) against
+`/contracts/openapi.yaml`: it sends generated requests to each operation and checks every response
+(status code, content type, headers, body schema). Python 3.10 or newer:
+`pip install -r contract-tests/requirements.txt`.
+
+| Command | What it checks | In CI |
+|---|---|---|
+| `npm run mock`, then `bash contract-tests/run.sh mock` | Part 1: the Prism mock. Catches a contract whose examples or responses do not match its schemas. Valid requests only; Phase 2 placeholders left out | Job "Contract tests on the Prism mock" |
+| `bash contract-tests/run.sh backend [url]` | Part 2: the real back-end (default `http://localhost:8080`), every check, valid and invalid input. Run it on the lab (`--profile lab`): without the lab, Prometheus is missing and its 504s fail the run | Step in "Full stack on the lab" |
+
+Known mismatches of the back-end, reported to the back-end lead (2026-12-10):
+
+| Where | Contract | Back-end | In the tests |
+|---|---|---|---|
+| Phase 2 placeholders (`/api/incidents`, `/api/uptime`, `/api/mttr`, `/api/sla/reports`, `/api/analysis`) | 501 ProblemDetails | 404, empty body | Left out of part 2 |
+| `GET /api/links/{link_id}/metrics/range` (optional, FE-5) | Implemented | 404, empty body (not built yet) | Left out of part 2 |
+| `POST /api/auth/login` without a JSON body | 400 `validation_failed` | 415, ProblemDetails without `code` | `baseline.json` |
+| `GET /api/trace-records?start=` (empty `start`) | 400 (not a date-time) | 200 | `baseline.json` |
+| `GET /api/paths` with `from` = `to`; `GET /api/trace-records` with `end` not after `start` | Schema allows them | 400 `validation_failed` / `invalid_time_range` (the right answer; the rule is not in the contract's schema) | `baseline.json` |
+
+Entries in `baseline.json` do not fail the run; anything new does. When the back-end fixes one,
+delete its entry (or run once with `--baseline-prune`), and put left-out operations back in `run.sh`.
 
 ## Design tokens
 

@@ -1,6 +1,6 @@
 # PathLens CI (Execution Plan DO-2): .NET build and test, Docker images, the trace flow
 # (DO-4), the platform database scripts (BE-A3), yamllint on topology.yaml, docker compose
-# config, front-end lint and build.
+# config, front-end lint and build, API contract tests (FE-8).
 # Jobs for parts that do not exist yet (/compose.yaml, /frontend) pass with a notice
 # until those parts are added.
 name: CI
@@ -483,6 +483,17 @@ jobs:
           curl -sf "$ui/api/health" | python3 -c 'import sys, json; h = json.load(sys.stdin); print(h); sys.exit(h["status"] != "ok")'
           curl -sf "$ui/api/links/metrics" | python3 -c 'import sys, json; print(len(json.load(sys.stdin)["links"]), "links through the UI origin")'
 
+      # FE-8 part 2: every operation against the contract, on real lab data. Known mismatches,
+      # already reported, are in frontend/contract-tests/baseline.json; anything new fails.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Contract tests against the real back-end (FE-8 part 2)
+        run: |
+          pip install -r frontend/contract-tests/requirements.txt
+          bash frontend/contract-tests/run.sh backend http://localhost:8080
+
       - name: Prometheus targets
         if: always()
         run: curl -s http://localhost:9090/api/v1/targets | python3 -c 'import sys, json; [print(t["health"], t["labels"]["job"], t["scrapeUrl"], t.get("lastError", "")) for t in json.load(sys.stdin)["data"]["activeTargets"]]'
@@ -552,3 +563,43 @@ jobs:
       - if: steps.check.outputs.present == 'true'
         name: Build
         run: npm run build
+
+  contract-mock:
+    name: Contract tests on the Prism mock (FE-8 part 1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install
+        run: |
+          npm ci
+          pip install -r contract-tests/requirements.txt
+
+      - name: Start the Prism mock
+        run: |
+          npm run mock > prism.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://127.0.0.1:4600/api/health && exit 0
+            sleep 1
+          done
+          cat prism.log
+          exit 1
+
+      - name: Contract tests
+        run: bash contract-tests/run.sh mock
+
+      - name: Prism log
+        if: failure()
+        run: cat prism.log

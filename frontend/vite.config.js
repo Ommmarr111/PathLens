@@ -7,7 +7,7 @@ import { defineConfig } from 'vite'
 //   npm run dev:mock  -> the Prism mock of /contracts/openapi.yaml (npm run mock, port 4600)
 const API_TARGET = {
   development: 'http://localhost:8080',
-  mock: 'http://localhost:4600',
+  mock: 'http://127.0.0.1:4600',
 }
 
 export default defineConfig(({ mode }) => ({

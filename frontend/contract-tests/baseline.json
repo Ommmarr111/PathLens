@@ -1,0 +1,42 @@
+{
+  "format_version": 1,
+  "schemathesis_version": "4.35.3",
+  "entries": [
+    {
+      "id": "a1f1d4",
+      "operation": "GET /api/paths",
+      "check": "positive_data_acceptance",
+      "failure": "RejectedPositiveData",
+      "signature": "400",
+      "first_seen": "2026-12-10",
+      "last_seen": "2026-12-10"
+    },
+    {
+      "id": "6bca6e",
+      "operation": "GET /api/trace-records",
+      "check": "negative_data_rejection",
+      "failure": "AcceptedNegativeData",
+      "signature": "200",
+      "first_seen": "2026-12-10",
+      "last_seen": "2026-12-10"
+    },
+    {
+      "id": "8e34ba",
+      "operation": "GET /api/trace-records",
+      "check": "positive_data_acceptance",
+      "failure": "RejectedPositiveData",
+      "signature": "400",
+      "first_seen": "2026-12-10",
+      "last_seen": "2026-12-10"
+    },
+    {
+      "id": "0482e5",
+      "operation": "POST /api/auth/login",
+      "check": "status_code_conformance",
+      "failure": "UndefinedStatusCode",
+      "signature": "415",
+      "first_seen": "2026-12-10",
+      "last_seen": "2026-12-10"
+    }
+  ]
+}

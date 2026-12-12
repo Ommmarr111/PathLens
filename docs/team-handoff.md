@@ -105,7 +105,8 @@ second, tell Omar: BE-3 criterion 4 would need a new check.
 | Running the back-end locally | `cp .env.example .env`, set passwords, `docker compose --profile no-lab up -d --build`; back-end on `BACKEND_PORT` (8080 by default) |
 | Done (2026-12-10) [Confirmed] | Pages on the real back-end through the generated client, 5 s polling (FE-6); map with health colours and the checkout → database path (FE-4); real login stub; Prism mock `npm run mock` (FE-2); demo mode `?demo=1` and tour (FE-7) |
 | In Docker Compose (D-035) | `frontend/Dockerfile` (Vite build, served by nginx); nginx forwards `/api` to the back-end, so the UI and API share one origin. UI on `http://localhost:4173` (`FRONTEND_PORT`). CI checks the UI and `/api` through it on the running lab |
-| Still open | Contract tests in CI (FE-8): part 1 against the Prism mock, part 2 against the real back-end. A first look at the UI on a lab host |
+| Contract tests (FE-8), 2026-12-10 | Schemathesis, `frontend/contract-tests/run.sh`. Part 1 (Prism mock) is CI job "Contract tests on the Prism mock"; part 2 (real back-end) is a step in "Full stack on the lab". Both pass locally (part 2 without the lab, Prometheus operations left out); first CI run on the lab pending. Mismatches found, for the back-end: Phase 2 placeholders answer 404 (contract: 501); `POST /api/auth/login` without a JSON body answers 415 without `code` (contract: 400 `validation_failed`); `GET /api/trace-records?start=` answers 200 (should be 400). Details: `frontend/README.md`, "Contract tests" |
+| Still open | A first look at the UI on a lab host |
 
 ## 4. Lab-day checklist
 
