@@ -5,7 +5,7 @@ lab-backend-check.py has checked items 4, 5 and 6. Checks:
   item 3  Prometheus: every target up; interface counters, qdisc drops, cAdvisor CPU and memory,
           and the 8 hop probes arrive every second (counted samples, not the config file)
   item 7  the UI is served, reaches the back-end through nginx, the login stub accepts the fixed user
-          and rejects a wrong password
+          and rejects a wrong password, the Phase 2 placeholders answer 501 (x-phase2)
   item 9  Grafana is up with the Prometheus data source and the links dashboard
 Prints PASS or FAIL for each check. Exit code 0 only if everything passes.
 """
@@ -94,6 +94,12 @@ status, body = login(os.environ["AUTH_STUB_PASSWORD"])
 check(status == 200 and json.loads(body)["token_type"] == "stub", f"item 7: login stub accepts the fixed user ({status})")
 status, _ = login(os.environ["AUTH_STUB_PASSWORD"] + "-wrong")
 check(status == 401, f"item 7: login stub rejects a wrong password ({status})")
+
+for method, path in (("GET", "/api/incidents"), ("GET", "/api/uptime"), ("GET", "/api/mttr"),
+                     ("GET", "/api/sla/reports"), ("POST", "/api/analysis")):
+    status, body = request(UI + path, b"" if method == "POST" else None)
+    check(status == 501 and json.loads(body).get("code") == "internal_error",
+          f"item 7: Phase 2 placeholder {method} {path} answers 501 ({status}, D-040)")
 
 # ----- item 9: Grafana with the links dashboard (the fault and congestion runs are watched here)
 auth = {"Authorization": "Basic " + base64.b64encode(f"admin:{os.environ['GRAFANA_ADMIN_PASSWORD']}".encode()).decode()}
