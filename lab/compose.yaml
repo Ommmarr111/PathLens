@@ -47,9 +47,17 @@ x-blackbox: &blackbox
     - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
   command: ["--config.file=/etc/blackbox/blackbox.yml"]
 
+# Docker's json logs of every service rotate at 10 MB, 3 files: at most 30 MB per container (D-044, NW-8b).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # One-shot: lets routed lab traffic cross the Docker bridges (see the script). Exits when done.
   lab-firewall:
+    logging: *default-logging
     profiles: ["lab"]
     image: nicolaka/netshoot:v0.17
     network_mode: host
@@ -63,6 +71,7 @@ services:
 
   # ---------------------------------------------------------------- routers
   R1:
+    logging: *default-logging
     <<: *router
     container_name: pathlens-r1
     hostname: R1
@@ -77,6 +86,7 @@ services:
       management: {interface_name: eth4}
 
   R2:
+    logging: *default-logging
     <<: *router
     container_name: pathlens-r2
     hostname: R2
@@ -88,6 +98,7 @@ services:
       management: {interface_name: eth2}
 
   R3:
+    logging: *default-logging
     <<: *router
     container_name: pathlens-r3
     hostname: R3
@@ -104,6 +115,7 @@ services:
   # (network_mode) and starts once the routes are in place. The app containers are named after the
   # node, so cAdvisor's `name` label is the node alias in topology.yaml (Metrics.md R2, cpu_pct).
   checkout:
+    logging: *default-logging
     <<: *lab-node
     container_name: pathlens-checkout
     hostname: checkout
@@ -118,6 +130,7 @@ services:
       - "8081:8080"
 
   checkout-app:
+    logging: *default-logging
     profiles: ["lab"]
     build: ./demo/checkout
     container_name: checkout
@@ -137,6 +150,7 @@ services:
     restart: unless-stopped
 
   database:
+    logging: *default-logging
     <<: *lab-node
     container_name: pathlens-database
     hostname: database
@@ -149,6 +163,7 @@ services:
   # Same server settings as database-nolab (ops/tracing/compose.checkout.yaml, DO-6, D-026);
   # scripts/tests/test_lab_compose.py checks that the two commands stay equal.
   database-app:
+    logging: *default-logging
     profiles: ["lab"]
     image: postgres:17-alpine
     container_name: database
@@ -199,6 +214,7 @@ services:
     restart: unless-stopped
 
   client:
+    logging: *default-logging
     <<: *lab-node
     container_name: pathlens-client
     hostname: client
@@ -214,6 +230,7 @@ services:
   # the rate stays 5 per second even when checkout slows down (a waiting loop measured 4.2 in CI).
   # Stop it with `docker compose stop client-load` (the BE-3 spike does).
   client-load:
+    logging: *default-logging
     profiles: ["lab"]
     image: nicolaka/netshoot:v0.17
     container_name: pathlens-client-load
@@ -237,6 +254,7 @@ services:
         condition: service_healthy
 
   dns:
+    logging: *default-logging
     <<: *lab-node
     container_name: pathlens-dns
     hostname: dns
@@ -247,6 +265,7 @@ services:
 
   # ------------------------------------------------------------- monitoring
   prometheus:
+    logging: *default-logging
     profiles: ["lab"]
     image: prom/prometheus:v3.13.5
     container_name: pathlens-prometheus
@@ -262,6 +281,7 @@ services:
     networks: [management]
 
   cadvisor:
+    logging: *default-logging
     profiles: ["lab"]
     image: gcr.io/cadvisor/cadvisor:v0.55.1
     container_name: pathlens-cadvisor
@@ -292,31 +312,37 @@ services:
     networks: [management]
 
   node-exporter-r1:
+    logging: *default-logging
     <<: *node-exporter
     container_name: pathlens-node-exporter-r1
     network_mode: "service:R1"
 
   node-exporter-r2:
+    logging: *default-logging
     <<: *node-exporter
     container_name: pathlens-node-exporter-r2
     network_mode: "service:R2"
 
   node-exporter-r3:
+    logging: *default-logging
     <<: *node-exporter
     container_name: pathlens-node-exporter-r3
     network_mode: "service:R3"
 
   blackbox-r1:
+    logging: *default-logging
     <<: *blackbox
     container_name: pathlens-blackbox-r1
     network_mode: "service:R1"
 
   blackbox-r2:
+    logging: *default-logging
     <<: *blackbox
     container_name: pathlens-blackbox-r2
     network_mode: "service:R2"
 
   blackbox-r3:
+    logging: *default-logging
     <<: *blackbox
     container_name: pathlens-blackbox-r3
     network_mode: "service:R3"
@@ -326,6 +352,7 @@ services:
   # scrapes it (pathlens-r3:9187). No extra host on a lab link. The database is not on management,
   # so the exporter cannot live in its namespace. Logs in as checkout, the image's superuser (lab only).
   postgres-exporter:
+    logging: *default-logging
     profiles: ["lab"]
     image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
     container_name: pathlens-postgres-exporter
