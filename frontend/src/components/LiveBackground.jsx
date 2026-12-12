@@ -33,7 +33,7 @@ const NODE = rgb('#a5b4fc') // indigo-300
 const HOT = rgb(HEX.glowCyan)
 const ACCENT = HEX.accent
 
-// Own drift of each node, in px per frame at 60 fps (as in Stockly): a random direction at
+// Own drift of each node, in px per frame at 60 fps: a random direction at
 // 0.08 to 0.30 px, so every node visibly moves. Raise both numbers to speed the network up.
 const MIN_SPEED = 0.08
 const MAX_SPEED = 0.3

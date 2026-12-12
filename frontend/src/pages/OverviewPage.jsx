@@ -48,7 +48,7 @@ export default function OverviewPage() {
   const links = useMemo(() => linkRows(topology.data, health.data, metrics.data), [topology.data, health.data, metrics.data])
   const nodes = useMemo(() => nodeRows(topology.data, health.data), [topology.data, health.data])
   const linkById = useMemo(() => new Map(links.map((l) => [l.id, l])), [links])
-  const typeById = useMemo(() => Object.fromEntries(nodes.map((n) => [n.id, n.type])), [nodes])
+  const nodeById = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes])
   const pathLinks = (path.data?.links ?? []).map((id) => linkById.get(id)).filter(Boolean)
 
   return (
@@ -72,19 +72,25 @@ export default function OverviewPage() {
       <ErrorNote error={topology.error} prefix="Topology:" />
       <ErrorNote error={health.error} prefix="Health:" />
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <StatCards id="tour-links" title="Links" icon={Cable} total={links.length} rows={countBy(links, LINK_STATUSES)} />
-        <StatCards title="Nodes" icon={Waypoints} total={nodes.length} rows={countBy(nodes, NODE_STATUSES)} />
-      </div>
-
-      <Panel id="tour-path" title={`Path ${DEMO_PATH.from} → ${DEMO_PATH.to}`} icon={Route}>
+      {/* The hero: the checkout → database path, large, so a problem on it is the first thing seen. */}
+      <Panel
+        id="tour-path"
+        title={`Path ${DEMO_PATH.from} → ${DEMO_PATH.to}`}
+        icon={Route}
+        className="p-6 sm:p-8"
+      >
         <ErrorNote error={path.error} />
         {path.data ? (
-          <PathFlow path={path.data} linkById={linkById} typeById={typeById} />
+          <PathFlow path={path.data} linkById={linkById} nodeById={nodeById} />
         ) : (
           !path.error && <p className="text-sm text-muted">Loading the path…</p>
         )}
       </Panel>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <StatCards id="tour-links" title="Links" icon={Cable} total={links.length} rows={countBy(links, LINK_STATUSES)} />
+        <StatCards title="Nodes" icon={Waypoints} total={nodes.length} rows={countBy(nodes, NODE_STATUSES)} />
+      </div>
 
       <Panel
           id="tour-util"
