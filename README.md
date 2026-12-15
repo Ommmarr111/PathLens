@@ -1,59 +1,121 @@
 # PathLens
 
 Network-aware application monitoring and root cause analysis (graduation project 2026-2027).
-PathLens correlates application traces with network telemetry on one topology graph and measures its diagnostic accuracy with fault injection.
+PathLens puts application traces and network metrics on one topology map, so you can see whether a slow
+request is the app, the database or the network. In Phase 2 it also finds the cause by itself and we
+measure how accurate it is with real faults.
 
-**Status:** Phase 1 has started (deadline Jan 1, 2027). The repository holds the structure and the planning documents. Application code is added task by task.
+**Status:** Phase 1 is done. Phase 2 (weeks 7 to 16) has started: see
+[`docs/PathLens Phase 2 Execution Plan.md`](docs/PathLens%20Phase%202%20Execution%20Plan.md).
 
-## Repository layout
+## Run it
 
-| Path | Contents | Owner |
+You need **Docker** (Docker Desktop on Windows or Mac) and **Git**. On Windows, run the commands in
+**Git Bash**. It works on Windows with Docker Desktop and on Linux (CI starts it on every push to `main` and `omar`, and on every pull request).
+
+**1. Get the code and make your settings file**
+
+```bash
+git clone https://github.com/Ommmarr111/pathlens.git
+cd pathlens
+cp .env.example .env
+```
+
+Open `.env` and replace every `change-me` with a password of your own. `.env` stays on your machine
+and is never committed.
+
+**2. Start everything** (the lab, the back-end, the UI, Grafana)
+
+```bash
+docker compose --profile lab up -d --build
+```
+
+The first run downloads and builds the images, so it takes a while. Later runs are quick.
+
+**3. Open it**
+
+| What | Address | Notes |
 |---|---|---|
-| `/backend` | PathLens back-end (ASP.NET Core) | Omar |
-| `/demo/checkout` | Checkout demo app (ASP.NET Core + PostgreSQL) | Omar |
-| `/frontend` | React UI | Abdaltwab |
-| `/contracts` | `openapi.yaml` (API contract), `span-attributes.md`, `/ai` (Phase 2 AI contracts) | Omar (`/ai`: Raghad) |
-| `/db/platform` | Platform PostgreSQL schema scripts (numbered) | Raghad |
-| `/db/demo` | Demo database script | Omar |
-| `/lab` | Lab Compose, shaping, lab-check, `topology.yaml` | George |
-| `/ops` | OTel Collector, Tempo, Prometheus config, Grafana as code | Ali, George |
-| `/scripts` | Python helpers: topology loader, seed, synthetic span generator | George, Raghad |
-| `/docs` | Project documents, decision log, lab-check results | Omar |
-| `/compose.yaml` | Top-level `docker compose up` (added in DO-9) | Ali |
+| PathLens UI | http://localhost:4173 | Log in with `AUTH_STUB_USERNAME` and `AUTH_STUB_PASSWORD` from `.env` |
+| Back-end health | http://localhost:8080/api/health | Shows `degraded` for the first 1 to 2 minutes, until Tempo is ready |
+| Grafana | http://localhost:3000 | User `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env` |
+| Prometheus | http://localhost:9090 | Lab profile only |
+| Tempo | http://localhost:3200 | API only (the back-end and Grafana read traces from it) |
+| Checkout demo app | http://localhost:8081 | Gets about 5 requests a second from the lab's `client` |
 
-## Where to find things
+**4. Check that everything works** (optional, about 10 minutes)
+
+```bash
+bash scripts/e2e/e2e.sh
+```
+
+It ends with `E2E OK`. Add `--fresh` to start from a clean machine (it deletes this project's
+containers and volumes first). The full walkthrough is in [`docs/demo-script.md`](docs/demo-script.md).
+
+**5. Stop it**
+
+```bash
+docker compose --profile lab down       # stop, keep the data
+docker compose --profile lab down -v    # stop and delete the data too
+```
+
+### Without the lab
+
+To work on the back-end or the UI without the network lab, use the `no-lab` profile. It starts small
+stand-ins for checkout and its database instead of the routers.
+
+```bash
+docker compose --profile no-lab up -d --build
+```
+
+Never run both profiles at the same time. Stop one before you start the other.
+
+### If something goes wrong
+
+| Problem | What to do |
+|---|---|
+| A port is already in use | Change `BACKEND_PORT`, `FRONTEND_PORT` or `GRAFANA_PORT` in `.env`, then start again |
+| Health shows `degraded` right after start | Wait 1 to 2 minutes for Tempo, then reload |
+| A service keeps restarting | `docker compose --profile lab logs <service>` shows why |
+| Login fails | The user name must be an e-mail, exactly as `AUTH_STUB_USERNAME` in `.env` |
+| `E2E NOT OK` | The `FAIL` lines name the step. Run `bash scripts/e2e/e2e.sh` again once Tempo is ready |
+
+## Work on one part
+
+Each folder has its own README with the commands for day-to-day work.
+
+| Part | Folder | Quick start | Owner |
+|---|---|---|---|
+| Back-end (ASP.NET Core, .NET 10) | [`backend`](backend/README.md) | `dotnet test`, `dotnet run --project src/PathLens.Api` | Omar |
+| UI (React, Vite) | [`frontend`](frontend/README.md) | `npm ci`, then `npm run dev` (http://localhost:5173) | Abdaltwab |
+| Network lab and `topology.yaml` | [`lab`](lab/README.md) | `bash lab/lab-check.sh` (prints `LAB OK`) | George, Ali |
+| Helper scripts (Python) | [`scripts`](scripts/README.md) | Seed, Grafana dashboard, end-to-end test | George, Raghad |
+| AI contracts | [`contracts/ai`](contracts/ai) | Evidence bundle and analysis result schemas | Raghad |
+
+Other folders: `contracts` (the API contract, `openapi.yaml`), `db` (database scripts), `demo/checkout`
+(the demo app), `ops` (Collector, Tempo, Prometheus and Grafana settings), `docs` (all documents).
+
+## Documents
 
 | What | Where |
 |---|---|
-| Lab topology (fixed, never edited) | `/lab/topology.yaml` |
-| API contract v1.0 | `/contracts/openapi.yaml` |
-| Technical decisions | `/docs/architecture/PathLens Phase 1 Technical Baseline.md` |
-| Back-end coding rules | `/docs/architecture/PathLens Backend Implementation Guidelines.md` |
-| Scope, plan, network answers | `/docs/PathLens Proposal.md`, `/docs/PathLens Phase 1 Execution Plan.md`, `/docs/Metrics.md` |
-| Decision log | `/docs/decisions.md` |
-| Lab-check results | `/docs/verification.md` |
-| Tasks | GitHub Project board |
+| What we are building | [`docs/PathLens Proposal.md`](docs/PathLens%20Proposal.md) |
+| Phase 2 plan and tasks | [`docs/PathLens Phase 2 Execution Plan.md`](docs/PathLens%20Phase%202%20Execution%20Plan.md) |
+| Phase 2 technical design | [`docs/architecture/PathLens Phase 2 Technical Baseline.md`](docs/architecture/PathLens%20Phase%202%20Technical%20Baseline.md) |
+| API contract | [`contracts/openapi.yaml`](contracts/openapi.yaml) (v1.1 draft: [`contracts/openapi-v1.1-draft.yaml`](contracts/openapi-v1.1-draft.yaml)) |
+| Decisions | [`docs/decisions.md`](docs/decisions.md) |
+| Everything else | [`docs/README.md`](docs/README.md) |
 
 ## How we work
 
-- **Never push to `main`.**
-- **Branches:** one per task, named `<name>/<TaskID>-short-name`. Back-end work stays on one branch, `omar`.
-  - Names: `omar`, `raghad`, `abdaltwab`, `george`, `ali`.
-  - Example: `abdaltwab/FE-1-react-skeleton`.
-- **Merging:** only Omar merges into `main`, after one approval from another team member. Back-end work (Omar) needs no approval.
-- **Pull requests:**
-  - one purpose each
-  - about 300 changed lines at most
-  - reviewed within 24 hours
-  - CODEOWNERS decides who reviews
-- **API contract changes:** a PR with the `contract-change` label, approved by the back-end lead.
-- **Secrets:** never commit secrets or `.env` files. Use `.env.example`.
-- **Blocked for more than a day?** Say so in the group and name who you are waiting for.
-
-## How to run
-
-Not available yet. The Phase 1 target is one `docker compose up` from the repository root.
+- Work on your own branch and open a pull request to `main`. Back-end work goes on the `omar` branch.
+- Only Omar merges into `main`, and CI must be green first.
+- Any change to the API contract needs Omar's approval (label the pull request `contract-change`).
+- Never commit passwords, keys or `.env`. Put new settings in `.env.example` with a placeholder.
+- Docker images are pinned to a version, never `latest`.
+- Blocked for more than a day? Say so in the group and name who you are waiting for.
 
 ## Team
 
-Omar Ahmed (back-end lead, integrator) · Raghad Soliman (data, contracts, AI) · Abdaltwab Sayed (front-end) · George Amged (network, lab) · Ali Mohamed (network, DevOps)
+Omar Ahmed (back-end lead, integration) · Raghad Soliman (AI service, evaluation) ·
+Abdaltwab Sayed (front-end) · George Amged (network, lab) · Ali Mohamed (network, lab)
