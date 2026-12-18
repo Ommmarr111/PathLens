@@ -27,5 +27,6 @@ public class UserRepositoryTests(PlatformDatabaseFixture database)
         Assert.True(await repository.AnyAsync(Ct));
         Assert.Equal(new UserAccount("admin@pathlens.local", "h1", "admin"), await repository.FindAsync("admin@pathlens.local", Ct));
         Assert.Null(await repository.FindAsync("Admin@pathlens.local", Ct));
+        Assert.Null(await repository.FindAsync("admin\0@pathlens.local", Ct));
     }
 }

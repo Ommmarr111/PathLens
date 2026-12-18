@@ -11,6 +11,13 @@ public sealed class UserRepository(PlatformDbContext db, TimeProvider time) : IU
     public Task<UserAccount?> FindAsync(string username, CancellationToken cancellationToken) =>
         PlatformDb.CallAsync(async () =>
         {
+            // PostgreSQL text cannot hold a NUL character, so no user has one; sending it would fail with
+            // a 500 (found by the contract tests' fuzzing).
+            if (username.Contains('\0'))
+            {
+                return null;
+            }
+
             // PostgreSQL text equality is exact and case-sensitive.
             var user = await db.AppUser.AsNoTracking().FirstOrDefaultAsync(u => u.Username == username, cancellationToken);
             return user is null ? null : new UserAccount(user.Username, user.PasswordHash, user.Role);
