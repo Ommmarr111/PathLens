@@ -1,4 +1,7 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
+using PathLens.Api.Auth;
+using PathLens.Api.Background;
 using PathLens.Api.Errors;
 using PathLens.Api.Json;
 using PathLens.Application.Auth;
@@ -24,7 +27,9 @@ if (string.Equals(builder.Configuration["DOTNET_RUNNING_IN_CONTAINER"], "true", 
 builder.Services.AddInfrastructure(builder.Configuration);
 
 // Application services.
-builder.Services.AddScoped<LoginService>();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<UserSeeder>();
+builder.Services.AddHostedService<UserSeedingService>();
 builder.Services.AddScoped<TopologyQueryService>();
 builder.Services.AddScoped<PathService>();
 builder.Services.AddScoped<HealthService>();
@@ -49,6 +54,10 @@ builder.Services
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ProblemFactory.FromInvalidModelState);
 builder.Services.ConfigureHttpJsonOptions(options => JsonSetup.Apply(options.SerializerOptions));
 
+// JWT (P2 Baseline §4.8): 401/403 as ProblemDetails. Phase 1 endpoints stay open until the UI sends
+// tokens (FE-9, D-058); only endpoints marked [Authorize] check the token.
+builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, AuthProblems.Apply);
+
 // Errors (Guidelines §6.5).
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -69,6 +78,8 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/healthz");
 app.MapControllers();

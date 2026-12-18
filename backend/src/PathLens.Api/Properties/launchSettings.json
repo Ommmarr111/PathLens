@@ -8,7 +8,12 @@
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ConnectionStrings__Platform": "Host=localhost;Port=5432;Database=pathlens",
         "Prometheus__BaseUrl": "http://localhost:9090",
-        "Tempo__BaseUrl": "http://localhost:3200"
+        "Tempo__BaseUrl": "http://localhost:3200",
+        "Auth__Jwt__SigningKey": "local-development-only-signing-key-not-a-secret",
+        "Auth__InitialAdmin__Username": "admin@pathlens.local",
+        "Auth__InitialAdmin__Password": "local-dev-admin",
+        "Auth__InitialViewer__Username": "viewer@pathlens.local",
+        "Auth__InitialViewer__Password": "local-dev-viewer"
       },
       "applicationUrl": "https://localhost:54610;http://localhost:54611"
     }

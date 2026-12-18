@@ -17,7 +17,7 @@ public class OptionsValidationTests
         Assert.Empty(Validate(new TopologyHealthOptions()));
         Assert.Empty(Validate(new TraceRecordsOptions()));
         Assert.Empty(Validate(new ServerTimeOptions()));
-        Assert.Empty(Validate(new AuthStubOptions()));
+        Assert.Empty(Validate(ValidAuth()));
         Assert.Empty(Validate(new CorsOptions { AllowedOrigins = ["http://localhost:5173"] }));
     }
 
@@ -75,10 +75,45 @@ public class OptionsValidationTests
     }
 
     [Fact]
-    public void Validate_AuthRoleUnknown_IsInvalid()
+    public void Validate_AuthSigningKeyShorterThan32Bytes_IsInvalid()
     {
-        Assert.NotEmpty(Validate(new AuthStubOptions { Role = "root" }));
+        var auth = ValidAuth();
+        auth.Jwt.SigningKey = new string('k', 31);
+        Assert.NotEmpty(Validate(auth));
     }
+
+    [Fact]
+    public void Validate_AuthViewerMissing_IsInvalid()
+    {
+        var auth = ValidAuth();
+        auth.InitialViewer = new InitialUserOptions();
+        Assert.NotEmpty(Validate(auth));
+    }
+
+    [Fact]
+    public void Validate_AuthAdminAndViewerSameName_IsInvalid()
+    {
+        var auth = ValidAuth();
+        auth.InitialViewer.Username = auth.InitialAdmin.Username;
+        Assert.NotEmpty(Validate(auth));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1441)]
+    public void Validate_AuthLifetimeOutOfRange_IsInvalid(int minutes)
+    {
+        var auth = ValidAuth();
+        auth.Jwt.LifetimeMinutes = minutes;
+        Assert.NotEmpty(Validate(auth));
+    }
+
+    private static AuthOptions ValidAuth() => new()
+    {
+        Jwt = new JwtOptions { SigningKey = new string('k', 32) },
+        InitialAdmin = new InitialUserOptions { Username = "admin@pathlens.local", Password = "a" },
+        InitialViewer = new InitialUserOptions { Username = "viewer@pathlens.local", Password = "v" },
+    };
 
     [Theory]
     [InlineData("localhost:5173")]

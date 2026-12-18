@@ -7,6 +7,8 @@ Numbered plain-SQL scripts, applied in this order on an empty database (Baseline
 | `001_schema.sql` | Tables `node`, `interface`, `link`, `service`, `alias`, `topology_meta`, with the constraints of Baseline §6 and the OpenAPI ID formats |
 | `002_seed.sql` | **Generated** from `/lab/topology.yaml` by `/scripts/platform_seed.py`. Do not edit by hand |
 | `003_topology_path.sql` | `topology_path(src_node, dst_node)`: the ordered hops of the shortest path; only routers are transit nodes; no loops |
+| `004_users.sql` | Phase 2: table `app_user` (D-054) |
+| `005_incidents.sql` | Phase 2: tables `incident` (at most one open per service), `evidence_bundle` (one per incident), `analysis` (every answer, invalid AI answers too) |
 
 Regenerate the seed after any change to the generator (topology.yaml itself is fixed, D-005):
 
@@ -18,4 +20,6 @@ The generator and the seed both fail on the Baseline §4.1 errors (duplicate ID,
 
 CI (job "Platform database") checks that the seed is up to date and that `backend/src/PathLens.Infrastructure/Persistence/Scaffolded` is exactly what `dotnet ef dbcontext scaffold` generates from these scripts.
 
-Phase 1 tables only. `users` and `incidents` are added in Phase 2. Written by Omar on Dec 3 (decisions.md D-021).
+Topology tables (001 to 003) are read-only for the back-end; it writes only the Phase 2 tables (004, 005; Phase 2 Addendum §4). `006_sla.sql` comes with BE-19. Written by Omar on Dec 3 (decisions.md D-021); Phase 2 tables added Dec 18 (BE-11, D-057).
+
+After a script change, a running stack needs a new database volume: `docker compose down -v`, then up again.

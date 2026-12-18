@@ -227,10 +227,10 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 ### BE-10 · Contract v1.1
 - [ ] `/contracts/openapi-v1.1-draft.yaml` reviewed by Abdaltwab (UI) and Raghad (AI)
 - [ ] `analyzer.kind: manual` added to `contracts/ai/analysis-result.schema.json` with Raghad
-- [ ] The draft replaces `/contracts/openapi.yaml`; Prism mock serves v1.1; contract tests updated
+- [ ] The draft replaces `/contracts/openapi.yaml` only when JWT and the Phase 2 endpoints exist (D-055); then Prism mock serves v1.1 and contract tests are updated
 - [ ] PR with the `contract-change` label
 
 ### BE-11 · Phase 2 tables
-- [ ] `004`–`006` apply cleanly on an empty database after `001`–`003`
+- [ ] `004` and `005` apply cleanly on an empty database after `001`–`003` (`006_sla.sql` comes with BE-19, Stage 3)
 - [ ] Scaffold again; no hand edits in `Scaffolded`
 - [ ] Partial unique index test passes

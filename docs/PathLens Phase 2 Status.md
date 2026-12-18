@@ -1,6 +1,6 @@
 # PathLens — Phase 2 Status
 
-**Updated: Tue Dec 15, 2026 · Updated at every Thursday gate**
+**Updated: Fri Dec 18, 2026 · Updated at every Thursday gate**
 
 Live task tracking is on the GitHub Project board. Decisions are in `/docs/decisions.md`. This file is a short weekly snapshot.
 
@@ -11,8 +11,8 @@ Live task tracking is on the GitHub Project board. Decisions are in `/docs/decis
 | Phase 1 | Closed Dec 12: every goal met [Confirmed, decisions D-040 to D-044] |
 | Stage | Before Phase 2 kickoff (Stage 0) |
 | Deadline | [Pending], weeks 7 to 16 (Proposal §5) |
-| Phase 2 documents | Approved by Omar Dec 15, in `docs/` on branch `omar`: Execution Plan v1.0, Technical Baseline v1.0, Guidelines addendum v1.0, `/contracts/openapi-v1.1-draft.yaml` (validated as OpenAPI 3.0.3), decisions D-045 to D-050 |
-| Code | None for Phase 2 |
+| Phase 2 documents | Approved by Omar Dec 15, merged to `main` (PR #40): Execution Plan v1.0, Technical Baseline v1.0, Guidelines addendum v1.0, `/contracts/openapi-v1.1-draft.yaml` (validated as OpenAPI 3.0.3), decisions D-045 to D-050; D-051 to D-054 added Dec 18 |
+| Code | None for Phase 2. BE-10 (contract v1.1) started Dec 18 |
 | Lab checks V21 to V30 | None done |
 
 ## Gates
@@ -35,12 +35,11 @@ Live task tracking is on the GitHub Project board. Decisions are in `/docs/decis
 | Agree the deadline with the team | Omar, team | [Pending] |
 | Split NW tasks between George and Ali | George, Ali | [Pending] |
 | AI model shortlist (AI-2) | Raghad | Not started |
-| Merge branch `omar` into `main` | Omar | Pushed Dec 15, waiting for merge |
+| Merge branch `omar` into `main` | Omar | Done (PR #40, Dec 15) |
 
 ## Working choices to confirm at kickoff
 
-Used in the Phase 2 documents as [Assumption]. Each becomes a D-row when confirmed.
-
+Used in the Phase 2 documents as [Assumption]. Each becomes a D-row when confirmed. Confirmed Dec 18: D-051 (error codes), D-052 (`POST /api/analysis` body), D-053 (`analyzer.kind: manual`, made with Raghad), D-054 (`app_user`).
 
 | Proposal | Where |
 |---|---|
@@ -49,12 +48,8 @@ Used in the Phase 2 documents as [Assumption]. Each becomes a D-row when confirm
 | HTTP uptime probe joins the 1 s scrape set | P2 Baseline §2 row 7 |
 | Back-end writes Phase 2 tables with EF Core (still database-first, no migrations); two background loops | P2 Baseline §2 rows 1 to 3 |
 | `sla_daily` table: one SLA row per day, because Prometheus keeps 7 days | P2 Baseline §4.1, §4.7 |
-| `app_user` instead of `users` (reserved word) | P2 Baseline §4.1 |
-| `analyzer.kind: manual` in `contracts/ai/analysis-result.schema.json` | P2 Baseline §4.6; Execution Plan §3 |
 | Invalid AI answers are stored and not retried | P2 Baseline §4.6 |
 | `quiet_before_s` 300 → 420 (or a 240 s baseline) | P2 Baseline §4.9 |
-| New error codes `unauthorized`, `forbidden`, `unknown_incident`, `evidence_not_ready` | P2 Baseline §5; `/contracts/openapi-v1.1-draft.yaml` |
-| `POST /api/analysis` takes `{incident_id, analyzer}` instead of a bundle | `/contracts/openapi-v1.1-draft.yaml`; the v1.0 placeholder said "evidence bundle in, ranked suspects out" |
 
 ## Risks
 

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PathLens.Application.Abstractions;
 using PathLens.Application.Options;
+using PathLens.Infrastructure.Auth;
 using PathLens.Infrastructure.Health;
 using PathLens.Infrastructure.Persistence;
 using PathLens.Infrastructure.Prometheus;
@@ -30,15 +31,21 @@ public static class DependencyInjection
         services.AddValidatedOptions<TraceRecordsOptions>(configuration, TraceRecordsOptions.SectionName);
         services.AddValidatedOptions<LinkRangeOptions>(configuration, LinkRangeOptions.SectionName);
         services.AddValidatedOptions<ServerTimeOptions>(configuration, ServerTimeOptions.SectionName);
-        services.AddValidatedOptions<AuthStubOptions>(configuration, AuthStubOptions.SectionName);
+        services.AddValidatedOptions<AuthOptions>(configuration, AuthOptions.SectionName);
         services.AddValidatedOptions<CorsOptions>(configuration, CorsOptions.SectionName);
 
-        // Platform database (Guidelines §9.1): read-only, no tracking, connection string from the environment.
+        // Platform database (Guidelines §9.1): no tracking by default (topology is read-only; Phase 2 tables are written, Addendum §4), connection string from the environment.
         services.AddDbContext<PlatformDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<IOptions<ConnectionStringsOptions>>().Value.Platform)
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         services.AddScoped<ITopologyRepository, TopologyRepository>();
         services.AddScoped<IPathFinder, PathFinder>();
+
+        // Users and JWT (P2 Baseline §4.8; Phase 2 Addendum §6.4).
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
+        services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
+        services.AddJwtAuthentication();
 
         // Tempo (Guidelines §9.3): typed HttpClient with the base URL and timeout from Tempo:*.
         services.AddHttpClient<TempoClient>((provider, client) =>

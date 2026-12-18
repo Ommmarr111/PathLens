@@ -43,7 +43,7 @@ services:
       POSTGRES_USER: platform
       POSTGRES_PASSWORD: ${PLATFORM_DB_PASSWORD:?set PLATFORM_DB_PASSWORD in .env}
     volumes:
-      # DB init (DO-9): 001_schema.sql, 002_seed.sql, 003_topology_path.sql run in name order on an
+      # DB init (DO-9): every db/platform/0*.sql script (001 to 005) runs in name order on an
       # empty volume only. After a script change: docker compose down -v, then up again.
       - ./db/platform:/docker-entrypoint-initdb.d:ro
       - platform-db-data:/var/lib/postgresql/data
@@ -63,8 +63,11 @@ services:
       Prometheus__BaseUrl: ${PROMETHEUS_URL:?set PROMETHEUS_URL in .env}
       Tempo__BaseUrl: http://tempo:3200
       Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:?set CORS_ALLOWED_ORIGIN in .env}
-      Auth__Stub__Username: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
-      Auth__Stub__Password: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
+      Auth__Jwt__SigningKey: ${AUTH_JWT_SIGNING_KEY:?set AUTH_JWT_SIGNING_KEY in .env}
+      Auth__InitialAdmin__Username: ${AUTH_ADMIN_USERNAME:?set AUTH_ADMIN_USERNAME in .env}
+      Auth__InitialAdmin__Password: ${AUTH_ADMIN_PASSWORD:?set AUTH_ADMIN_PASSWORD in .env}
+      Auth__InitialViewer__Username: ${AUTH_VIEWER_USERNAME:?set AUTH_VIEWER_USERNAME in .env}
+      Auth__InitialViewer__Password: ${AUTH_VIEWER_PASSWORD:?set AUTH_VIEWER_PASSWORD in .env}
       # server_ms from the demo database's JSON log: B (pg_log), D-036. "estimated" switches to C.
       # B needs statement logging on in the demo database (DEMO_DB_LOG_MIN_DURATION_MS=0).
       ServerTime__Source: ${SERVER_TIME_SOURCE:-pg_log}
@@ -125,8 +128,8 @@ services:
       PROMETHEUS_URL: http://prometheus:9090
       GRAFANA_URL: http://grafana:3000
       GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
-      AUTH_STUB_USERNAME: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
-      AUTH_STUB_PASSWORD: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
+      AUTH_ADMIN_USERNAME: ${AUTH_ADMIN_USERNAME:?set AUTH_ADMIN_USERNAME in .env}
+      AUTH_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:?set AUTH_ADMIN_PASSWORD in .env}
     volumes:
       - ./.github/scripts/lab-backend-check.py:/e2e/lab-backend-check.py:ro
       - ./scripts/e2e/phase1_check.py:/e2e/phase1_check.py:ro

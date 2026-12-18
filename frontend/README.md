@@ -49,7 +49,7 @@ Do not edit it by hand: change the contract (a `contract-change` pull request), 
   `viewer`, with the email as `username` (the contract's `User` has only `username` and `role`).
   When the real endpoint exists: add it to the contract, run `npm run api:gen`, use the generated function.
 - Login asks for email and password. The contract's `LoginRequest` is `{ username, password }`
-  (any non-empty string), so the email is sent as `username`. `AUTH_STUB_USERNAME` in `.env` must
+  (any non-empty string), so the email is sent as `username`. `AUTH_ADMIN_USERNAME` (or `AUTH_VIEWER_USERNAME`) in `.env` must
   therefore be an email (`.env.example`: `admin@pathlens.local`).
 - Form rules are Zod schemas in `src/schemas/`. Password fields have a show / hide (eye) button.
 

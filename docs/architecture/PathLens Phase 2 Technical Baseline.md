@@ -99,8 +99,8 @@ New numbered plain-SQL scripts after `003_topology_path.sql` [Confirmed pattern,
 |---|---|---|
 | `app_user` | `username`, `password_hash`, `role`, `created_at` | PK `username`; `role` in (admin, viewer) |
 | `incident` | `incident_id`, `affected_service`, `symptom_kind`, `symptom_description`, `status`, `opened_at`, `resolved_at`, `detector`, `detector_version` | PK; FK `affected_service` → `service.name`; `status` in (open, resolved); `symptom_kind` in (slow, errors, unavailable); `resolved_at` null while open, > `opened_at` when set; at most one open incident per service |
-| `evidence_bundle` | `bundle_id`, `incident_id`, `created_at`, `body` (jsonb) | PK `bundle_id`; FK incident; `body` is the bundle exactly as built |
-| `analysis` | `analysis_id`, `incident_id`, `bundle_id`, `analyzer_kind`, `analyzer_name`, `analyzer_version`, `model`, `valid`, `errors` (jsonb), `status`, `layer`, `duration_ms`, `produced_at`, `body` (jsonb) | PK; FKs; `analyzer_kind` in (rules, ai, manual); `body` null when the answer could not be parsed; raw text kept in `errors` |
+| `evidence_bundle` | `bundle_id`, `incident_id`, `created_at`, `body` (jsonb) | PK `bundle_id`; FK incident, one bundle per incident; `body` is the bundle as built (jsonb keeps the content, not the exact spacing or key order) |
+| `analysis` | `analysis_id`, `incident_id`, `bundle_id`, `analyzer_kind`, `analyzer_name`, `analyzer_version`, `model`, `valid`, `errors` (jsonb), `raw_output`, `status`, `layer`, `duration_ms`, `produced_at`, `stored_at`, `body` (jsonb) | PK; FKs; `analyzer_kind` in (rules, ai, manual); `body` null when the answer could not be parsed; the raw text is then kept in `raw_output` (API field `raw_output`, contract v1.1) |
 | `sla_daily` | `day` (UTC date), `service`, `uptime_pct`, `uptime_status`, `probe_samples`, `incidents_opened`, `incidents_resolved`, `mttr_s`, `computed_at` | PK (`day`, `service`) |
 
 - `app_user`, not `users`: `user` is reserved in PostgreSQL (**general knowledge**). [Assumption] The Proposal says "users"; the name is cosmetic.
@@ -272,9 +272,9 @@ Phase 1 operations are unchanged except that they now need a token (§4.8).
 | GET | `/api/incidents/{incident_id}/analyses` | Every stored analysis of the incident | viewer |
 | POST | `/api/analysis` | Run `rules` or `ai` on an incident's bundle | admin |
 | GET | `/api/uptime?service=&start=&end=` | Uptime over a range (≤ 7 days) | viewer |
-| GET | `/api/mttr?start=&end=` | MTTR over a range | viewer |
-| GET | `/api/sla/reports?from_day=&to_day=` | Daily SLA rows and the period total | viewer |
-| GET | `/api/sla/reports/export?from_day=&to_day=&format=csv` | Export | viewer |
+| GET | `/api/mttr?service=&start=&end=` | MTTR over a range | viewer |
+| GET | `/api/sla/reports?service=&from_day=&to_day=` | Daily SLA rows and the period total | viewer |
+| GET | `/api/sla/reports/export?service=&from_day=&to_day=&format=csv` | Export | viewer |
 
 **New error codes** [Assumption]
 
