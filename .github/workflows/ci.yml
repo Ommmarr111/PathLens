@@ -78,6 +78,11 @@ jobs:
           -e "ConnectionStrings__Platform=Host=platform-db.invalid;Database=pathlens;Username=ci"
           -e "Prometheus__BaseUrl=http://prometheus.invalid"
           -e "Tempo__BaseUrl=http://tempo.invalid"
+          -e "Auth__Jwt__SigningKey=ci-smoke-test-only-signing-key-0123456789"
+          -e "Auth__InitialAdmin__Username=admin@pathlens.ci"
+          -e "Auth__InitialAdmin__Password=ci-smoke-admin"
+          -e "Auth__InitialViewer__Username=viewer@pathlens.ci"
+          -e "Auth__InitialViewer__Password=ci-smoke-viewer"
 
       - name: Build front-end image
         run: docker build -t pathlens-frontend:ci frontend
