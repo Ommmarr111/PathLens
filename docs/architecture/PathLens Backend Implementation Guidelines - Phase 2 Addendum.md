@@ -231,6 +231,6 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 - [ ] PR with the `contract-change` label
 
 ### BE-11 · Phase 2 tables
-- [ ] `004`–`006` apply cleanly on an empty database after `001`–`003`
+- [ ] `004` and `005` apply cleanly on an empty database after `001`–`003` (`006_sla.sql` comes with BE-19, Stage 3)
 - [ ] Scaffold again; no hand edits in `Scaffolded`
 - [ ] Partial unique index test passes

@@ -189,7 +189,7 @@ Split between the two [Pending]; they agree it at kickoff.
 |---|---|---|---|
 |Omar|Everyone|BE-9 detection note and BE-10 contract v1.1|Stage 0|
 |Raghad|Omar|AI-2 model decision|Stage 0|
-|George, Ali|Omar|HTTP probe (NW-10)|Stage 1|
+|George, Ali|Omar|HTTP probe (NW-10); BE-9 calibration needs it|Stage 0|
 |George, Ali|Omar, Raghad|Fault runner and first `fault_log.json` batch|Stage 1|
 |Omar|Raghad|Stored real bundles from BE-15|Stage 2|
 |Omar|Abdaltwab|Real incidents and analyses|Stage 2|
