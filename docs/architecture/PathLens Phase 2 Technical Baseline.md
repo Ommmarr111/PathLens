@@ -99,8 +99,8 @@ New numbered plain-SQL scripts after `003_topology_path.sql` [Confirmed pattern,
 |---|---|---|
 | `app_user` | `username`, `password_hash`, `role`, `created_at` | PK `username`; `role` in (admin, viewer) |
 | `incident` | `incident_id`, `affected_service`, `symptom_kind`, `symptom_description`, `status`, `opened_at`, `resolved_at`, `detector`, `detector_version` | PK; FK `affected_service` → `service.name`; `status` in (open, resolved); `symptom_kind` in (slow, errors, unavailable); `resolved_at` null while open, > `opened_at` when set; at most one open incident per service |
-| `evidence_bundle` | `bundle_id`, `incident_id`, `created_at`, `body` (jsonb) | PK `bundle_id`; FK incident; `body` is the bundle exactly as built |
-| `analysis` | `analysis_id`, `incident_id`, `bundle_id`, `analyzer_kind`, `analyzer_name`, `analyzer_version`, `model`, `valid`, `errors` (jsonb), `raw_output`, `status`, `layer`, `duration_ms`, `produced_at`, `body` (jsonb) | PK; FKs; `analyzer_kind` in (rules, ai, manual); `body` null when the answer could not be parsed; the raw text is then kept in `raw_output` (API field `raw_output`, contract v1.1) |
+| `evidence_bundle` | `bundle_id`, `incident_id`, `created_at`, `body` (jsonb) | PK `bundle_id`; FK incident, one bundle per incident; `body` is the bundle as built (jsonb keeps the content, not the exact spacing or key order) |
+| `analysis` | `analysis_id`, `incident_id`, `bundle_id`, `analyzer_kind`, `analyzer_name`, `analyzer_version`, `model`, `valid`, `errors` (jsonb), `raw_output`, `status`, `layer`, `duration_ms`, `produced_at`, `stored_at`, `body` (jsonb) | PK; FKs; `analyzer_kind` in (rules, ai, manual); `body` null when the answer could not be parsed; the raw text is then kept in `raw_output` (API field `raw_output`, contract v1.1) |
 | `sla_daily` | `day` (UTC date), `service`, `uptime_pct`, `uptime_status`, `probe_samples`, `incidents_opened`, `incidents_resolved`, `mttr_s`, `computed_at` | PK (`day`, `service`) |
 
 - `app_user`, not `users`: `user` is reserved in PostgreSQL (**general knowledge**). [Assumption] The Proposal says "users"; the name is cosmetic.

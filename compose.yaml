@@ -43,7 +43,7 @@ services:
       POSTGRES_USER: platform
       POSTGRES_PASSWORD: ${PLATFORM_DB_PASSWORD:?set PLATFORM_DB_PASSWORD in .env}
     volumes:
-      # DB init (DO-9): 001_schema.sql, 002_seed.sql, 003_topology_path.sql run in name order on an
+      # DB init (DO-9): every db/platform/0*.sql script (001 to 005) runs in name order on an
       # empty volume only. After a script change: docker compose down -v, then up again.
       - ./db/platform:/docker-entrypoint-initdb.d:ro
       - platform-db-data:/var/lib/postgresql/data
