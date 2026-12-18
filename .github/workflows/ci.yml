@@ -109,7 +109,7 @@ jobs:
 
       - name: Database passwords for this run only
         run: |
-          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
             password="$(openssl rand -hex 16)"
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
@@ -318,7 +318,7 @@ jobs:
       # Only the variables /compose.yaml requires; no platform service is started here.
       - name: Placeholder passwords for this run only
         run: |
-          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
             password="$(openssl rand -hex 16)"
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
@@ -450,7 +450,7 @@ jobs:
 
       - name: Passwords for this run only
         run: |
-          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
             password="$(openssl rand -hex 16)"
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
@@ -464,7 +464,7 @@ jobs:
       # BE-7 (D-039): the end-to-end script people run on their own machine, with the same demo command.
       # Starts everything, lab-check with iperf3, the 5 req/s demo load, then the e2e-check container:
       # the back-end on real lab data (items 4 to 6), Prometheus one-second metrics (item 3), the UI and
-      # login stub (item 7), Grafana (item 9). Everything stays up for the steps below.
+      # login (item 7), Grafana (item 9). Everything stays up for the steps below.
       - name: End-to-end test (scripts/e2e/e2e.sh)
         run: bash scripts/e2e/e2e.sh
 

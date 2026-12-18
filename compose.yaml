@@ -63,8 +63,11 @@ services:
       Prometheus__BaseUrl: ${PROMETHEUS_URL:?set PROMETHEUS_URL in .env}
       Tempo__BaseUrl: http://tempo:3200
       Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:?set CORS_ALLOWED_ORIGIN in .env}
-      Auth__Stub__Username: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
-      Auth__Stub__Password: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
+      Auth__Jwt__SigningKey: ${AUTH_JWT_SIGNING_KEY:?set AUTH_JWT_SIGNING_KEY in .env}
+      Auth__InitialAdmin__Username: ${AUTH_ADMIN_USERNAME:?set AUTH_ADMIN_USERNAME in .env}
+      Auth__InitialAdmin__Password: ${AUTH_ADMIN_PASSWORD:?set AUTH_ADMIN_PASSWORD in .env}
+      Auth__InitialViewer__Username: ${AUTH_VIEWER_USERNAME:?set AUTH_VIEWER_USERNAME in .env}
+      Auth__InitialViewer__Password: ${AUTH_VIEWER_PASSWORD:?set AUTH_VIEWER_PASSWORD in .env}
       # server_ms from the demo database's JSON log: B (pg_log), D-036. "estimated" switches to C.
       # B needs statement logging on in the demo database (DEMO_DB_LOG_MIN_DURATION_MS=0).
       ServerTime__Source: ${SERVER_TIME_SOURCE:-pg_log}
@@ -125,8 +128,8 @@ services:
       PROMETHEUS_URL: http://prometheus:9090
       GRAFANA_URL: http://grafana:3000
       GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
-      AUTH_STUB_USERNAME: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
-      AUTH_STUB_PASSWORD: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
+      AUTH_ADMIN_USERNAME: ${AUTH_ADMIN_USERNAME:?set AUTH_ADMIN_USERNAME in .env}
+      AUTH_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:?set AUTH_ADMIN_PASSWORD in .env}
     volumes:
       - ./.github/scripts/lab-backend-check.py:/e2e/lab-backend-check.py:ro
       - ./scripts/e2e/phase1_check.py:/e2e/phase1_check.py:ro

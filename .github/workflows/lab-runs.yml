@@ -27,7 +27,7 @@ jobs:
 
       - name: Passwords for this run only
         run: |
-          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
             password="$(openssl rand -hex 16)"
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"

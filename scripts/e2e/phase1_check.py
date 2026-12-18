@@ -4,7 +4,7 @@ Runs in the e2e-check container on the management network (compose.yaml, profile
 lab-backend-check.py has checked items 4, 5 and 6. Checks:
   item 3  Prometheus: every target up; interface counters, qdisc drops, cAdvisor CPU and memory,
           and the 8 hop probes arrive every second (counted samples, not the config file)
-  item 7  the UI is served, reaches the back-end through nginx, the login stub accepts the fixed user
+  item 7  the UI is served, reaches the back-end through nginx, login accepts the admin user
           and rejects a wrong password, the Phase 2 placeholders answer 501 (x-phase2)
   item 9  Grafana is up with the Prometheus data source and the links dashboard
 Prints PASS or FAIL for each check. Exit code 0 only if everything passes.
@@ -78,7 +78,7 @@ if any(m.startswith("item 3: cAdvisor") for m in failed):
 probes = promql('count(probe_success{job="blackbox-icmp"})')
 check(probes == 8, f"item 3: {probes} hop probes, expected 8")
 
-# ----- item 7: the UI on the real back-end and the login stub
+# ----- item 7: the UI on the real back-end and the login
 for page in ("/", "/overview", "/topology", "/traces"):
     status, body = request(UI + page)
     check(status == 200 and '<div id="root"' in body, f"item 7: UI page {page} ({status})")
@@ -87,13 +87,13 @@ check(status == 200 and json.loads(body)["status"] == "ok", f"item 7: /api/healt
 
 login = lambda password: request(
     UI + "/api/auth/login",
-    json.dumps({"username": os.environ["AUTH_STUB_USERNAME"], "password": password}).encode(),
+    json.dumps({"username": os.environ["AUTH_ADMIN_USERNAME"], "password": password}).encode(),
     {"Content-Type": "application/json"},
 )
-status, body = login(os.environ["AUTH_STUB_PASSWORD"])
-check(status == 200 and json.loads(body)["token_type"] == "stub", f"item 7: login stub accepts the fixed user ({status})")
-status, _ = login(os.environ["AUTH_STUB_PASSWORD"] + "-wrong")
-check(status == 401, f"item 7: login stub rejects a wrong password ({status})")
+status, body = login(os.environ["AUTH_ADMIN_PASSWORD"])
+check(status == 200 and json.loads(body)["token_type"] == "bearer", f"item 7: login accepts the admin user and returns a JWT ({status}, BE-14)")
+status, _ = login(os.environ["AUTH_ADMIN_PASSWORD"] + "-wrong")
+check(status == 401, f"item 7: login rejects a wrong password ({status})")
 
 for method, path in (("GET", "/api/incidents"), ("GET", "/api/uptime"), ("GET", "/api/mttr"),
                      ("GET", "/api/sla/reports"), ("POST", "/api/analysis")):

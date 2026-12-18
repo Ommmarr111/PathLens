@@ -36,7 +36,7 @@ The first run downloads and builds the images, so it takes a while. Later runs a
 
 | What | Address | Notes |
 |---|---|---|
-| PathLens UI | http://localhost:4173 | Log in with `AUTH_STUB_USERNAME` and `AUTH_STUB_PASSWORD` from `.env` |
+| PathLens UI | http://localhost:4173 | Log in with `AUTH_ADMIN_USERNAME` / `AUTH_ADMIN_PASSWORD` (or the viewer pair) from `.env` |
 | Back-end health | http://localhost:8080/api/health | Shows `degraded` for the first 1 to 2 minutes, until Tempo is ready |
 | Grafana | http://localhost:3000 | User `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env` |
 | Prometheus | http://localhost:9090 | Lab profile only |
@@ -77,7 +77,7 @@ Never run both profiles at the same time. Stop one before you start the other.
 | A port is already in use | Change `BACKEND_PORT`, `FRONTEND_PORT` or `GRAFANA_PORT` in `.env`, then start again |
 | Health shows `degraded` right after start | Wait 1 to 2 minutes for Tempo, then reload |
 | A service keeps restarting | `docker compose --profile lab logs <service>` shows why |
-| Login fails | The user name must be an e-mail, exactly as `AUTH_STUB_USERNAME` in `.env` |
+| Login fails | The user name must be an e-mail, exactly as `AUTH_ADMIN_USERNAME` in `.env`. Users are created only on a new database volume: after changing them, `docker compose down -v` |
 | `E2E NOT OK` | The `FAIL` lines name the step. Run `bash scripts/e2e/e2e.sh` again once Tempo is ready |
 
 ## Work on one part

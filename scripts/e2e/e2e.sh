@@ -78,7 +78,7 @@ fi
 step "1. Lab and platform start with one command (item 1)" services_up
 step "2. lab-check: interfaces, IPs, tbf, paths$([ -z "$QUICK" ] && echo ', iperf3') (item 2)" bash lab/lab-check.sh $QUICK
 step "3. Demo load from client, about 5 requests per second (item 4)" demo_load
-step "4. Back-end, Prometheus, UI, login stub and Grafana on real lab data (items 3 to 7, 9)" \
+step "4. Back-end, Prometheus, UI, login and Grafana on real lab data (items 3 to 7, 9)" \
   $COMPOSE --profile e2e run --rm e2e-check
 
 echo
