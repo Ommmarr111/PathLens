@@ -13,7 +13,13 @@ public class TopologyApiTests(PlatformDatabaseFixture database)
     {
         database.RequireDocker();
         return new PathLensApiFactory()
-            .WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Platform", connectionString))
+            .WithWebHostBuilder(builder => builder
+                .UseSetting("ConnectionStrings:Platform", connectionString)
+                // Unreachable without a DNS lookup: port 1 on loopback refuses at once. A made-up host name
+                // made these tests flaky on CI runners, where the lookup itself sometimes passed the 5 s
+                // timeout and turned the expected 503 into a 504.
+                .UseSetting("Prometheus:BaseUrl", "http://127.0.0.1:1")
+                .UseSetting("Tempo:BaseUrl", "http://127.0.0.1:1"))
             .CreateClient();
     }
 
@@ -98,7 +104,7 @@ public class TopologyApiTests(PlatformDatabaseFixture database)
     [Fact]
     public async Task GetHealth_SeededWithoutPrometheusAndTempo_IsDegradedWithTopology()
     {
-        // The test settings point Prometheus and Tempo at hosts that do not exist.
+        // Prometheus and Tempo point at a closed port (see Client).
         var response = await Client(database.SeededConnectionString).GetAsync("/api/health", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -138,7 +144,7 @@ public class TopologyApiTests(PlatformDatabaseFixture database)
     [InlineData("/api/topology/health")]
     public async Task MetricsEndpoints_PrometheusUnreachable_Return503(string url)
     {
-        // Edge case 3: Prometheus is the main source here. The test settings point it at a host that does not exist.
+        // Edge case 3: Prometheus is the main source here. It points at a closed port (see Client).
         var response = await Client(database.SeededConnectionString).GetAsync(url, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
