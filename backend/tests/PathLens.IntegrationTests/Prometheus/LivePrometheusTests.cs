@@ -62,4 +62,31 @@ public class LivePrometheusTests
         await Assert.ThrowsAsync<UpstreamErrorException>(
             () => Client().QueryAsync("up{", null, TestContext.Current.CancellationToken));
     }
+
+    /// <summary>The window subqueries of the evidence builder run on a real Prometheus (its own <c>up</c> series).</summary>
+    [Fact]
+    public async Task WindowReader_UpOfPrometheusItself_MeanMaxAndShare()
+    {
+        const string catalogJson = """
+            {"metrics":[{"canonical":"up","promql":"up{selector}","sample_promql":"up{selector}","window":null,
+              "scrape_interval_s":1,"matchers":{},"labels":{"name":"job"}}]}
+            """;
+        var reader = new PrometheusWindowReader(
+            Client(), MetricCatalog.Parse(catalogJson), Microsoft.Extensions.Options.Options.Create(new PathLens.Application.Options.MetricsOptions()));
+        var end = DateTimeOffset.UtcNow;
+
+        var result = await reader.ReadWindowAsync(
+            "up",
+            [new Dictionary<string, string> { ["name"] = "prometheus" }, new Dictionary<string, string> { ["name"] = "no-such-job" }],
+            end.AddSeconds(-60),
+            end,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Available);
+        var (self, none) = (result.Readings[0], result.Readings[1]);
+        Assert.Equal(1d, self.Mean);
+        Assert.Equal(1d, self.Max);
+        Assert.InRange(self.PresentShare, 0.01, 1);
+        Assert.Equal(PathLens.Application.Abstractions.WindowReading.None, none);
+    }
 }

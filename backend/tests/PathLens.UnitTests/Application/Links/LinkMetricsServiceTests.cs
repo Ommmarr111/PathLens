@@ -41,6 +41,9 @@ public class LinkMetricsServiceTests
         public Task<IReadOnlyDictionary<string, string>> ResolveAliasesAsync(
             IReadOnlyCollection<string> aliases, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+
+        public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetAliasesAsync(
+            IReadOnlyCollection<string> nodeIds, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     /// <summary>Answers each metric from a function of the target; records the targets it was asked for.</summary>
