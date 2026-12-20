@@ -116,4 +116,23 @@ public class MetricCatalogTests
             "rate(node_qdisc_drops_total{device=\"eth0\",node=\"R1\"}[5s])",
             query);
     }
+
+    [Fact]
+    public void BuildWindowQuery_LatencyMs_IsASubqueryAtTheScrapeInterval()
+    {
+        var query = RealCatalog().BuildWindowQuery("avg_over_time", "latency_ms", Values(("src_if", ["R1:eth1"]), ("dst", ["R3"])), Windows, 300);
+
+        Assert.Equal(
+            "avg_over_time((probe_icmp_duration_seconds{phase=\"rtt\",dst=\"R3\",src_if=\"R1:eth1\"} * 1000)[300s:1s])",
+            query);
+    }
+
+    [Fact]
+    public void BuildWindowQuery_OtherFunctionOrNoPromQl_Throws()
+    {
+        var catalog = RealCatalog();
+
+        Assert.Throws<ArgumentException>(() => catalog.BuildWindowQuery("sum", "tx_bps", Values(("node", ["R1"])), Windows, 60));
+        Assert.Throws<InvalidOperationException>(() => catalog.BuildWindowQuery("max_over_time", "mem", Values(("name", ["checkout"])), Windows, 60));
+    }
 }

@@ -125,6 +125,26 @@ public class OptionsValidationTests
         Assert.NotEmpty(Validate(new CorsOptions { AllowedOrigins = [origin] }));
     }
 
+    [Fact]
+    public void Validate_EvidenceDefaults_AreValidAndParsed()
+    {
+        var options = new EvidenceOptions();
+
+        Assert.Empty(Validate(options));
+        Assert.Equal(["database"], options.DependsOnNodes);
+        Assert.Equal(["dns"], options.ExtraHostNodes);
+        Assert.Equal(PathLens.Domain.Evidence.Layer.Dns, options.HostLayerMap["dns"]);
+    }
+
+    [Theory]
+    [InlineData("checkout=network")]
+    [InlineData("checkout")]
+    [InlineData("=dns")]
+    public void Validate_EvidenceHostLayerBad_IsInvalid(string hostLayers)
+    {
+        Assert.NotEmpty(Validate(new EvidenceOptions { HostLayers = hostLayers }));
+    }
+
     private static List<ValidationResult> Validate(object options)
     {
         var results = new List<ValidationResult>();

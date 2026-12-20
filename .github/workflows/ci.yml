@@ -55,7 +55,29 @@ jobs:
 
       - name: Test
         # Live tests need a running Tempo or Prometheus: they run in the "Trace flow" and "Prometheus client" jobs.
+        # PATHLENS_BUNDLE_OUT: the evidence builder tests write their bundles there (checked below).
+        env:
+          PATHLENS_BUNDLE_OUT: ${{ runner.temp }}/evidence-bundles
         run: dotnet test ${{ matrix.solution }} -c Release --no-build --filter "Category!=LiveTempo&Category!=LivePrometheus" --logger trx --results-directory "$RUNNER_TEMP/test-results"
+
+      - uses: actions/setup-python@v5
+        if: matrix.name == 'backend'
+        with:
+          python-version: '3.12'
+
+      # rfc3339-validator: without it, jsonschema skips format date-time silently.
+      - name: Built evidence bundles pass the AI-1 checker
+        if: matrix.name == 'backend'
+        working-directory: .
+        run: |
+          pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/evidence-bundles/*.json)
+          if [ "${#files[@]}" -eq 0 ]; then echo "No bundles were written"; exit 1; fi
+          for f in "${files[@]}"; do
+            echo "== $(basename "$f")"
+            python3 scripts/ai_contracts.py bundle "$f"
+          done
 
       - name: No skipped tests
         run: python3 -I "$GITHUB_WORKSPACE/.github/scripts/fail-on-skipped-tests.py" "$RUNNER_TEMP/test-results"

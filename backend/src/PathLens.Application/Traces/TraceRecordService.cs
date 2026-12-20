@@ -57,7 +57,8 @@ public sealed partial class TraceRecordService(
         var traceCount = spans.Select(s => s.TraceId).Distinct(StringComparer.Ordinal).Count();
         var inRange = spans.Where(s => s.StartNs >= ToUnixNs(from) && s.StartNs <= ToUnixNs(to)).ToList();
 
-        var (records, skipped) = await BuildAsync(inRange, cancellationToken);
+        var (built, skipped) = await BuildAsync(inRange, cancellationToken);
+        var records = built.Select(b => b.Record).ToList();
 
         // Keep the newest `limit` records, returned oldest first.
         var newest = records.OrderByDescending(r => r.StartTime).ThenBy(r => r.SpanId, StringComparer.Ordinal).Take(max).ToList();
@@ -83,11 +84,31 @@ public sealed partial class TraceRecordService(
             return trace.Error;
         }
 
-        var (records, skipped) = await BuildAsync(trace.Value, cancellationToken);
+        var (built, skipped) = await BuildAsync(trace.Value, cancellationToken);
+        var records = built.Select(b => b.Record).ToList();
         return new TraceRecordsForTrace(traceId, records.OrderBy(r => r.StartTime).ThenBy(r => r.SpanId, StringComparer.Ordinal).ToList(), skipped);
     }
 
-    private async Task<(List<TraceRecord> Records, SkippedCounts Skipped)> BuildAsync(
+    /// <summary>
+    /// Every trace record that starts in [<paramref name="start"/>, <paramref name="end"/>], with its span's ERROR flag,
+    /// from at most <paramref name="traceLimit"/> traces (the evidence builder, Phase 2 Baseline §4.4). No range or limit
+    /// checks: the caller owns the window. <c>Truncated</c> is true when the limit was reached.
+    /// </summary>
+    public async Task<TraceRecordWindow> ReadWindowAsync(
+        DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(traceLimit, 1);
+        var spans = await traceReader.GetSpansAsync(start, end, traceLimit, cancellationToken);
+        var traceCount = spans.Select(s => s.TraceId).Distinct(StringComparer.Ordinal).Count();
+        var inRange = spans.Where(s => s.StartNs >= ToUnixNs(start) && s.StartNs <= ToUnixNs(end)).ToList();
+        var (records, skipped) = await BuildAsync(inRange, cancellationToken);
+        return new TraceRecordWindow(
+            records.OrderBy(r => r.Record.StartTime).ThenBy(r => r.Record.SpanId, StringComparer.Ordinal).ToList(),
+            skipped,
+            traceCount >= traceLimit);
+    }
+
+    private async Task<(List<ObservedTraceRecord> Records, SkippedCounts Skipped)> BuildAsync(
         IReadOnlyList<SpanModel> spans, CancellationToken cancellationToken)
     {
         var tempo = tempoOptions.Value;
@@ -108,6 +129,7 @@ public sealed partial class TraceRecordService(
         var invalid = 0;
         var unresolved = 0;
         var requests = new List<ServerTimeRequest>();
+        var errors = new List<bool>();
         foreach (var span in dbSpans)
         {
             var timing = new SpanTiming(span.TraceId, span.SpanId, FromUnixNs(span.StartNs), FromUnixNs(span.EndNs));
@@ -125,11 +147,13 @@ public sealed partial class TraceRecordService(
             }
 
             requests.Add(new ServerTimeRequest(timing, fromNode, toNode));
+            errors.Add(span.IsError);
         }
 
         var serverTimes = requests.Count == 0 ? [] : await serverTimeSource.GetServerTimesAsync(requests, cancellationToken);
         var records = requests
-            .Select((r, i) => TraceRecord.Create(r.Span, r.FromNode, r.ToNode, serverTimeSource.Source, serverTimes[i]))
+            .Select((r, i) => new ObservedTraceRecord(
+                TraceRecord.Create(r.Span, r.FromNode, r.ToNode, serverTimeSource.Source, serverTimes[i]), errors[i]))
             .ToList();
 
         return (records, new SkippedCounts(invalid, unresolved));

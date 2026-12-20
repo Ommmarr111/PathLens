@@ -1,6 +1,6 @@
 # PathLens — Phase 2 Status
 
-**Updated: Fri Dec 18, 2026 · Updated at every Thursday gate**
+**Updated: Sun Dec 20, 2026 · Updated at every Thursday gate**
 
 Live task tracking is on the GitHub Project board. Decisions are in `/docs/decisions.md`. This file is a short weekly snapshot.
 
@@ -9,10 +9,10 @@ Live task tracking is on the GitHub Project board. Decisions are in `/docs/decis
 | Item | State |
 |---|---|
 | Phase 1 | Closed Dec 12: every goal met [Confirmed, decisions D-040 to D-044] |
-| Stage | Before Phase 2 kickoff (Stage 0) |
+| Stage | Stage 0 to 2: back-end work that needs no lab change is done first |
 | Deadline | [Pending], weeks 7 to 16 (Proposal §5) |
 | Phase 2 documents | Approved by Omar Dec 15, merged to `main` (PR #40): Execution Plan v1.0, Technical Baseline v1.0, Guidelines addendum v1.0, `/contracts/openapi-v1.1-draft.yaml` (validated as OpenAPI 3.0.3), decisions D-045 to D-050; D-051 to D-054 added Dec 18 |
-| Code | None for Phase 2. BE-10 (contract v1.1) started Dec 18 |
+| Code | On `omar`: BE-11 tables (D-057), BE-14 JWT login (D-058), BE-15 evidence builder (D-060). BE-10 waits on the review by Abdaltwab and Raghad. BE-9, BE-12, BE-13 wait on NW-10 (HTTP uptime probe) |
 | Lab checks V21 to V30 | None done |
 
 ## Gates

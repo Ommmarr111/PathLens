@@ -48,7 +48,7 @@ public sealed class PrometheusMetricsReader(
     }
 
     /// <summary>The series whose labels carry every value of the target (exact match).</summary>
-    private static PrometheusSample? Find(
+    internal static PrometheusSample? Find(
         IReadOnlyList<PrometheusSample> samples, IReadOnlyDictionary<string, string> target, MetricCatalogEntry entry) =>
         samples.FirstOrDefault(sample => target.All(pair =>
             entry.Labels.TryGetValue(pair.Key, out var label)

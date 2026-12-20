@@ -55,6 +55,9 @@ public class TraceRecordServiceTests
         public Task<IReadOnlyDictionary<string, string>> ResolveAliasesAsync(IReadOnlyCollection<string> aliases, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<string, string>>(
                 aliases.Where(Aliases.ContainsKey).Distinct().ToDictionary(a => a, a => Aliases[a]));
+
+        public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetAliasesAsync(
+            IReadOnlyCollection<string> nodeIds, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     /// <summary>C with 1 ms of path RTT.</summary>

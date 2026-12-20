@@ -90,6 +90,28 @@ public sealed class MetricCatalog
         return "timestamp(" + entry.SamplePromQl!.Replace(SelectorPlaceholder, Selector(entry, labelValues), StringComparison.Ordinal) + ")";
     }
 
+    /// <summary>
+    /// <c>&lt;function&gt;((&lt;promql&gt;)[&lt;range&gt;s:&lt;step&gt;s])</c>: the catalogue query as a subquery over a window that ends at
+    /// the evaluation time, one point per scrape interval. <paramref name="function"/> is <c>avg_over_time</c>,
+    /// <c>max_over_time</c> or <c>count_over_time</c> (general knowledge, PromQL subqueries).
+    /// </summary>
+    public string BuildWindowQuery(
+        string function,
+        string canonical,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> labelValues,
+        MetricsOptions windows,
+        int rangeSeconds)
+    {
+        if (function is not ("avg_over_time" or "max_over_time" or "count_over_time"))
+        {
+            throw new ArgumentException($"'{function}' is not a window function.", nameof(function));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfLessThan(rangeSeconds, 1);
+        var step = AvailableEntry(canonical).ScrapeIntervalSeconds;
+        return $"{function}(({BuildQuery(canonical, labelValues, windows)})[{rangeSeconds}s:{step}s])";
+    }
+
     private MetricCatalogEntry AvailableEntry(string canonical)
     {
         var entry = this[canonical];

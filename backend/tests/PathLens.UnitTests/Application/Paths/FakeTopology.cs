@@ -21,6 +21,9 @@ internal sealed class FakeTopology(bool seeded = true, params string[] nodes) : 
         IReadOnlyCollection<string> aliases, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
 
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetAliasesAsync(
+        IReadOnlyCollection<string> nodeIds, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public Task<IReadOnlyList<PathHop>> FindPathAsync(string fromNode, string toNode, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<PathHop>>(Hops);
 }

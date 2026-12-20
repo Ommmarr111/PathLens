@@ -102,7 +102,22 @@ public static class TempoSpanParser
             StartNs: ReadInt64(span.GetProperty("startTimeUnixNano")),
             EndNs: ReadInt64(span.GetProperty("endTimeUnixNano")),
             ServiceName: serviceName,
-            Attributes: ReadAttributes(span));
+            Attributes: ReadAttributes(span),
+            IsError: ReadIsError(span));
+    }
+
+    /// <summary>OTLP JSON span status: <c>{"code": 2}</c> or <c>{"code": "STATUS_CODE_ERROR"}</c> is ERROR; a missing code is UNSET.</summary>
+    private static bool ReadIsError(JsonElement span)
+    {
+        if (!span.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.Object
+            || !status.TryGetProperty("code", out var code))
+        {
+            return false;
+        }
+
+        return code.ValueKind == JsonValueKind.Number
+            ? code.GetInt32() == 2
+            : code.GetString() == "STATUS_CODE_ERROR";
     }
 
     private static Dictionary<string, string> ReadAttributes(JsonElement owner)
