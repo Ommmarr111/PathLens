@@ -90,6 +90,11 @@ scrape_configs:
   - job_name: "node-exporter-fast"
     scrape_interval: 1s
     scrape_timeout: 900ms
+    # Run only the two collectors this job keeps (D-059). Without it, every 1 s scrape ran all ~47
+    # collectors (node_exporter uses one CPU by default); a slow scrape went on after the 900 ms
+    # timeout, scrapes piled up to --web.max-requests (40) and node_exporter answered 503.
+    params:
+      "collect[]": [netdev, qdisc]
     static_configs:
       - targets: ["pathlens-r1:9100"]
         labels:
