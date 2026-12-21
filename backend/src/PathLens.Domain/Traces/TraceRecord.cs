@@ -103,4 +103,35 @@ public sealed record TraceRecord
             serverTime.Status,
             outsideDbMs);
     }
+
+    /// <summary>
+    /// A record read back from a stored bundle: it was built by <see cref="Create"/> before, so only the status/source
+    /// rule is checked again.
+    /// </summary>
+    public static TraceRecord Restore(
+        string traceId,
+        string spanId,
+        DateTimeOffset startTime,
+        string from,
+        string to,
+        double clientMs,
+        double? serverMs,
+        ServerMsSource serverMsSource,
+        ServerMsStatus serverMsStatus,
+        double? outsideDbMs)
+    {
+        var fitsSource = serverMsStatus switch
+        {
+            ServerMsStatus.Measured or ServerMsStatus.Unmatched or ServerMsStatus.Ambiguous => serverMsSource == ServerMsSource.PgLog,
+            ServerMsStatus.Estimated => serverMsSource == ServerMsSource.Estimated,
+            _ => true,
+        };
+
+        if (!fitsSource)
+        {
+            throw new ArgumentException($"Status {serverMsStatus} does not fit source {serverMsSource}.", nameof(serverMsStatus));
+        }
+
+        return new TraceRecord(traceId, spanId, startTime, from, to, clientMs, serverMs, serverMsSource, serverMsStatus, outsideDbMs);
+    }
 }
