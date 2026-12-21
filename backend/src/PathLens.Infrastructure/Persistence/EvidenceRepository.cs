@@ -15,7 +15,7 @@ public sealed class EvidenceRepository(Scaffolded.PlatformDbContext db) : IEvide
         PlatformDb.CallAsync(async () =>
         {
             ArgumentNullException.ThrowIfNull(bundle);
-            var body = BundleJson.Serialize(bundle);
+            var body = EvidenceJson.Serialize(bundle);
             db.EvidenceBundle.Add(new Scaffolded.EvidenceBundle
             {
                 BundleId = bundle.BundleId,

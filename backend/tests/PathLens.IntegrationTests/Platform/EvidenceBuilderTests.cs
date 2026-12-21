@@ -171,7 +171,7 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
             ? dir
             : Path.Combine(AppContext.BaseDirectory, "evidence-bundles");
         Directory.CreateDirectory(folder);
-        await File.WriteAllTextAsync(Path.Combine(folder, name + ".json"), json, Ct);
+        await File.WriteAllTextAsync(Path.Combine(folder, name + ".bundle.json"), json, Ct);
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
@@ -285,7 +285,7 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         var signals = bundle.Links.Sum(l => l.Utilisation.Count + 2 * l.Probes.Count + 1) + 3 * bundle.Nodes.Count + 4;
         Assert.Equal(signals, bundle.DataQuality.Missing.Count);
 
-        await WriteAsync("be15-no-data", Infrastructure.Evidence.BundleJson.Serialize(bundle));
+        await WriteAsync("be15-no-data", Infrastructure.Evidence.EvidenceJson.Serialize(bundle));
     }
 
     [Fact]

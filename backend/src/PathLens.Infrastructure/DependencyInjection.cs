@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using PathLens.Application.Abstractions;
 using PathLens.Application.Options;
 using PathLens.Infrastructure.Auth;
+using PathLens.Infrastructure.Evidence;
 using PathLens.Infrastructure.Health;
 using PathLens.Infrastructure.Persistence;
 using PathLens.Infrastructure.Prometheus;
@@ -34,6 +35,7 @@ public static class DependencyInjection
         services.AddValidatedOptions<AuthOptions>(configuration, AuthOptions.SectionName);
         services.AddValidatedOptions<CorsOptions>(configuration, CorsOptions.SectionName);
         services.AddValidatedOptions<EvidenceOptions>(configuration, EvidenceOptions.SectionName);
+        services.AddValidatedOptions<RulesOptions>(configuration, RulesOptions.SectionName);
 
         // Platform database (Guidelines §9.1): no tracking by default (topology is read-only; Phase 2 tables are written, Addendum §4), connection string from the environment.
         services.AddDbContext<PlatformDbContext>((provider, options) => options
@@ -74,6 +76,13 @@ public static class DependencyInjection
             return MetricCatalog.LoadFile(Path.IsPathRooted(path) ? path : Path.Combine(AppContext.BaseDirectory, path));
         });
         services.AddScoped<IMetricsReader, PrometheusMetricsReader>();
+
+        // Rule engine settings (Phase 2 Baseline §4.5): read once, like the catalogue.
+        services.AddSingleton(provider =>
+        {
+            var path = provider.GetRequiredService<IOptions<RulesOptions>>().Value.Path;
+            return RulesFile.LoadFile(Path.IsPathRooted(path) ? path : Path.Combine(AppContext.BaseDirectory, path));
+        });
         services.AddScoped<IWindowMetricsReader, PrometheusWindowReader>();
 
         // server_ms (Guidelines §9.4): B (pg_log, T-17b, D-036) or C (estimated), from ServerTime:Source.

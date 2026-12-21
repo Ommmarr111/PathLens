@@ -66,17 +66,25 @@ jobs:
           python-version: '3.12'
 
       # rfc3339-validator: without it, jsonschema skips format date-time silently.
-      - name: Built evidence bundles pass the AI-1 checker
+      # Bundles (*.bundle.json) from the evidence builder tests; results (*.result.json) from the rule engine tests,
+      # each checked against the bundle with the same name.
+      - name: Built bundles and rule engine results pass the AI-1 checker
         if: matrix.name == 'backend'
         working-directory: .
         run: |
           pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4
           shopt -s nullglob
-          files=("$RUNNER_TEMP"/evidence-bundles/*.json)
-          if [ "${#files[@]}" -eq 0 ]; then echo "No bundles were written"; exit 1; fi
-          for f in "${files[@]}"; do
+          dir="$RUNNER_TEMP/evidence-bundles"
+          bundles=("$dir"/*.bundle.json)
+          results=("$dir"/*.result.json)
+          if [ "${#bundles[@]}" -eq 0 ] || [ "${#results[@]}" -eq 0 ]; then echo "No bundles or results were written"; exit 1; fi
+          for f in "${bundles[@]}"; do
             echo "== $(basename "$f")"
             python3 scripts/ai_contracts.py bundle "$f"
+          done
+          for f in "${results[@]}"; do
+            echo "== $(basename "$f")"
+            python3 scripts/ai_contracts.py result "$f" "${f%.result.json}.bundle.json"
           done
 
       - name: No skipped tests
