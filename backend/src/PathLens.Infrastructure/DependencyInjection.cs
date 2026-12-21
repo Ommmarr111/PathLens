@@ -47,6 +47,7 @@ public static class DependencyInjection
         // Users and JWT (P2 Baseline §4.8; Phase 2 Addendum §6.4).
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IEvidenceRepository, EvidenceRepository>();
+        services.AddScoped<IAnalysisRepository, AnalysisRepository>();
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
         services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
         services.AddJwtAuthentication();

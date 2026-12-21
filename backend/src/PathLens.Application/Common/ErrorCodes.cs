@@ -13,6 +13,8 @@ public static class ErrorCodes
     public const string UnknownNode = "unknown_node";
     public const string UnknownLink = "unknown_link";
     public const string UnknownTrace = "unknown_trace";
+    public const string UnknownIncident = "unknown_incident";
+    public const string EvidenceNotReady = "evidence_not_ready";
     public const string NoPath = "no_path";
     public const string TopologyNotLoaded = "topology_not_loaded";
     public const string InternalError = "internal_error";

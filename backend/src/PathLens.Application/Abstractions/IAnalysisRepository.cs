@@ -1,0 +1,25 @@
+using PathLens.Domain.Analysis;
+
+namespace PathLens.Application.Abstractions;
+
+/// <summary>Stores analyzer answers in <c>analysis</c> (Phase 2 Baseline §4.1, §4.3: every answer is kept).</summary>
+public interface IAnalysisRepository
+{
+    /// <summary>Stores a valid result for the incident's bundle and returns the stored row.</summary>
+    Task<StoredAnalysis> AddValidAsync(string incidentId, AnalysisResult result, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// One stored row (OpenAPI v1.1 <c>Analysis</c>). <see cref="ResultJson"/> is the stored JSON of the result, or
+/// <c>null</c> when an AI answer could not be parsed (then <see cref="RawOutput"/> holds its text).
+/// </summary>
+public sealed record StoredAnalysis(
+    string AnalysisId,
+    string IncidentId,
+    string BundleId,
+    AnalyzerKind AnalyzerKind,
+    bool Valid,
+    IReadOnlyList<string> Errors,
+    string? ResultJson,
+    string? RawOutput,
+    DateTimeOffset StoredAt);

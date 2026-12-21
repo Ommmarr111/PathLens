@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PathLens.Application.Abstractions;
 using PathLens.Application.Common;
+using PathLens.Application.Analysis;
 using PathLens.Application.Evidence;
 using PathLens.Application.Links;
 using PathLens.Application.Options;
@@ -11,6 +12,7 @@ using PathLens.Domain.Evidence;
 using PathLens.Domain.Incidents;
 using PathLens.Domain.Metrics;
 using PathLens.Domain.Traces;
+using PathLens.Infrastructure.Evidence;
 using PathLens.Infrastructure.Persistence;
 using PathLens.Infrastructure.Persistence.Scaffolded;
 using MsOptions = Microsoft.Extensions.Options.Options;
@@ -262,6 +264,37 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         Assert.Equal(
             JsonDocument.Parse(stored.Body).RootElement.GetProperty("links").GetArrayLength(),
             json.GetProperty("links").GetArrayLength());
+        // BE-17: the stored bundle reads back, the rule engine runs on it, and the answer is stored (real tables).
+        var lookup = await new EvidenceRepository(context).FindByIncidentAsync("inc-be15-l3", Ct);
+        Assert.True(lookup.IncidentExists);
+        Assert.Equal(bundle.Links.Count, lookup.Bundle!.Links.Count);
+        Assert.False((await new EvidenceRepository(context).FindByIncidentAsync("inc-none", Ct)).IncidentExists);
+
+        var service = new AnalysisService(
+            new EvidenceRepository(context),
+            new AnalysisRepository(context, new FixedTime()),
+            RulesFile.LoadFile(Path.Combine(AppContext.BaseDirectory, "config", "rules.json")),
+            new FixedTime());
+        var first = (await service.RunAsync("inc-be15-l3", "rules", Ct)).Value;
+        var second = (await service.RunAsync("inc-be15-l3", "rules", Ct)).Value;
+
+        Assert.Equal(("inc-be15-l3-rules-1", "inc-be15-l3-rules-2"), (first.AnalysisId, second.AnalysisId));
+        var result = JsonDocument.Parse(first.ResultJson!).RootElement;
+        Assert.Equal("L3", result.GetProperty("suspects")[0].GetProperty("id").GetString());
+        await WriteResultAsync("be15-l3-delay", first.ResultJson!);
+
+        var row = await context.Analysis.AsNoTracking().SingleAsync(a => a.AnalysisId == "inc-be15-l3-rules-1", Ct);
+        Assert.Equal(("rules", "pathlens-rules", "0.1.0", true, "ok", "network"), (row.AnalyzerKind, row.AnalyzerName, row.AnalyzerVersion, row.Valid, row.Status, row.Layer));
+        Assert.Null(row.Model);
+        Assert.Equal("inc-be15-l3-b1", row.BundleId);
+    }
+
+    private static async Task WriteResultAsync(string name, string json)
+    {
+        var folder = Environment.GetEnvironmentVariable("PATHLENS_BUNDLE_OUT") is { Length: > 0 } dir
+            ? dir
+            : Path.Combine(AppContext.BaseDirectory, "evidence-bundles");
+        await File.WriteAllTextAsync(Path.Combine(folder, name + ".result.json"), json, Ct);
     }
 
     [Fact]

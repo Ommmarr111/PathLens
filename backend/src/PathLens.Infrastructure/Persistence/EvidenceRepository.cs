@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using PathLens.Application.Abstractions;
 using EvidenceBundle = PathLens.Domain.Evidence.EvidenceBundle;
 using PathLens.Infrastructure.Evidence;
@@ -25,5 +26,20 @@ public sealed class EvidenceRepository(Scaffolded.PlatformDbContext db) : IEvide
             });
             await db.SaveChangesAsync(cancellationToken);
             return body;
+        });
+
+    public Task<StoredBundleLookup> FindByIncidentAsync(string incidentId, CancellationToken cancellationToken) =>
+        PlatformDb.CallAsync(async () =>
+        {
+            if (!await db.Incident.AsNoTracking().AnyAsync(i => i.IncidentId == incidentId, cancellationToken))
+            {
+                return new StoredBundleLookup(false, null);
+            }
+
+            var body = await db.EvidenceBundle.AsNoTracking()
+                .Where(b => b.IncidentId == incidentId)
+                .Select(b => b.Body)
+                .FirstOrDefaultAsync(cancellationToken);
+            return new StoredBundleLookup(true, body is null ? null : EvidenceJson.DeserializeBundle(body));
         });
 }
