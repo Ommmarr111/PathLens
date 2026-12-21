@@ -96,10 +96,13 @@ status, _ = login(os.environ["AUTH_ADMIN_PASSWORD"] + "-wrong")
 check(status == 401, f"item 7: login rejects a wrong password ({status})")
 
 for method, path in (("GET", "/api/incidents"), ("GET", "/api/uptime"), ("GET", "/api/mttr"),
-                     ("GET", "/api/sla/reports"), ("POST", "/api/analysis")):
-    status, body = request(UI + path, b"" if method == "POST" else None)
+                     ("GET", "/api/sla/reports")):
+    status, body = request(UI + path)
     check(status == 501 and json.loads(body).get("code") == "internal_error",
           f"item 7: Phase 2 placeholder {method} {path} answers 501 ({status}, D-040)")
+status, body = request(UI + "/api/analysis", b"{}", {"Content-Type": "application/json"})
+check(status == 401 and json.loads(body).get("code") == "unauthorized",
+      f"Phase 2: POST /api/analysis needs an admin token ({status}, BE-17)")
 
 # ----- item 9: Grafana with the links dashboard (the fault and congestion runs are watched here)
 auth = {"Authorization": "Basic " + base64.b64encode(f"admin:{os.environ['GRAFANA_ADMIN_PASSWORD']}".encode()).decode()}

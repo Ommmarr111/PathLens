@@ -26,6 +26,7 @@
   <ItemGroup>
     <None Include="..\..\..\db\demo\001_demo.sql" Link="Fixtures\db\demo\001_demo.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\db\platform\*.sql" Link="Fixtures\db\platform\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\ai\examples\evidence-bundle.l3-delay.json" Link="Fixtures\contracts\evidence-bundle.l3-delay.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

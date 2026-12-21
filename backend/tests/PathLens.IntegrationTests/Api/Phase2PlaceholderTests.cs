@@ -4,7 +4,7 @@ using PathLens.IntegrationTests.Support;
 
 namespace PathLens.IntegrationTests.Api;
 
-/// <summary>The <c>x-phase2</c> operations of the OpenAPI contract answer 501 <c>NotImplementedPhase2</c> (D-040).</summary>
+/// <summary>The <c>x-phase2</c> operations of the OpenAPI contract answer 501 <c>NotImplementedPhase2</c> (D-040). <c>runAnalysis</c> is real since BE-17.</summary>
 public class Phase2PlaceholderTests(PathLensApiFactory factory) : IClassFixture<PathLensApiFactory>
 {
     [Theory]
@@ -12,7 +12,6 @@ public class Phase2PlaceholderTests(PathLensApiFactory factory) : IClassFixture<
     [InlineData("GET", "/api/uptime")]
     [InlineData("GET", "/api/mttr")]
     [InlineData("GET", "/api/sla/reports")]
-    [InlineData("POST", "/api/analysis")]
     public async Task Placeholder_Returns501ProblemWithInternalError(string method, string path)
     {
         using var client = factory.CreateClient();
