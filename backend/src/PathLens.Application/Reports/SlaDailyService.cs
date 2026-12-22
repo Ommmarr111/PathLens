@@ -48,7 +48,7 @@ public sealed class SlaDailyService(
             if (await days.AddAsync(service, row, now, cancellationToken))
             {
                 logger.LogInformation(
-                    "SLA day {Day} stored for {Service}: uptime {UptimePct} % of {Probes} probes, {Opened} incidents",
+                    "SLA day {Day:yyyy-MM-dd} stored for {Service}: uptime {UptimePct} % of {Probes} probes, {Opened} incidents",
                     day, service, row.UptimePct, row.ProbeSamples, row.IncidentsOpened);
                 stored.Add(day);
             }
