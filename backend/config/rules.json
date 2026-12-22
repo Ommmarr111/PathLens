@@ -1,5 +1,5 @@
 {
-  "version": "0.1.1",
+  "version": "0.2.0",
   "thresholds": {
     "latency_delta_ms": 20,
     "loss_delta_pct": 1,
@@ -7,7 +7,9 @@
     "util_pct": 80,
     "qdisc_drops_per_s": 1,
     "cpu_delta_pct": 25,
-    "server_ms_ratio": 3
+    "server_ms_ratio": 3,
+    "outside_db_delta_ms": 10,
+    "dns_delta_ms": 20
   },
   "weights": {
     "latency": 1,
@@ -18,8 +20,11 @@
     "node_down": 3,
     "unreachable": 0.5,
     "cpu": 1,
-    "db_time": 1
+    "db_time": 1,
+    "dns_failed": 3,
+    "dns_time": 1
   },
   "deviation_cap": 5,
-  "off_path_factor": 0.5
+  "off_path_factor": 0.5,
+  "layer_factor": 2
 }

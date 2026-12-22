@@ -6,18 +6,17 @@ using PathLens.Domain.Metrics;
 namespace PathLens.Domain.Engine;
 
 /// <summary>
-/// The rule-based engine v1 (BE-16; Phase 2 Baseline §4.5): bundle in, result out. Pure: no I/O, no clock (the caller
+/// The rule-based engine (BE-16, BE-18; Phase 2 Baseline §4.5): bundle in, result out. Pure: no I/O, no clock (the caller
 /// gives <c>produced_at</c> and sets <c>duration_ms</c>), no logging, so the same bundle always gives the same result.
-/// v1 covers the network faults (1 to 4: loss, delay, congestion, link down) and the node findings they need:
+/// Its steps:
 /// <list type="number">
 /// <item>Findings: link probes (latency up, loss up, loss 100 % = down), utilisation, queue drops; node unreachable,
-/// container down, CPU up; DB time up on the database node. Only <c>ok</c> Signals count.</item>
+/// container down, CPU up; DB time up on the database node; DNS lookups slow or failing on the dns node. Only <c>ok</c> Signals count.</item>
 /// <item>Score: Σ weight × min(deviation ÷ threshold, cap) per candidate, × <c>OffPathFactor</c> when the candidate is on
-/// no path. A router is a suspect only through a node finding, so network faults land on links.</item>
+/// no path, × <c>LayerFactor</c> when <see cref="LayerRules"/> favour it. A router is a suspect only through a node finding, so network faults land on links.</item>
 /// <item>Rank by score (on-path first on ties, then candidate order); confidence = score ÷ total, 3 decimals.</item>
 /// <item>Refuse (<c>insufficient_evidence</c>) when nothing has a score, or when every link probe Signal is missing.</item>
 /// </list>
-/// The layer rules for faults 5 to 8 (DB-call split, negative cases) are BE-18.
 /// </summary>
 public static class RuleEngine
 {
@@ -38,6 +37,7 @@ public static class RuleEngine
         }
 
         var findings = Findings(bundle, rules);
+        var favoured = LayerRules.Apply(bundle, findings, rules.Thresholds);
         var onPath = bundle.Paths.SelectMany(p => p.Links.Select(l => (CandidateKind.Link, l)))
             .Concat(bundle.Paths.SelectMany(p => p.Hops.SelectMany(h => new[] { (CandidateKind.Node, h.FromNode), (CandidateKind.Node, h.ToNode) })))
             .ToHashSet();
@@ -47,8 +47,9 @@ public static class RuleEngine
             {
                 var own = findings.Where(f => f.Kind == candidate.Kind && f.Id == candidate.Id).OrderByDescending(f => f.Score).ToList();
                 var isOnPath = onPath.Contains((candidate.Kind, candidate.Id));
-                var score = own.Sum(f => f.Score) * (isOnPath ? 1 : rules.OffPathFactor);
-                return (Candidate: candidate, Findings: own, Score: score, OnPath: isOnPath, Order: order);
+                var rule = favoured.FirstOrDefault(f => f.Kind == candidate.Kind && f.Id == candidate.Id);
+                var score = own.Sum(f => f.Score) * (isOnPath ? 1 : rules.OffPathFactor) * (rule is null ? 1 : rules.LayerFactor);
+                return (Candidate: candidate, Findings: own, Rule: rule, Score: score, OnPath: isOnPath, Order: order);
             })
             .Where(s => s.Score > 0)
             .OrderByDescending(s => s.Score)
@@ -68,8 +69,8 @@ public static class RuleEngine
             s.Candidate.Id,
             s.Candidate.Layer,
             Rounding.Round3(s.Score / total),
-            s.Findings.Take(MaxEvidence).Select(f => new EvidenceRef(f.Pointer, Cut(f.Observation, 300))).ToList(),
-            Cut(Explanation(s.Candidate, s.Findings, s.OnPath), 500))).ToList();
+            Evidence(s.Findings, s.Rule),
+            Cut(Explanation(s.Candidate, s.Findings, s.Rule, s.OnPath), 500))).ToList();
 
         var top = suspects[0];
         var layerConfidence = Rounding.Round3(scored.Where(s => s.Candidate.Layer == top.Layer).Sum(s => s.Score) / total);
@@ -92,8 +93,8 @@ public static class RuleEngine
     {
         var (t, w, cap) = (rules.Thresholds, rules.Weights, rules.DeviationCap);
         var findings = new List<Finding>();
-        void Add(CandidateKind kind, string id, double weight, double ratio, string pointer, string observation) =>
-            findings.Add(new Finding(kind, id, weight * Math.Min(ratio, cap), pointer, observation));
+        void Add(FindingType type, CandidateKind kind, string id, double weight, double ratio, string pointer, string observation) =>
+            findings.Add(new Finding(type, kind, id, weight * Math.Min(ratio, cap), pointer, observation));
 
         for (var i = 0; i < bundle.Links.Count; i++)
         {
@@ -104,7 +105,7 @@ public static class RuleEngine
                 var (latency, loss) = (probe.LatencyMs, probe.LossPct);
                 if (IsOk(latency) && latency.Current - latency.Baseline is double rise && rise >= t.LatencyDeltaMs)
                 {
-                    Add(CandidateKind.Link, link.LinkId, w.Latency, rise / t.LatencyDeltaMs, $"/links/{i}/probes/{j}/latency_ms",
+                    Add(FindingType.Latency, CandidateKind.Link, link.LinkId, w.Latency, rise / t.LatencyDeltaMs, $"/links/{i}/probes/{j}/latency_ms",
                         $"RTT from {probe.SrcIf} to {probe.Dst} rose from {N(latency.Baseline)} ms to {N(latency.Current)} ms");
                 }
 
@@ -115,12 +116,12 @@ public static class RuleEngine
 
                 if (loss.Max >= t.LinkDownLossPct)
                 {
-                    Add(CandidateKind.Link, link.LinkId, w.LinkDown, cap, $"/links/{i}/probes/{j}/loss_pct",
+                    Add(FindingType.LinkDown, CandidateKind.Link, link.LinkId, w.LinkDown, cap, $"/links/{i}/probes/{j}/loss_pct",
                         $"The probe from {probe.SrcIf} to {probe.Dst} lost {N(loss.Max)} % of packets at its worst: the link looks down");
                 }
                 else if (loss.Current - loss.Baseline is double more && more >= t.LossDeltaPct)
                 {
-                    Add(CandidateKind.Link, link.LinkId, w.Loss, more / t.LossDeltaPct, $"/links/{i}/probes/{j}/loss_pct",
+                    Add(FindingType.Loss, CandidateKind.Link, link.LinkId, w.Loss, more / t.LossDeltaPct, $"/links/{i}/probes/{j}/loss_pct",
                         $"Loss from {probe.SrcIf} to {probe.Dst} rose from {N(loss.Baseline)} % to {N(loss.Current)} %");
                 }
             }
@@ -131,7 +132,7 @@ public static class RuleEngine
                 var util = direction.UtilPct;
                 if (IsOk(util) && util.Max is double max && max >= t.UtilPct)
                 {
-                    Add(CandidateKind.Link, link.LinkId, w.Utilisation, max / t.UtilPct, $"/links/{i}/utilisation/{k}/util_pct",
+                    Add(FindingType.Utilisation, CandidateKind.Link, link.LinkId, w.Utilisation, max / t.UtilPct, $"/links/{i}/utilisation/{k}/util_pct",
                         $"Utilisation {direction.FromNode} -> {direction.ToNode} reached {N(max)} % (mean {N(util.Current)} %, before {N(util.Baseline)} %)");
                 }
             }
@@ -139,7 +140,7 @@ public static class RuleEngine
             var drops = link.QdiscDropsPerS;
             if (IsOk(drops) && drops.Max - drops.Baseline is double extra && extra >= t.QdiscDropsPerS)
             {
-                Add(CandidateKind.Link, link.LinkId, w.QdiscDrops, extra / t.QdiscDropsPerS, $"/links/{i}/qdisc_drops_per_s",
+                Add(FindingType.QdiscDrops, CandidateKind.Link, link.LinkId, w.QdiscDrops, extra / t.QdiscDropsPerS, $"/links/{i}/qdisc_drops_per_s",
                     $"Queue drops at {link.MeasuredAt} reached {N(drops.Max)} per second (before {N(drops.Baseline)})");
             }
         }
@@ -149,21 +150,21 @@ public static class RuleEngine
             var node = bundle.Nodes[i];
             if (node.Reachability.Status == NodeHealthStatus.Unreachable)
             {
-                Add(CandidateKind.Node, node.NodeId, w.Unreachable, 1, $"/nodes/{i}/reachability",
+                Add(FindingType.Unreachable, CandidateKind.Node, node.NodeId, w.Unreachable, 1, $"/nodes/{i}/reachability",
                     $"{node.NodeId} did not answer any probe when the bundle was built");
             }
 
             var up = node.ContainerUp;
             if (IsOk(up) && up.Current < 1)
             {
-                Add(CandidateKind.Node, node.NodeId, w.NodeDown, cap * (1 - up.Current!.Value), $"/nodes/{i}/container_up",
+                Add(FindingType.NodeDown, CandidateKind.Node, node.NodeId, w.NodeDown, cap * (1 - up.Current!.Value), $"/nodes/{i}/container_up",
                     $"The {node.NodeId} container was up for {N(up.Current * 100)} % of the incident window");
             }
 
             var cpu = node.CpuPct;
             if (IsOk(cpu) && cpu.Current - cpu.Baseline is double busier && busier >= t.CpuDeltaPct)
             {
-                Add(CandidateKind.Node, node.NodeId, w.Cpu, busier / t.CpuDeltaPct, $"/nodes/{i}/cpu_pct",
+                Add(FindingType.Cpu, CandidateKind.Node, node.NodeId, w.Cpu, busier / t.CpuDeltaPct, $"/nodes/{i}/cpu_pct",
                     $"CPU of {node.NodeId} rose from {N(cpu.Baseline)} % to {N(cpu.Current)} %");
             }
         }
@@ -172,8 +173,26 @@ public static class RuleEngine
         if (server.Baseline.P95 is > 0 and double before && server.Current.P95 is double now && now / before >= t.ServerMsRatio
             && bundle.Nodes.Any(n => n.NodeId == bundle.DbCalls.To))
         {
-            Add(CandidateKind.Node, bundle.DbCalls.To, w.DbTime, now / before / t.ServerMsRatio, "/db_calls/server_ms",
+            Add(FindingType.DbTime, CandidateKind.Node, bundle.DbCalls.To, w.DbTime, now / before / t.ServerMsRatio, "/db_calls/server_ms",
                 $"Time inside the database (server_ms p95) rose from {N(before)} ms to {N(now)} ms");
+        }
+
+        var dns = bundle.ServiceProbes.Dns;
+        if (bundle.Nodes.Any(n => n.NodeId == dns.Target))
+        {
+            var answered = dns.SuccessPct;
+            if (IsOk(answered) && answered.Current < answered.Baseline)
+            {
+                Add(FindingType.DnsFailed, CandidateKind.Node, dns.Target, w.DnsFailed, cap * (1 - answered.Current!.Value / 100),
+                    "/service_probes/dns/success_pct", $"DNS lookups that got an answer fell from {N(answered.Baseline)} % to {N(answered.Current)} %");
+            }
+
+            var lookup = dns.LookupMs;
+            if (IsOk(lookup) && lookup.Current - lookup.Baseline is double slower && slower >= t.DnsDeltaMs)
+            {
+                Add(FindingType.DnsTime, CandidateKind.Node, dns.Target, w.DnsTime, slower / t.DnsDeltaMs, "/service_probes/dns/lookup_ms",
+                    $"A DNS lookup took {N(lookup.Current)} ms, before {N(lookup.Baseline)} ms");
+            }
         }
 
         return findings;
@@ -190,11 +209,26 @@ public static class RuleEngine
         [],
         summary);
 
-    private static string Explanation(Candidate candidate, List<Finding> findings, bool onPath)
+    /// <summary>The findings, strongest first, then the value a layer rule used; at most <see cref="MaxEvidence"/>.</summary>
+    private static List<EvidenceRef> Evidence(List<Finding> findings, FavouredCandidate? rule)
+    {
+        var evidence = findings.Take(rule is null ? MaxEvidence : MaxEvidence - 1)
+            .Select(f => new EvidenceRef(f.Pointer, Cut(f.Observation, 300)))
+            .ToList();
+        if (rule is not null)
+        {
+            evidence.Add(new EvidenceRef(rule.Pointer, Cut(rule.Reason, 300)));
+        }
+
+        return evidence;
+    }
+
+    private static string Explanation(Candidate candidate, List<Finding> findings, FavouredCandidate? rule, bool onPath)
     {
         var where = onPath ? "is on a call path of the service" : "is not on a call path of the service";
         var count = findings.Count == 1 ? "1 finding" : $"{findings.Count} findings";
-        return $"{Text(candidate.Kind)} {candidate.Id} {where} and has {count}; the strongest: {findings[0].Observation}.";
+        return $"{Text(candidate.Kind)} {candidate.Id} {where} and has {count}; the strongest: {findings[0].Observation}."
+               + (rule is null ? "" : $" {rule.Reason}.");
     }
 
     private static string Symptom(EvidenceBundle bundle) => bundle.Incident.Symptom.Kind switch
