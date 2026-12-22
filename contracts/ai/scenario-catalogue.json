@@ -14,7 +14,7 @@
   "evaluation": {
     "repeats_per_scenario": 2,
     "min_runs": 20,
-    "quiet_before_s": 300,
+    "quiet_before_s": 420,
     "match_grace_s": 60
   },
   "fault_types": [

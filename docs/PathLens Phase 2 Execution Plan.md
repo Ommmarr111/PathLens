@@ -83,7 +83,7 @@ Owners from Omar, Dec 15. [Confirmed] Task split inside each area is [Assumption
 |Who calls the AI|The back-end builds the evidence bundle and sends it to the AI service; the AI service never reads Prometheus, Tempo or the platform DB itself. Its API is internal and only the back-end calls it. `POST /api/analysis` in the public contract is the back-end's endpoint: it runs an analyzer (`rules` or `ai`) for an incident and saves the result|Direction [Confirmed] Omar, Dec 15; the meaning of `POST /api/analysis` [Assumption], fixed in BE-10|
 |Ground truth|Analyzers never read `fault_log.json` or the catalogue; only the evaluation does|[Confirmed] Proposal §8.4, `contracts/ai/README.md`|
 |Fault runner|A Python helper script (not a service) that fills commands with `scripts/ai_contracts.py commands` and writes `fault_log.json` directly|[Confirmed] AI-3 README "Rules" and open point 1|
-|Evaluation values|2 repeats per scenario (28 runs), 300 s quiet before each run, 60 s grace|In the catalogue [Confirmed]; the README lists them as "Values to agree" [Pending] team OK|
+|Evaluation values|2 repeats per scenario (28 runs), 420 s quiet before each run (D-069), 60 s grace|In the catalogue [Confirmed]; the README lists them as "Values to agree" [Pending] team OK|
 |Login|JWT with roles admin and viewer; the Phase 1 response shape stays, `token_type` becomes a real bearer type|[Confirmed] Proposal §7, OpenAPI `login` description|
 |Live data|5 s polling stays|[Confirmed] D-030|
 |Contract|New endpoints and schemas go into `/contracts/openapi.yaml` as an additive version. Version number [Assumption] v1.1|Phase 1 plan §6 "Contract changes"|
@@ -229,7 +229,7 @@ New for Phase 2 [Assumption]:
 |Microburst hides in window means|`max` in `Signal`; add p99 or a short series if not enough (AI-1 open point 3)|
 |AI model cost, rate limits or downtime during a batch|Store bundles; run the AI on stored bundles, not live (AI-2 decides the model)|
 |Tempo keeps 24 h|Save bundles with incidents; manual sessions within 24 h|
-|`quiet_before_s` (300 s) is shorter than the bundle baseline reach (~345 s), so a baseline can include the previous run|Decide at kickoff: 420 s quiet time or a 240 s baseline (Technical Baseline §4.9)|
+|The bundle baseline reaches ~345 s back, so a short quiet time puts the previous run in it|Closed: `quiet_before_s` = 420 (D-069)|
 |Prometheus keeps 7 days, too short for a monthly SLA|`sla_daily` rows (Technical Baseline §4.1)|
 |netem replaces tbf on the target interface while it runs|Known and accepted for loss and delay (AI-3 open point 6)|
 |Deadline not set|[Pending] fix it at kickoff; stages use week numbers until then|
@@ -250,7 +250,7 @@ New for Phase 2 [Assumption]:
 |8|Additions A1 to A4 approved|
 |9|Split of tasks between George and Ali|
 |10|SLA export format|
-|11|`quiet_before_s` vs baseline length (Technical Baseline §4.9)|
+|11|`quiet_before_s` vs baseline length: decided, 420 s (D-069)|
 |12|HTTP uptime probe in the 1 s scrape set|
 |13|Rule-engine weights and thresholds (Technical Baseline §4.5)|
 |14|JWT lifetime and the JWT package for .NET 10|

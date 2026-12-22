@@ -121,7 +121,7 @@ False positives (incidents that belong to no run) and consistency across repeats
 ### Open points for the team
 
 1. **George's NW-9 runs and this format.** `lab-runs.py` writes `runs.json` (phases with a free-text `where`). Its congestion and loss commands are the same as scenarios `f3-congestion-l2` and `f1-loss-l3` (tests check that), but the loss there was 10 %, not the catalogue's 5 %. The Phase 2 fault runner should write `fault_log.json` in this format directly.
-2. **Values to agree** (`evaluation` in the catalogue): 2 repeats per scenario (28 runs ≥ 20), 300 s quiet before each run (the AI-1 example uses a 5-minute baseline window), 60 s grace.
+2. **Values to agree** (`evaluation` in the catalogue): 2 repeats per scenario (28 runs ≥ 20), 420 s quiet before each run (agreed by Omar, D-069: the baseline window reaches about 345 s back), 60 s grace.
 3. **Fault 5 (closed by NW-11, D-064).** checkout resolves the database through `dnsmasq` on every request and a DNS probe runs every second. The scenarios stop the container `dnsmasq` or delay `dns:eth0`; NW-14 confirms them.
 4. **CPU limits for faults 6 and 7 (closed by NW-12, D-065).** `checkout` and `database` run with `cpus: 0.5`. With the catalogue defaults (2 workers, 4 sessions) a request takes about 10 times longer, but still well under 100 ms on median: NW-14 checks whether that opens an incident, and raises `workers` or `sessions` if not.
 5. **Not yet run on the lab** (`confirmed_on_lab: false`): delay at 200 ms, link down, DNS, database overload, CPU saturation, microburst. Loss and congestion are confirmed by NW-9 (D-038).

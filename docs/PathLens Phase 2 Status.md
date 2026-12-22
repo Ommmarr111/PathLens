@@ -49,7 +49,6 @@ Used in the Phase 2 documents as [Assumption]. Each becomes a D-row when confirm
 | Back-end writes Phase 2 tables with EF Core (still database-first, no migrations); two background loops | P2 Baseline §2 rows 1 to 3 |
 | `sla_daily` table: one SLA row per day, because Prometheus keeps 7 days | P2 Baseline §4.1, §4.7 |
 | Invalid AI answers are stored and not retried | P2 Baseline §4.6 |
-| `quiet_before_s` 300 → 420 (or a 240 s baseline) | P2 Baseline §4.9 |
 
 ## Risks
 
@@ -58,7 +57,7 @@ Used in the Phase 2 documents as [Assumption]. Each becomes a D-row when confirm
 | Fault 5 (DNS) cannot be evaluated: checkout uses the DB IP | Closed: NW-11 done Dec 22 (D-064); NW-14 confirms the scenarios |
 | No HTTP uptime probe: uptime, SLA and detection depend on it | Closed: NW-10 done Dec 22 (D-063) |
 | Faults 6 and 7 without CPU limits | Closed: 0.5 CPU each, NW-12 done Dec 22 (D-065, approved by Omar) |
-| `quiet_before_s` shorter than the bundle baseline | Decide in Stage 0 (P2 Baseline §4.9) |
+| `quiet_before_s` shorter than the bundle baseline | Closed: 420 s (D-069) |
 | AI model not chosen | AI-2 in Stage 0 |
 
 *Next update: at the kickoff gate.*

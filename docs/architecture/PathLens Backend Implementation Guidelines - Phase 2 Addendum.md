@@ -154,7 +154,7 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 | `Detection:UptimeJob` | `uptime_checkout` | Metrics.md R2 |
 | `Analysis:DelaySeconds` | — | [Pending] (start 60) |
 | `Analysis:AutoAnalyzers` | `rules,ai` | |
-| `Evidence:BaselineSeconds` | 300 | AI-1 example; see the `quiet_before_s` conflict (P2 Baseline §4.9) |
+| `Evidence:BaselineSeconds` | 300 | AI-1 example; fits `quiet_before_s` = 420 (D-069) |
 | `Evidence:BaselineGapSeconds` | 30 | AI-1 example |
 | `Rules:Path` | `config/rules.json` | thresholds and weights; version = `analyzer.version` |
 | `AiService:BaseUrl` | — (env) | Required when `ai` is in `AutoAnalyzers` |
