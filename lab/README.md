@@ -22,6 +22,7 @@ At start (D-032):
 - node_exporter (with `--collector.qdisc`) and blackbox_exporter run in each router's network namespace; Prometheus scrapes them over `management`.
 - `blackbox-client` runs in `client`'s network namespace; Prometheus asks it every second for `GET /products` on checkout (job `uptime_checkout`, NW-10, D-063). `client` is on `management` only for this scrape.
 - `dnsmasq` is the DNS server on the node `dns` (records in `lab/dnsmasq.conf`). checkout connects to `database` by name and asks it on every request; `blackbox-r1` probes it every second (job `dns_lookup`). `docker stop dnsmasq` is a DNS fault with the node and L4 still up (NW-11, D-064).
+- `checkout` and `database` (the apps) may use half a CPU core each (`cpus: 0.5`, NW-12, D-065).
 - postgres_exporter runs in R3's namespace and reads the lab database (10.0.6.10) over L6; Prometheus scrapes it at `pathlens-r3:9187` (D-037).
 - `client-load` sends about 5 `POST /checkout` per second from `client` to checkout (D-028, D-038). `docker compose stop client-load` stops it; `LOAD_INTERVAL_S` in `.env` changes the rate (0.2 s = 5 per second).
 

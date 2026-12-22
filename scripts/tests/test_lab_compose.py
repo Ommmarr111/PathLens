@@ -108,6 +108,11 @@ class LabCompose(unittest.TestCase):
         records = [line.split("=")[1] for line in DNSMASQ.splitlines() if line.startswith("host-record=")]
         self.assertEqual(sorted(records), sorted(f"{n},{ips[n]}" for n in ("checkout", "database")))
 
+    def test_only_the_two_apps_have_a_cpu_limit(self):
+        # NW-12 (D-065): Faults 6 and 7 must slow their target, not the rest of the host.
+        limits = {name: s["cpus"] for name, s in SERVICES.items() if "cpus" in s}
+        self.assertEqual(limits, {"checkout-app": 0.5, "database-app": 0.5})
+
     def test_dns_probe_asks_the_dns_node_for_the_database(self):
         job = next(j for j in PROMETHEUS["scrape_configs"] if j["job_name"] == "dns_lookup")
         self.assertEqual(job["static_configs"][0], {"targets": ["10.0.4.10:53"], "labels": {"src": "R1", "dst": "dns"}})

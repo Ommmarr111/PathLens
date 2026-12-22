@@ -13,7 +13,7 @@ Live task tracking is on the GitHub Project board. Decisions are in `/docs/decis
 | Deadline | [Pending], weeks 7 to 16 (Proposal §5) |
 | Phase 2 documents | Approved by Omar Dec 15, merged to `main` (PR #40): Execution Plan v1.0, Technical Baseline v1.0, Guidelines addendum v1.0, `/contracts/openapi-v1.1-draft.yaml` (validated as OpenAPI 3.0.3), decisions D-045 to D-050; D-051 to D-054 added Dec 18 |
 | Code | On `omar`: BE-11 tables (D-057), BE-14 JWT login (D-058), BE-15 evidence builder (D-060), BE-16 rule engine v1 (D-061), BE-17 `POST /api/analysis` for `rules` (D-062; `ai` waits on AI-4). BE-10 waits on the review by Abdaltwab and Raghad. NW-10 HTTP uptime probe (D-063) and NW-11 DNS on the request path with its probe (D-064), so BE-9, BE-12 and BE-13 can start |
-| Lab checks V21 to V30 | V21 to V24 passed on the CI lab (Dec 22) |
+| Lab checks V21 to V30 | V21 to V24 passed on the CI lab, V25 on a local lab (Dec 22) |
 
 ## Gates
 
@@ -57,7 +57,7 @@ Used in the Phase 2 documents as [Assumption]. Each becomes a D-row when confirm
 |---|---|
 | Fault 5 (DNS) cannot be evaluated: checkout uses the DB IP | Closed: NW-11 done Dec 22 (D-064); NW-14 confirms the scenarios |
 | No HTTP uptime probe: uptime, SLA and detection depend on it | Closed: NW-10 done Dec 22 (D-063) |
-| Faults 6 and 7 without CPU limits | NW-12 |
+| Faults 6 and 7 without CPU limits | Closed: 0.5 CPU each, NW-12 done Dec 22 (D-065, value to be confirmed by Omar) |
 | `quiet_before_s` shorter than the bundle baseline | Decide in Stage 0 (P2 Baseline §4.9) |
 | AI model not chosen | AI-2 in Stage 0 |
 

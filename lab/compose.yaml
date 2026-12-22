@@ -141,6 +141,9 @@ services:
     build: ./demo/checkout
     container_name: checkout
     network_mode: "service:checkout"
+    # CPU limit (NW-12, D-065): a CPU fault (Faults 6 and 7) slows this container instead of taking the
+    # host's free cores.
+    cpus: 0.5
     environment:
       # By name: dnsmasq answers 10.0.6.10, so the connection crosses R2, R1 and R3 (L5, L2, L3, L6).
       ConnectionStrings__Demo: Host=database;Port=5432;Database=checkout;Username=checkout;Password=${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
@@ -176,6 +179,9 @@ services:
     image: postgres:17-alpine
     container_name: database
     network_mode: "service:database"
+    # CPU limit (NW-12, D-065): a CPU fault (Faults 6 and 7) slows this container instead of taking the
+    # host's free cores.
+    cpus: 0.5
     command:
       - postgres
       - -c

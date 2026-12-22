@@ -74,7 +74,7 @@ Lab (unchanged) ──► Prometheus (+ HTTP uptime probe, DNS probe)      Tempo
 | 6 | DNS not on the request path; checkout uses `10.0.6.10` (Baseline §4.5) | checkout resolves the database by name through `dns`, and DB traffic must still cross R2, R1, R3 | [Confirmed need] AI-3 open point 3; the method: D-064 (NW-11) |
 | 7 | 1 s scrape for the filtered set; everything else 15 s (Proposal §5) | The HTTP uptime probe joins the 1 s set, because detection depends on it | [Assumption]; extends the Proposal's filtered set, decision needed |
 | 8 | x-phase2 operations return 501 (D-040) | Implemented per contract v1.1 | [Confirmed] Proposal §5 |
-| 9 | No CPU limits on lab containers | `cpus` limit on `checkout` and `database` | [Confirmed need] AI-3 open point 4; values [Pending] NW-12 |
+| 9 | No CPU limits on lab containers | `cpus` limit on `checkout` and `database` | [Confirmed need] AI-3 open point 4; 0.5 each, D-065 (NW-12) |
 
 ---
 
