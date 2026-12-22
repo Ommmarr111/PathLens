@@ -65,6 +65,12 @@ for run in runs:
     detail = call(f"/api/incidents/{urllib.parse.quote(incident['incident_id'])}", token=token)
     rules = detail["latest_analyses"]["rules"]
     check(detail["evidence_ready"] and rules is not None and rules["valid"], f"{name}: evidence bundle and rules analysis stored")
+    if detail["evidence_ready"]:
+        bundle = call(f"/api/incidents/{urllib.parse.quote(incident['incident_id'])}/evidence", token=token)
+        uptime = bundle["service_probes"]["http_uptime"]
+        check(uptime["duration_ms"]["status"] == "ok" and bundle["service_probes"]["dns"]["lookup_ms"]["status"] == "ok",
+              f"{name}: the bundle has the HTTP and DNS probes (uptime probe {uptime['duration_ms']['baseline']} -> {uptime['duration_ms']['current']} ms)")
+        print(f"      missing signals: {', '.join(bundle['data_quality']['missing']) or 'none'}")
     top = incident["top_suspect"]
     print(f"      injected on {run['target']} ({run['target_link'] or 'no link'}); top suspect "
           + (f"{top['kind']} {top['id']}, confidence {top['confidence']}" if top else "none"))
