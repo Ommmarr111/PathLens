@@ -403,7 +403,7 @@ jobs:
       - name: Paths cross the expected routers
         run: |
           path() { docker exec "pathlens-$1" traceroute -n -q 1 -w 2 "$2" | awk 'NR > 1 { printf "%s ", $2 }'; }
-          got="$(path checkout 10.0.6.10)"; echo "checkout -> database: $got"
+          got="$(path checkout database)"; echo "checkout -> database: $got"
           [ "$got" = "10.0.5.1 10.0.2.1 10.0.3.2 10.0.6.10 " ]
           got="$(path client 10.0.5.10)"; echo "client -> checkout: $got"
           [ "$got" = "10.0.7.1 10.0.2.2 10.0.5.10 " ]
@@ -437,9 +437,9 @@ jobs:
 
       # NW-7 / BE-2 "Done when": checkout runs in the lab and its spans reach Tempo. V10 on the lab:
       # server.address is the database's lab IP, which the back-end maps to "database" (alias table).
-      - name: checkout in the lab sends DB CLIENT spans to Tempo, server.address 10.0.6.10
+      - name: checkout in the lab sends DB CLIENT spans to Tempo, server.address database
         env:
-          EXPECTED_SERVER_ADDRESS: 10.0.6.10
+          EXPECTED_SERVER_ADDRESS: database
         run: python3 -I .github/scripts/trace-flow-check.py "$RUNNER_TEMP/lab-tempo-replies"
 
       # NW-7 "Done when" and V6: traffic counters on L2, L3 and L6 rise under load. The requests come
@@ -528,6 +528,11 @@ jobs:
       # T-17b "Done when" (Baseline §10): a delay on L3 shows up in outside_db_ms, not in server_ms (B, D-036).
       - name: netem on L3 raises outside_db_ms, server_ms stays flat
         run: python3 -I .github/scripts/netem-outside-db-check.py
+
+      # NW-10 and NW-11 "Done when" (V21 to V23): what the uptime and DNS probes show under link delay,
+      # database stopped, L2 down, DNS delayed and DNS stopped, and that they recover each time.
+      - name: HTTP uptime probe and DNS probe under faults
+        run: python3 -I .github/scripts/service-probes-check.py
 
       # FE-8 part 2 (D-041), after the netem check, so its load does not shift that check's medians: Schemathesis against the real back-end on real lab data. Every operation
       # of the contract except the x-phase2 placeholders (checked by e2e.sh) and getLinkMetricsRange

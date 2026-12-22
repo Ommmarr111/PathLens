@@ -7,7 +7,7 @@ can be read from the job log.
 
 Usage: python3 -I trace-flow-check.py <output folder>
 Environment: TEMPO_URL (default http://localhost:3200), CHECKOUT_URL (default http://localhost:8081),
-EXPECTED_SERVER_ADDRESS (default "database", the no-lab alias; "10.0.6.10" in the lab)
+EXPECTED_SERVER_ADDRESS (default "database", with and without the lab since NW-11)
 """
 import base64
 import json

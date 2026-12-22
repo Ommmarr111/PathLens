@@ -11,7 +11,7 @@ public class RulesFileTests
     {
         var rules = RulesFile.Parse(RealFile());
 
-        Assert.Equal("0.1.0", rules.Version);
+        Assert.Equal("0.1.1", rules.Version);
         Assert.Equal(20, rules.Thresholds.LatencyDeltaMs);
         Assert.Equal(0.5, rules.OffPathFactor);
     }
@@ -20,7 +20,7 @@ public class RulesFileTests
     [InlineData("\"deviation_cap\": 5", "\"deviation_cap\": 0")]
     [InlineData("\"latency\": 1,", "\"latency\": -1,")]
     [InlineData("\"off_path_factor\": 0.5", "\"off_path_factor\": 2")]
-    [InlineData("\"version\": \"0.1.0\",", "\"version\": \"\",")]
+    [InlineData("\"version\": \"0.1.1\",", "\"version\": \"\",")]
     [InlineData("\"deviation_cap\": 5,", "\"deviation_cap\": 5, \"extra\": 1,")]
     [InlineData("\"deviation_cap\": 5,", "")]
     public void Parse_BadValue_Throws(string from, string to)

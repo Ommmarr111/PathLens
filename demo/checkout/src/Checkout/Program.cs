@@ -11,16 +11,20 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
 
-// Database at the lab IP 10.0.6.10, from ConnectionStrings__Demo (Guidelines §14, Baseline §4.5).
+// Database by name, from ConnectionStrings__Demo; in the lab the node `dns` resolves it (NW-11, D-064).
 // MaxBatchSize(1): EF Core sends one SQL statement per command, never a batch (V20).
-// The interceptor creates one DB CLIENT span per statement and adds the trace comment.
+// TracingCommandInterceptor creates one DB CLIENT span per statement and adds the trace comment;
+// DatabaseNameLookupInterceptor puts the DNS lookup on every request, not only on new connections.
 builder.Services.AddSingleton<TracingCommandInterceptor>();
+builder.Services.AddSingleton<DatabaseNameLookupInterceptor>();
 builder.Services.AddDbContext<CheckoutDbContext>((services, options) =>
     options
         .UseNpgsql(
             services.GetRequiredService<IConfiguration>().GetConnectionString("Demo"),
             npgsql => npgsql.MaxBatchSize(1))
-        .AddInterceptors(services.GetRequiredService<TracingCommandInterceptor>()));
+        .AddInterceptors(
+            services.GetRequiredService<TracingCommandInterceptor>(),
+            services.GetRequiredService<DatabaseNameLookupInterceptor>()));
 
 // Traces (Guidelines §14): service.name = checkout, sent over OTLP to the Collector.
 // The endpoint comes from the standard OTEL_EXPORTER_OTLP_ENDPOINT / OTEL_EXPORTER_OTLP_PROTOCOL variables (V9).
