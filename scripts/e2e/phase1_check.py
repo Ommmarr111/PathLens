@@ -6,7 +6,8 @@ lab-backend-check.py has checked items 4, 5 and 6. Checks:
           the 8 hop probes, the HTTP uptime and DNS probes arrive every second (counted samples, not
           the config file); the uptime probe gets 200 from checkout
   item 7  the UI is served, reaches the back-end through nginx, login accepts the admin user
-          and rejects a wrong password, the Phase 2 placeholders answer 501 (x-phase2)
+          and rejects a wrong password, the Phase 2 placeholder answers 501 (x-phase2);
+          the Phase 2 endpoints need a token and answer with one
   item 9  Grafana is up with the Prometheus data source and the links dashboard
 Prints PASS or FAIL for each check. Exit code 0 only if everything passes.
 """
@@ -96,18 +97,30 @@ login = lambda password: request(
     {"Content-Type": "application/json"},
 )
 status, body = login(os.environ["AUTH_ADMIN_PASSWORD"])
+token = json.loads(body).get("access_token") if status == 200 else ""
 check(status == 200 and json.loads(body)["token_type"] == "bearer", f"item 7: login accepts the admin user and returns a JWT ({status}, BE-14)")
 status, _ = login(os.environ["AUTH_ADMIN_PASSWORD"] + "-wrong")
 check(status == 401, f"item 7: login rejects a wrong password ({status})")
 
-for method, path in (("GET", "/api/incidents"), ("GET", "/api/uptime"), ("GET", "/api/mttr"),
-                     ("GET", "/api/sla/reports")):
-    status, body = request(UI + path)
-    check(status == 501 and json.loads(body).get("code") == "internal_error",
-          f"item 7: Phase 2 placeholder {method} {path} answers 501 ({status}, D-040)")
+status, body = request(UI + "/api/sla/reports")
+check(status == 501 and json.loads(body).get("code") == "internal_error",
+      f"item 7: Phase 2 placeholder GET /api/sla/reports answers 501 ({status}, D-040)")
 status, body = request(UI + "/api/analysis", b"{}", {"Content-Type": "application/json"})
 check(status == 401 and json.loads(body).get("code") == "unauthorized",
       f"Phase 2: POST /api/analysis needs an admin token ({status}, BE-17)")
+
+for path in ("/api/incidents", "/api/uptime", "/api/mttr"):
+    status, _ = request(UI + path)
+    check(status == 401, f"Phase 2: GET {path} needs a token ({status})")
+bearer = {"Authorization": f"Bearer {token}"}
+status, body = request(UI + "/api/incidents", headers=bearer)
+check(status == 200 and isinstance(json.loads(body).get("incidents"), list),
+      f"Phase 2: GET /api/incidents answers with a token ({status}, BE-12)")
+status, body = request(UI + "/api/uptime", headers=bearer)
+check(status == 200 and json.loads(body)["status"] == "ok" and json.loads(body)["probe_samples"] > 0,
+      f"Phase 2: GET /api/uptime reads the HTTP uptime probe ({status}, BE-13): {body}")
+status, body = request(UI + "/api/mttr", headers=bearer)
+check(status == 200 and json.loads(body)["incident_count"] >= 0, f"Phase 2: GET /api/mttr answers ({status}, BE-13): {body}")
 
 # ----- item 9: Grafana with the links dashboard (the fault and congestion runs are watched here)
 auth = {"Authorization": "Basic " + base64.b64encode(f"admin:{os.environ['GRAFANA_ADMIN_PASSWORD']}".encode()).decode()}

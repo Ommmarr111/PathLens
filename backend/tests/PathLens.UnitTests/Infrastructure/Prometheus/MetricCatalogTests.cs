@@ -18,7 +18,8 @@ public class MetricCatalogTests
     {
         var catalog = RealCatalog();
 
-        Assert.Equal(["cpu_pct", "latency_ms", "loss_pct", "mem", "qdisc_drops", "rx_bps", "tx_bps"],
+        Assert.Equal(["cpu_pct", "dns_lookup_ms", "dns_success_pct", "latency_ms", "loss_pct", "mem", "qdisc_drops", "rx_bps", "tx_bps",
+             "uptime_duration_ms", "uptime_success_pct"],
             catalog.Entries.Select(e => e.Canonical).Order(StringComparer.Ordinal));
         Assert.False(catalog["mem"].IsAvailable);
         Assert.True(catalog["qdisc_drops"].IsAvailable);
@@ -31,6 +32,16 @@ public class MetricCatalogTests
         var query = RealCatalog().BuildQuery("tx_bps", Values(("node", ["R1"]), ("device", ["eth0"])), Windows);
 
         Assert.Equal("rate(node_network_transmit_bytes_total{device=\"eth0\",node=\"R1\"}[5s]) * 8", query);
+    }
+
+    [Theory]
+    [InlineData("uptime_success_pct", "checkout", "probe_success{job=\"uptime_checkout\",dst=\"checkout\"} * 100")]
+    [InlineData("uptime_duration_ms", "checkout", "probe_duration_seconds{job=\"uptime_checkout\",dst=\"checkout\"} * 1000")]
+    [InlineData("dns_success_pct", "dns", "probe_success{job=\"dns_lookup\",dst=\"dns\"} * 100")]
+    [InlineData("dns_lookup_ms", "dns", "probe_dns_duration_seconds{job=\"dns_lookup\",phase=\"request\",dst=\"dns\"} * 1000")]
+    public void BuildQuery_ServiceProbes_SelectTheirOwnJob(string canonical, string target, string expected)
+    {
+        Assert.Equal(expected, RealCatalog().BuildQuery(canonical, Values(("dst", [target])), Windows));
     }
 
     [Fact]

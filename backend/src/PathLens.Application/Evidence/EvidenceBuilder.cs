@@ -36,7 +36,9 @@ public sealed class EvidenceBuilder(
     IOptions<EvidenceOptions> evidenceOptions,
     TimeProvider timeProvider)
 {
-    private static readonly string[] Canonicals = ["tx_bps", "rx_bps", "loss_pct", "latency_ms", "qdisc_drops", "cpu_pct", "mem"];
+    private static readonly string[] HttpProbe = ["uptime_success_pct", "uptime_duration_ms"];
+    private static readonly string[] DnsProbe = ["dns_success_pct", "dns_lookup_ms"];
+    private static readonly string[] Canonicals = ["tx_bps", "rx_bps", "loss_pct", "latency_ms", "qdisc_drops", "cpu_pct", "mem", .. HttpProbe, .. DnsProbe];
 
     public async Task<Result<EvidenceBundle>> BuildAsync(BundleIncident incident, CancellationToken cancellationToken)
     {
@@ -127,8 +129,14 @@ public sealed class EvidenceBuilder(
             .ToList();
         var containerTargets = containers.Select(c => Target(("name", c.Alias))).ToList();
 
+        // The service probes: HTTP from the client to the service (NW-10), DNS to the resolver (NW-11).
+        var dnsTarget = nodes.FirstOrDefault(n => n.Type == NodeType.Host && layers.GetValueOrDefault(n.Id) == Layer.Dns)?.Id
+                        ?? options.ExtraHostNodes.FirstOrDefault() ?? "dns";
+
         IReadOnlyList<IReadOnlyDictionary<string, string>> TargetsOf(string canonical) => canonical switch
         {
+            _ when HttpProbe.Contains(canonical) => [Target(("dst", incident.AffectedService))],
+            _ when DnsProbe.Contains(canonical) => [Target(("dst", dnsTarget))],
             "loss_pct" or "latency_ms" => probeTargets,
             "cpu_pct" or "mem" => containerTargets,
             _ => interfaces,
@@ -184,14 +192,18 @@ public sealed class EvidenceBuilder(
             return new NodeEvidence(node.Id, node.Type, node.Services, new Reachability(reach.Status, reach.Reasons), cpu, mem, up);
         }).ToList();
 
-        // Service probes: the HTTP uptime probe (NW-10) and the DNS probe (NW-11) are not read yet.
-        var dnsTarget = nodes.FirstOrDefault(n => n.Type == NodeType.Host && layers.GetValueOrDefault(n.Id) == Layer.Dns)?.Id
-                        ?? options.ExtraHostNodes.FirstOrDefault() ?? "dns";
         var serviceProbes = new ServiceProbes(
-            new HttpUptimeEvidence(options.ClientNode, incident.AffectedService, Signal.NotAvailable, Signal.NotAvailable),
-            new DnsEvidence(dnsTarget, Signal.NotAvailable, Signal.NotAvailable));
-        notes.Add("The HTTP uptime probe is not read yet (NW-10), so service_probes.http_uptime is not_available.");
-        notes.Add("The DNS probe is not deployed (NW-11), so service_probes.dns is not_available.");
+            new HttpUptimeEvidence(options.ClientNode, incident.AffectedService, SignalAt(read["uptime_success_pct"], 0), SignalAt(read["uptime_duration_ms"], 0)),
+            new DnsEvidence(dnsTarget, SignalAt(read["dns_success_pct"], 0), SignalAt(read["dns_lookup_ms"], 0)));
+        if (serviceProbes.HttpUptime.SuccessPct.Status == ValueStatus.NoData)
+        {
+            notes.Add("The HTTP uptime probe has no samples in the baseline or the incident window.");
+        }
+
+        if (serviceProbes.Dns.SuccessPct.Status == ValueStatus.NoData)
+        {
+            notes.Add("The DNS probe has no samples in the baseline or the incident window.");
+        }
 
         foreach (var canonical in Canonicals.Where(c => !read[c].Current.Available))
         {

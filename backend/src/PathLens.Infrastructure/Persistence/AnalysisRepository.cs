@@ -43,5 +43,24 @@ public sealed class AnalysisRepository(Scaffolded.PlatformDbContext db, TimeProv
             return new StoredAnalysis(row.AnalysisId, incidentId, result.BundleId, result.Analyzer.Kind, true, [], body, null, storedAt);
         });
 
+    public Task<IReadOnlyList<StoredAnalysis>> ListAsync(string incidentId, CancellationToken cancellationToken) =>
+        PlatformDb.CallAsync<IReadOnlyList<StoredAnalysis>>(async () =>
+        {
+            var rows = await db.Analysis.AsNoTracking()
+                .Where(a => a.IncidentId == incidentId && (a.AnalyzerKind == "rules" || a.AnalyzerKind == "ai"))
+                .OrderBy(a => a.StoredAt).ThenBy(a => a.AnalysisId)
+                .ToListAsync(cancellationToken);
+            return rows.Select(a => new StoredAnalysis(
+                a.AnalysisId,
+                a.IncidentId,
+                a.BundleId,
+                Enum.Parse<AnalyzerKind>(a.AnalyzerKind, ignoreCase: true),
+                a.Valid,
+                JsonSerializer.Deserialize<List<string>>(a.Errors) ?? [],
+                a.Body,
+                a.RawOutput,
+                new DateTimeOffset(a.StoredAt, TimeSpan.Zero))).ToList();
+        });
+
     private static string Text(AnalyzerKind kind) => kind.ToString().ToLowerInvariant();
 }

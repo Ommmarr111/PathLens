@@ -29,17 +29,17 @@ Labels as in the P2 Baseline: [Confirmed], [Assumption], [Pending]. **Check:** =
 
 ```
 /PathLens.Domain
-  /Incidents     Incident, IncidentStatus, SymptomKind, SymptomEvaluator (one detection cycle, pure)
+  /Incidents     Incident, IncidentStatus, SymptomKind, SymptomEvaluator (one window), IncidentLifecycle (open, worsen, resolve); both pure
   /Evidence      typed bundle model (Signal, Stats, Distribution, LinkEvidence, NodeEvidence, ...)
   /Engine        RuleEngine, Finding, RuleOptions, LayerRules, Scorer, ExplanationTemplates
-  /Reports       UptimeCalculator, MttrCalculator, SlaAggregator
+  /Reports       SlaAggregator
 /PathLens.Application
   /Abstractions  + IIncidentRepository, IEvidenceRepository, IAnalysisRepository, IUserRepository,
                    ISlaRepository, IProbeReader, IAiAnalyzer, IPasswordHasher, ITokenIssuer
-  /Incidents     DetectionService (runs one cycle), IncidentQueryService
+  /Incidents     DetectionService (runs one cycle), IncidentAnalysisService (bundle + analyzers), IncidentQueryService
   /Evidence      EvidenceBuilder
   /Analysis      AnalysisService (rules in-process, ai through IAiAnalyzer; stores every answer)
-  /Reports       UptimeService, MttrService, SlaReportService, SlaDailyService
+  /Reports       ServiceReportService (uptime, MTTR), SlaReportService, SlaDailyService
   /Auth          AuthService (replaces the stub), UserSeeder
 /PathLens.Infrastructure
   /Persistence   + Phase 2 repositories (writes, §4)
@@ -47,8 +47,8 @@ Labels as in the P2 Baseline: [Confirmed], [Assumption], [Pending]. **Check:** =
   /AiService     AiServiceClient (typed HttpClient, internal API)
   /Auth          JwtTokenIssuer, password hasher adapter
 /PathLens.Api
-  /Controllers   + Incidents, Analysis, Uptime, Mttr, SlaReports (replace Phase2PlaceholdersController)
-  /Background    DetectorLoop, SlaDailyLoop (hosted services; they only call Application services)
+  /Controllers   + Incidents, Analysis, Reports (uptime, MTTR), SlaReports (replace Phase2PlaceholdersController)
+  /Background    DetectorLoop, IncidentAnalysisLoop, SlaDailyLoop (hosted services; they only call Application services)
 ```
 
 - [Assumption] for every name above; one type per file, namespace = folder (v1.1 §2).
@@ -152,8 +152,8 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 | `Detection:SlowMs` | — | [Pending] calibration run |
 | `Detection:ErrorsPct` | — | [Pending] calibration run |
 | `Detection:UptimeJob` | `uptime_checkout` | Metrics.md R2 |
-| `Analysis:DelaySeconds` | — | [Pending] (start 60) |
-| `Analysis:AutoAnalyzers` | `rules,ai` | |
+| `Analysis:DelaySeconds` | 60 | after `opened_at`, or at resolve if earlier (D-072) |
+| `Analysis:AutoAnalyzers` | `rules` | `rules,ai` once the AI service exists (AI-4, D-072) |
 | `Evidence:BaselineSeconds` | 300 | AI-1 example; fits `quiet_before_s` = 420 (D-069) |
 | `Evidence:BaselineGapSeconds` | 30 | AI-1 example |
 | `Rules:Path` | `config/rules.json` | thresholds and weights; version = `analyzer.version` |

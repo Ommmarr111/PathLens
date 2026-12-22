@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PathLens.Api.Contracts;
@@ -17,14 +16,5 @@ public sealed class AnalysisController(AnalysisService analysisService) : Contro
     [HttpPost]
     public async Task<IActionResult> Run(AnalysisRequestDto request, CancellationToken cancellationToken) =>
         (await analysisService.RunAsync(request.IncidentId, request.Analyzer, cancellationToken))
-            .ToActionResult(stored => new AnalysisDto(
-                stored.AnalysisId,
-                stored.IncidentId,
-                stored.BundleId,
-                stored.AnalyzerKind.ToString().ToLowerInvariant(),
-                stored.Valid,
-                stored.Errors,
-                stored.ResultJson is null ? null : JsonDocument.Parse(stored.ResultJson).RootElement.Clone(),
-                stored.RawOutput,
-                stored.StoredAt));
+            .ToActionResult(AnalysisDto.Of);
 }

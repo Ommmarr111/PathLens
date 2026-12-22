@@ -33,6 +33,13 @@ public static class EvidenceJson
     public static EvidenceBundle DeserializeBundle(string json) =>
         JsonSerializer.Deserialize<EvidenceBundle>(json, Options) ?? throw new JsonException("The bundle is null.");
 
+    /// <summary>The rank 1 suspect of a stored result, or <c>null</c> when it has none (<c>insufficient_evidence</c>).</summary>
+    public static Suspect? TopSuspectOf(string resultJson)
+    {
+        using var document = JsonDocument.Parse(resultJson);
+        return document.RootElement.GetProperty("suspects").Deserialize<List<Suspect>>(Options)?.FirstOrDefault(s => s.Rank == 1);
+    }
+
     private sealed class UtcConverter : JsonConverter<DateTimeOffset>
     {
         private const string Format = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'";

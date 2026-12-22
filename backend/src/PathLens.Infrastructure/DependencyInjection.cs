@@ -36,6 +36,9 @@ public static class DependencyInjection
         services.AddValidatedOptions<CorsOptions>(configuration, CorsOptions.SectionName);
         services.AddValidatedOptions<EvidenceOptions>(configuration, EvidenceOptions.SectionName);
         services.AddValidatedOptions<RulesOptions>(configuration, RulesOptions.SectionName);
+        services.AddValidatedOptions<DetectionOptions>(configuration, DetectionOptions.SectionName);
+        services.AddValidatedOptions<UptimeOptions>(configuration, UptimeOptions.SectionName);
+        services.AddValidatedOptions<AnalysisOptions>(configuration, AnalysisOptions.SectionName);
 
         // Platform database (Guidelines §9.1): no tracking by default (topology is read-only; Phase 2 tables are written, Addendum §4), connection string from the environment.
         services.AddDbContext<PlatformDbContext>((provider, options) => options
@@ -46,6 +49,7 @@ public static class DependencyInjection
 
         // Users and JWT (P2 Baseline §4.8; Phase 2 Addendum §6.4).
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IIncidentRepository, IncidentRepository>();
         services.AddScoped<IEvidenceRepository, EvidenceRepository>();
         services.AddScoped<IAnalysisRepository, AnalysisRepository>();
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
@@ -85,6 +89,7 @@ public static class DependencyInjection
             return RulesFile.LoadFile(Path.IsPathRooted(path) ? path : Path.Combine(AppContext.BaseDirectory, path));
         });
         services.AddScoped<IWindowMetricsReader, PrometheusWindowReader>();
+        services.AddScoped<IProbeReader, PrometheusProbeReader>();
 
         // server_ms (Guidelines §9.4): B (pg_log, T-17b, D-036) or C (estimated), from ServerTime:Source.
         services.AddScoped<EstimatedServerTimeSource>();

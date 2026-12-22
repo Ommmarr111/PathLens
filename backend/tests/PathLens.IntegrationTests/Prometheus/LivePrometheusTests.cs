@@ -63,6 +63,21 @@ public class LivePrometheusTests
             () => Client().QueryAsync("up{", null, TestContext.Current.CancellationToken));
     }
 
+    /// <summary>The detector's range selector (BE-12) on a real Prometheus: stored samples in the asked range, oldest first.</summary>
+    [Fact]
+    public async Task QuerySamplesAsync_Up_ReturnsTheStoredSamples()
+    {
+        var end = DateTimeOffset.UtcNow;
+
+        var series = await Client().QuerySamplesAsync("{__name__=~\"up|no_such_metric\",job=\"prometheus\"}[60s]", end, TestContext.Current.CancellationToken);
+
+        var up = Assert.Single(series);
+        Assert.Equal("up", up.Labels["__name__"]);
+        Assert.NotEmpty(up.Points);
+        Assert.All(up.Points, p => Assert.InRange(p.Timestamp, end.AddSeconds(-61), end));
+        Assert.Equal(up.Points.OrderBy(p => p.Timestamp), up.Points);
+    }
+
     /// <summary>The window subqueries of the evidence builder run on a real Prometheus (its own <c>up</c> series).</summary>
     [Fact]
     public async Task WindowReader_UpOfPrometheusItself_MeanMaxAndShare()

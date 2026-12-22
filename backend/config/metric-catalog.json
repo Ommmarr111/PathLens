@@ -83,6 +83,59 @@
         "node": "node",
         "device": "device"
       }
+    },
+    {
+      "canonical": "uptime_success_pct",
+      "promql": "probe_success{selector} * 100",
+      "sample_promql": "probe_success{selector}",
+      "window": null,
+      "scrape_interval_s": 1,
+      "matchers": {
+        "job": "uptime_checkout"
+      },
+      "labels": {
+        "dst": "dst"
+      }
+    },
+    {
+      "canonical": "uptime_duration_ms",
+      "promql": "probe_duration_seconds{selector} * 1000",
+      "sample_promql": "probe_duration_seconds{selector}",
+      "window": null,
+      "scrape_interval_s": 1,
+      "matchers": {
+        "job": "uptime_checkout"
+      },
+      "labels": {
+        "dst": "dst"
+      }
+    },
+    {
+      "canonical": "dns_success_pct",
+      "promql": "probe_success{selector} * 100",
+      "sample_promql": "probe_success{selector}",
+      "window": null,
+      "scrape_interval_s": 1,
+      "matchers": {
+        "job": "dns_lookup"
+      },
+      "labels": {
+        "dst": "dst"
+      }
+    },
+    {
+      "canonical": "dns_lookup_ms",
+      "promql": "probe_dns_duration_seconds{selector} * 1000",
+      "sample_promql": "probe_dns_duration_seconds{selector}",
+      "window": null,
+      "scrape_interval_s": 1,
+      "matchers": {
+        "job": "dns_lookup",
+        "phase": "request"
+      },
+      "labels": {
+        "dst": "dst"
+      }
     }
   ]
 }

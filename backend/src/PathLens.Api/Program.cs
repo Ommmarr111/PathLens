@@ -6,6 +6,7 @@ using PathLens.Api.Errors;
 using PathLens.Api.Json;
 using PathLens.Application.Auth;
 using PathLens.Application.Health;
+using PathLens.Application.Incidents;
 using PathLens.Application.Links;
 using PathLens.Application.Traces;
 using PathLens.Application.Paths;
@@ -13,6 +14,7 @@ using PathLens.Application.Topology;
 using PathLens.Application.Analysis;
 using PathLens.Application.Evidence;
 using PathLens.Application.Options;
+using PathLens.Application.Reports;
 using PathLens.Infrastructure;
 using AspNetCoreCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
 
@@ -40,6 +42,12 @@ builder.Services.AddScoped<TopologyHealthService>();
 builder.Services.AddScoped<TraceRecordService>();
 builder.Services.AddScoped<EvidenceBuilder>();
 builder.Services.AddScoped<AnalysisService>();
+builder.Services.AddScoped<DetectionService>();
+builder.Services.AddScoped<IncidentAnalysisService>();
+builder.Services.AddScoped<IncidentQueryService>();
+builder.Services.AddScoped<ServiceReportService>();
+builder.Services.AddHostedService<DetectorLoop>();
+builder.Services.AddHostedService<IncidentAnalysisLoop>();
 
 // JSON (Guidelines §6.3): the same settings for controllers and for ProblemDetails written by the exception handler.
 builder.Services
