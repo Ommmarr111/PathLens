@@ -54,6 +54,10 @@ public sealed class IncidentFlowTests(PlatformDatabaseFixture database) : IAsync
 
             return Task.FromResult<IReadOnlyList<ProbeSample>>(samples);
         }
+
+        /// <summary>One probe a second for checkout, 1 in 8 failed; no other service has a probe.</summary>
+        public Task<UptimeReading> ReadUptimeAsync(string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
+            Task.FromResult(service == "checkout" ? new UptimeReading(87.5, (long)(end - start).TotalSeconds) : new UptimeReading(null, 0));
     }
 
     private sealed class QuietMetrics(TimeProvider time) : IMetricsReader
@@ -205,6 +209,64 @@ public sealed class IncidentFlowTests(PlatformDatabaseFixture database) : IAsync
         var analysis = Assert.Single((await GetAsync($"/api/incidents/{id}/analyses")).Body.GetProperty("analyses").EnumerateArray());
         Assert.True(analysis.GetProperty("valid").GetBoolean());
         Assert.Equal("L3", analysis.GetProperty("result").GetProperty("suspects")[0].GetProperty("id").GetString());
+
+        var (_, mttr) = await GetAsync("/api/mttr");
+        Assert.Equal((95, 1, 0), (mttr.GetProperty("mttr_s").GetDouble(), mttr.GetProperty("incident_count").GetInt32(), mttr.GetProperty("open_count").GetInt32()));
+    }
+
+    /// <summary>
+    /// BE-13 "Done when": MTTR equals the hand calculation. Resolved in 12:00 to 13:00: 60 s, 90 s and 101 s, so
+    /// (60 + 90 + 101) / 3 = 83.667 s. One is resolved before the range, one after it (open at 13:00), one never.
+    /// </summary>
+    [Fact]
+    public async Task Mttr_EqualsTheHandCalculation()
+    {
+        database.RequireDocker();
+        var noon = new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero);
+        async Task Add(int openSecond, int? resolvedSecond)
+        {
+            var incident = Incident.Open("checkout", new Symptom(SymptomKind.Slow, "x"), noon.AddSeconds(openSecond));
+            Assert.True(await CycleAsync<IIncidentRepository, bool>(r => r.OpenAsync(incident, Ct)));
+            if (resolvedSecond is { } second)
+            {
+                Assert.True(await CycleAsync<IIncidentRepository, bool>(r => r.ResolveAsync(incident.IncidentId, noon.AddSeconds(second), Ct)));
+            }
+        }
+
+        await Add(-600, -1);
+        await Add(-30, 30);
+        await Add(600, 690);
+        await Add(1000, 1101);
+        await Add(3590, 3700);
+        await Add(7200, null);
+
+        var (status, body) = await GetAsync("/api/mttr?service=checkout&start=2026-03-01T12:00:00Z&end=2026-03-01T13:00:00Z");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(["service", "start", "end", "mttr_s", "incident_count", "open_count"], body.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(83.667, body.GetProperty("mttr_s").GetDouble());
+        Assert.Equal((3, 1), (body.GetProperty("incident_count").GetInt32(), body.GetProperty("open_count").GetInt32()));
+
+        var (_, none) = await GetAsync("/api/mttr?start=2026-02-01T00:00:00Z&end=2026-02-02T00:00:00Z");
+        Assert.Equal((JsonValueKind.Null, 0), (none.GetProperty("mttr_s").ValueKind, none.GetProperty("incident_count").GetInt32()));
+    }
+
+    [Fact]
+    public async Task Uptime_DefaultsToCheckoutAndTheLastDay()
+    {
+        database.RequireDocker();
+
+        var (status, body) = await GetAsync("/api/uptime");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(["service", "start", "end", "uptime_pct", "probe_samples", "status"], body.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(("checkout", 87.5, 86400, "ok"), (
+            body.GetProperty("service").GetString(), body.GetProperty("uptime_pct").GetDouble(),
+            body.GetProperty("probe_samples").GetInt32(), body.GetProperty("status").GetString()));
+
+        var (_, other) = await GetAsync("/api/uptime?service=database");
+        Assert.Equal((JsonValueKind.Null, 0, "no_data"), (
+            other.GetProperty("uptime_pct").ValueKind, other.GetProperty("probe_samples").GetInt32(), other.GetProperty("status").GetString()));
     }
 
     /// <summary>The repository's own guards: one open incident per service, a frozen symptom once there is evidence, one resolve.</summary>
@@ -249,6 +311,9 @@ public sealed class IncidentFlowTests(PlatformDatabaseFixture database) : IAsync
     [InlineData("/api/incidents?status=closed", HttpStatusCode.BadRequest, "validation_failed")]
     [InlineData("/api/incidents?limit=0", HttpStatusCode.BadRequest, "validation_failed")]
     [InlineData("/api/incidents?start=2027-02-10T00:00:00Z", HttpStatusCode.BadRequest, "invalid_time_range")]
+    [InlineData("/api/uptime?service=nope", HttpStatusCode.NotFound, "unknown_node")]
+    [InlineData("/api/uptime?start=2027-02-01T00:00:00Z&end=2027-02-08T00:00:01Z", HttpStatusCode.BadRequest, "invalid_time_range")]
+    [InlineData("/api/mttr?start=2027-02-02T00:00:00Z&end=2027-02-01T00:00:00Z", HttpStatusCode.BadRequest, "invalid_time_range")]
     [InlineData("/api/incidents/inc%20x", HttpStatusCode.BadRequest, "validation_failed")]
     [InlineData("/api/incidents/inc-none", HttpStatusCode.NotFound, "unknown_incident")]
     [InlineData("/api/incidents/inc-none/evidence", HttpStatusCode.NotFound, "unknown_incident")]
@@ -270,6 +335,8 @@ public sealed class IncidentFlowTests(PlatformDatabaseFixture database) : IAsync
     [InlineData("/api/incidents/inc-1")]
     [InlineData("/api/incidents/inc-1/evidence")]
     [InlineData("/api/incidents/inc-1/analyses")]
+    [InlineData("/api/uptime")]
+    [InlineData("/api/mttr")]
     public async Task NoToken_Returns401(string path)
     {
         database.RequireDocker();

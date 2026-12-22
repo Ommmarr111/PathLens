@@ -39,4 +39,17 @@ public sealed class PrometheusProbeReader(PrometheusClient client, IOptions<Dete
             .Select(p => new ProbeSample(p.Key, p.Value == 1, (int)status[p.Key], duration[p.Key] * 1000))
             .ToList();
     }
+
+    public async Task<UptimeReading> ReadUptimeAsync(string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
+    {
+        var seconds = Math.Max(1, (int)Math.Round((end - start).TotalSeconds));
+        var selector = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Success}{{dst=\"{MetricCatalog.EscapeString(service)}\",job=\"{MetricCatalog.EscapeString(detection.Value.UptimeJob)}\"}}[{seconds}s]");
+        var share = await client.QueryAsync($"avg_over_time({selector})", end, cancellationToken);
+        var count = await client.QueryAsync($"count_over_time({selector})", end, cancellationToken);
+        return share.Count == 0 || count.Count == 0
+            ? new UptimeReading(null, 0)
+            : new UptimeReading(share[0].Value * 100, (long)count[0].Value);
+    }
 }

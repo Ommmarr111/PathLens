@@ -48,6 +48,34 @@ public class PrometheusProbeReaderTests
         Assert.Empty(await Reader(new FakeHttpHandler().Reply(HttpStatusCode.OK, Matrix())).ReadAsync(End.AddSeconds(-15), End, TestContext.Current.CancellationToken));
     }
 
+    /// <summary>86 400 probes with 432 failures: 99.5 %.</summary>
+    [Fact]
+    public async Task ReadUptimeAsync_ShareOfTheProbesInTheRange()
+    {
+        static string Vector(string value) => $"{{\"status\":\"success\",\"data\":{{\"resultType\":\"vector\",\"result\":[{{\"metric\":{{}},\"value\":[1000,\"{value}\"]}}]}}}}";
+        var handler = new FakeHttpHandler().Reply(HttpStatusCode.OK, Vector("0.995")).Reply(HttpStatusCode.OK, Vector("86400"));
+
+        var reading = await Reader(handler).ReadUptimeAsync("checkout", End.AddDays(-1), End, TestContext.Current.CancellationToken);
+
+        Assert.Equal(99.5, reading.SuccessPct!.Value, 9);
+        Assert.Equal(86400, reading.Samples);
+        Assert.Equal(
+            ["avg_over_time(probe_success{dst=\"checkout\",job=\"uptime_checkout\"}[86400s])", "count_over_time(probe_success{dst=\"checkout\",job=\"uptime_checkout\"}[86400s])"],
+            handler.Requests.Select(r => Uri.UnescapeDataString(r.Query)["?query=".Length..^"&time=1000".Length]));
+    }
+
+    [Fact]
+    public async Task ReadUptimeAsync_NoProbes_IsNull()
+    {
+        const string empty = "{\"status\":\"success\",\"data\":{\"resultType\":\"vector\",\"result\":[]}}";
+        var handler = new FakeHttpHandler().Reply(HttpStatusCode.OK, empty).Reply(HttpStatusCode.OK, empty);
+
+        var reading = await Reader(handler).ReadUptimeAsync("database", End.AddDays(-1), End, TestContext.Current.CancellationToken);
+
+        Assert.Null(reading.SuccessPct);
+        Assert.Equal(0, reading.Samples);
+    }
+
     [Fact]
     public async Task ReadAsync_VectorReply_IsAnUpstreamError()
     {

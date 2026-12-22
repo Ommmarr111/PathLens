@@ -27,6 +27,13 @@ public interface IIncidentRepository
 
     /// <summary>One incident, or <c>null</c>.</summary>
     Task<IncidentSummary?> FindAsync(string incidentId, CancellationToken cancellationToken);
+
+    /// <summary><c>resolved_at − opened_at</c> of every incident of the service resolved in [start, end].</summary>
+    Task<IReadOnlyList<TimeSpan>> ListResolutionTimesAsync(
+        string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken);
+
+    /// <summary>How many incidents of the service were open at that time (resolved later, or not yet).</summary>
+    Task<int> CountOpenAtAsync(string service, DateTimeOffset time, CancellationToken cancellationToken);
 }
 
 /// <summary>An incident with the top suspect of its latest valid <c>rules</c> analysis (OpenAPI v1.1 <c>Incident</c>).</summary>

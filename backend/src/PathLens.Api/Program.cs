@@ -14,6 +14,7 @@ using PathLens.Application.Topology;
 using PathLens.Application.Analysis;
 using PathLens.Application.Evidence;
 using PathLens.Application.Options;
+using PathLens.Application.Reports;
 using PathLens.Infrastructure;
 using AspNetCoreCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
 
@@ -44,6 +45,7 @@ builder.Services.AddScoped<AnalysisService>();
 builder.Services.AddScoped<DetectionService>();
 builder.Services.AddScoped<IncidentAnalysisService>();
 builder.Services.AddScoped<IncidentQueryService>();
+builder.Services.AddScoped<ServiceReportService>();
 builder.Services.AddHostedService<DetectorLoop>();
 builder.Services.AddHostedService<IncidentAnalysisLoop>();
 

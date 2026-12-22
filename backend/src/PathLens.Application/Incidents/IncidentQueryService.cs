@@ -35,25 +35,14 @@ public sealed partial class IncidentQueryService(
             return Error.Validation(new Dictionary<string, string[]> { ["limit"] = [$"must be between 1 and {MaxLimit}"] });
         }
 
-        if (start.HasValue != end.HasValue)
+        var range = QueryRange.Resolve(start, end, timeProvider.GetUtcNow(), DefaultRange, MaxRange);
+        if (!range.IsSuccess)
         {
-            return InvalidRange("Give both start and end, or neither.");
-        }
-
-        var to = end ?? timeProvider.GetUtcNow();
-        var from = start ?? to - DefaultRange;
-        if (to <= from)
-        {
-            return InvalidRange("end must be after start.");
-        }
-
-        if (to - from > MaxRange)
-        {
-            return InvalidRange($"The range can be at most {MaxRange.TotalDays:0} days.");
+            return range.Error;
         }
 
         // One more than asked tells whether there is more.
-        var found = await incidents.ListAsync(wanted, from, to, max + 1, cancellationToken);
+        var found = await incidents.ListAsync(wanted, range.Value.Start, range.Value.End, max + 1, cancellationToken);
         return new IncidentPage(found.Take(max).ToList(), found.Count > max);
     }
 
@@ -113,8 +102,6 @@ public sealed partial class IncidentQueryService(
 
     private static Error Unknown(string incidentId) =>
         new(ErrorCodes.UnknownIncident, "Incident not found", $"Incident '{incidentId}' does not exist.");
-
-    private static Error InvalidRange(string detail) => new(ErrorCodes.InvalidTimeRange, "Invalid time range", detail);
 
     [GeneratedRegex(@"^[A-Za-z0-9._-]{1,64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex IncidentIdPattern();

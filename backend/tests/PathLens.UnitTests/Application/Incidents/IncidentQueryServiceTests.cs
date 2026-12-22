@@ -34,6 +34,10 @@ public class IncidentQueryServiceTests
 
         public Task<IncidentSummary?> FindAsync(string incidentId, CancellationToken cancellationToken) => Task.FromResult<IncidentSummary?>(null);
 
+        public Task<IReadOnlyList<TimeSpan>> ListResolutionTimesAsync(string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<int> CountOpenAtAsync(string service, DateTimeOffset time, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<Incident?> FindOpenAsync(string service, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<bool> OpenAsync(Incident incident, CancellationToken cancellationToken) => throw new NotSupportedException();

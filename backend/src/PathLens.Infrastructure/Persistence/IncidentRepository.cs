@@ -110,6 +110,26 @@ public sealed class IncidentRepository(Scaffolded.PlatformDbContext db) : IIncid
         PlatformDb.CallAsync(async () =>
             (await SummariesAsync(db.Incident.AsNoTracking().Where(i => i.IncidentId == incidentId), cancellationToken)).SingleOrDefault());
 
+    public Task<IReadOnlyList<TimeSpan>> ListResolutionTimesAsync(
+        string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
+        PlatformDb.CallAsync<IReadOnlyList<TimeSpan>>(async () =>
+        {
+            var (from, to) = (start.UtcDateTime, end.UtcDateTime);
+            var rows = await db.Incident.AsNoTracking()
+                .Where(i => i.AffectedService == service && i.ResolvedAt >= from && i.ResolvedAt <= to)
+                .Select(i => new { i.OpenedAt, i.ResolvedAt })
+                .ToListAsync(cancellationToken);
+            return rows.Select(r => r.ResolvedAt!.Value - r.OpenedAt).ToList();
+        });
+
+    public Task<int> CountOpenAtAsync(string service, DateTimeOffset time, CancellationToken cancellationToken) =>
+        PlatformDb.CallAsync(async () =>
+        {
+            var at = time.UtcDateTime;
+            return await db.Incident.CountAsync(
+                i => i.AffectedService == service && i.OpenedAt <= at && (i.ResolvedAt == null || i.ResolvedAt > at), cancellationToken);
+        });
+
     private async Task<IReadOnlyList<IncidentSummary>> SummariesAsync(IQueryable<Row> query, CancellationToken cancellationToken)
     {
         var found = await query.Select(i => new { Row = i, EvidenceReady = i.EvidenceBundle != null }).ToListAsync(cancellationToken);

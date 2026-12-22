@@ -19,6 +19,7 @@ public class OptionsValidationTests
         Assert.Empty(Validate(new ServerTimeOptions()));
         Assert.Empty(Validate(new DetectionOptions()));
         Assert.Empty(Validate(new AnalysisOptions()));
+        Assert.Empty(Validate(new UptimeOptions()));
         Assert.Empty(Validate(ValidAuth()));
         Assert.Empty(Validate(new CorsOptions { AllowedOrigins = ["http://localhost:5173"] }));
     }

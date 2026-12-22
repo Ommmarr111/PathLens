@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddValidatedOptions<EvidenceOptions>(configuration, EvidenceOptions.SectionName);
         services.AddValidatedOptions<RulesOptions>(configuration, RulesOptions.SectionName);
         services.AddValidatedOptions<DetectionOptions>(configuration, DetectionOptions.SectionName);
+        services.AddValidatedOptions<UptimeOptions>(configuration, UptimeOptions.SectionName);
         services.AddValidatedOptions<AnalysisOptions>(configuration, AnalysisOptions.SectionName);
 
         // Platform database (Guidelines §9.1): no tracking by default (topology is read-only; Phase 2 tables are written, Addendum §4), connection string from the environment.
