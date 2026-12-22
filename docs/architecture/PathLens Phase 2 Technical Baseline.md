@@ -116,15 +116,15 @@ Symptom-based, per service. The only monitored service in v6 is `checkout` [Conf
 | Symptom (`symptom.kind`, bundle schema) | Rule |
 |---|---|
 | `unavailable` | Every HTTP uptime probe in the window failed with no HTTP response |
-| `errors` | Share of failed probes in the window ≥ `ErrorsPct`, with at least one HTTP response (for example 5xx) |
-| `slow` | Mean probe duration in the window ≥ `SlowMs` |
+| `errors` | Share of failed probes in the window ≥ `ErrorsPct`, when not every probe was without an answer |
+| `slow` | Mean duration of the answered probes in the window ≥ `SlowMs` |
 
 - **Why the probe and not traces:** when L2 is down no request reaches checkout, so there are no traces at all; the probe still reports it. Tempo search every few seconds would also be heavy. Traces go into the bundle (`db_calls`), not into detection.
 - **Loop:** every `IntervalSeconds`, evaluate the window `WindowSeconds`.
-- **Open:** the same symptom is true in `OpenAfter` consecutive evaluations, and no incident is open for that service. The worst symptom wins (`unavailable` > `errors` > `slow`).
+- **Open:** a symptom is true in `OpenAfter` consecutive evaluations, and no incident is open for that service. The worst symptom wins (`unavailable` > `errors` > `slow`). An open incident can get worse until its bundle is stored (D-072).
 - **Resolve:** no symptom for `HoldSeconds`. `resolved_at` = the time of the last evaluation that still had the symptom.
 - **Static thresholds first.** `SlowMs` and `ErrorsPct` come from a calibration run: the lab under the normal 5 req/s load for 30 minutes, no faults (task BE-9). Addition A1 replaces them with dynamic baselines and is compared on the same runs.
-- **Values** [Pending, BE-9]: `IntervalSeconds`, `WindowSeconds`, `OpenAfter`, `HoldSeconds`, `SlowMs`, `ErrorsPct`. Proposal to start the calibration with: 5 s, 15 s, 2, 60 s.
+- **Values** [Decided, BE-9, D-070]: `IntervalSeconds` 5, `WindowSeconds` 15, `OpenAfter` 2, `HoldSeconds` 60, `SlowMs` 15, `ErrorsPct` 10. From the calibration run on the CI lab; repeat it on the demo host (`detection-calibration.py`).
 - **Replay** [Assumption]: the detector can run over a past time range (Prometheus keeps 7 days), so a new threshold or A1 is scored on the same runs without injecting them again.
 - **Known risk:** a 2 s microburst may not raise the mean of a 15 s window (Fault 8). Measured in Stage 3; if it fails, the window or a `max` rule changes in BE-9.
 
@@ -324,7 +324,7 @@ Results go in `/docs/verification.md`, as in Phase 1.
 
 ## 7. Open items
 
-1. Detection values (§4.2).
+1. Detection values (§4.2): closed by D-070; to be repeated on the demo host.
 2. Rule-engine weights and thresholds (§4.5).
 3. `quiet_before_s` vs baseline length (§4.9): decided, 420 s (D-069).
 4. AI model, timeout, internal API shape (§4.6).

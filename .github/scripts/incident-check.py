@@ -5,7 +5,7 @@ Compares the runs of a fault log (scripts/faults/fault_runner.py) with GET /api/
   link_delay reads as slow and link_down as unavailable; the evidence bundle and a valid rules analysis exist
 Prints the seconds to open and to resolve, and the rule engine's top suspect next to the injected target (printed only:
 how often it is right is the evaluation's question). Exit code 0 only if everything passes.
-Usage: python3 -I incident-check.py fault_log.json   (needs AUTH_VIEWER_PASSWORD, AUTH_VIEWER_USERNAME; BACKEND_URL,
+Usage: python3 -I incident-check.py fault_log.json [folder]   (folder: keep each bundle and rules result there; needs AUTH_VIEWER_PASSWORD, AUTH_VIEWER_USERNAME; BACKEND_URL,
 default http://localhost:8080). Run it at least 90 s after the last fault: an incident closes after 60 s without a symptom.
 """
 import json
@@ -67,6 +67,10 @@ for run in runs:
     check(detail["evidence_ready"] and rules is not None and rules["valid"], f"{name}: evidence bundle and rules analysis stored")
     if detail["evidence_ready"]:
         bundle = call(f"/api/incidents/{urllib.parse.quote(incident['incident_id'])}/evidence", token=token)
+        if len(sys.argv) > 2:
+            for kind, body in (("bundle", bundle), ("result", rules["result"] if rules else None)):
+                with open(os.path.join(sys.argv[2], f"{run['run_id']}.{name}.{kind}.json"), "w") as f:
+                    json.dump(body, f, indent=1)
         uptime = bundle["service_probes"]["http_uptime"]
         check(uptime["duration_ms"]["status"] == "ok" and bundle["service_probes"]["dns"]["lookup_ms"]["status"] == "ok",
               f"{name}: the bundle has the HTTP and DNS probes (uptime probe {uptime['duration_ms']['baseline']} -> {uptime['duration_ms']['current']} ms)")

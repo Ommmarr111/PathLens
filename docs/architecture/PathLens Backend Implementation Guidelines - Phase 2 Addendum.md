@@ -145,12 +145,13 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 | Key | Default | Note |
 |---|---|---|
 | `Detection:Enabled` | `true` | Compose |
-| `Detection:IntervalSeconds` | — | [Pending] BE-9 (start 5) |
-| `Detection:WindowSeconds` | — | [Pending] BE-9 (start 15) |
-| `Detection:OpenAfter` | — | [Pending] BE-9 (start 2) |
-| `Detection:HoldSeconds` | — | [Pending] BE-9 (start 60) |
-| `Detection:SlowMs` | — | [Pending] calibration run |
-| `Detection:ErrorsPct` | — | [Pending] calibration run |
+| `Detection:IntervalSeconds` | 5 | D-070 |
+| `Detection:WindowSeconds` | 15 | D-070 |
+| `Detection:OpenAfter` | 2 | D-070 |
+| `Detection:HoldSeconds` | 60 | D-070 |
+| `Detection:SlowMs` | 15 | calibration run (D-070) |
+| `Detection:ErrorsPct` | 10 | calibration run (D-070) |
+| `Detection:Service` | `checkout` | the monitored service; the probe's `dst` label |
 | `Detection:UptimeJob` | `uptime_checkout` | Metrics.md R2 |
 | `Analysis:DelaySeconds` | 60 | after `opened_at`, or at resolve if earlier (D-072) |
 | `Analysis:AutoAnalyzers` | `rules` | `rules,ai` once the AI service exists (AI-4, D-072) |
@@ -219,10 +220,10 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 ## 12. Checklists for the first Phase 2 tasks
 
 ### BE-9 · Detection design note
-- [ ] Calibration run: 30 min, normal load, no faults; probe duration mean and spread written down
-- [ ] `SlowMs`, `ErrorsPct`, window, interval, `OpenAfter`, hold time chosen with the numbers
-- [ ] One manual netem run: one incident opens and resolves
-- [ ] Decision row in `docs/decisions.md`
+- [x] Calibration run: 30 min, normal load, no faults; probe duration mean and spread written down
+- [x] `SlowMs`, `ErrorsPct`, window, interval, `OpenAfter`, hold time chosen with the numbers
+- [x] One manual netem run: one incident opens and resolves
+- [x] Decision row in `docs/decisions.md`
 
 ### BE-10 · Contract v1.1
 - [ ] `/contracts/openapi-v1.1-draft.yaml` reviewed by Abdaltwab (UI) and Raghad (AI)

@@ -37,11 +37,11 @@ public sealed class DetectionOptions
 
     /// <summary><c>slow</c>: mean duration of the answered probes in the window, from this value up.</summary>
     [Range(0.001, 60_000)]
-    public double SlowMs { get; set; } = 20;
+    public double SlowMs { get; set; } = 15;
 
     /// <summary><c>errors</c>: share of failed probes in the window, from this value up.</summary>
     [Range(0.001, 100)]
-    public double ErrorsPct { get; set; } = 20;
+    public double ErrorsPct { get; set; } = 10;
 
     public DetectionRules Rules => new(
         TimeSpan.FromSeconds(IntervalSeconds),
