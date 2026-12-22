@@ -11,7 +11,7 @@ public class RulesFileTests
     {
         var rules = RulesFile.Parse(RealFile());
 
-        Assert.Equal("0.1.0", rules.Version);
+        Assert.Equal("0.1.1", rules.Version);
         Assert.Equal(20, rules.Thresholds.LatencyDeltaMs);
         Assert.Equal(0.5, rules.OffPathFactor);
     }

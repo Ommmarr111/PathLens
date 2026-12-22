@@ -284,7 +284,7 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         await WriteResultAsync("be15-l3-delay", first.ResultJson!);
 
         var row = await context.Analysis.AsNoTracking().SingleAsync(a => a.AnalysisId == "inc-be15-l3-rules-1", Ct);
-        Assert.Equal(("rules", "pathlens-rules", "0.1.0", true, "ok", "network"), (row.AnalyzerKind, row.AnalyzerName, row.AnalyzerVersion, row.Valid, row.Status, row.Layer));
+        Assert.Equal(("rules", "pathlens-rules", "0.1.1", true, "ok", "network"), (row.AnalyzerKind, row.AnalyzerName, row.AnalyzerVersion, row.Valid, row.Status, row.Layer));
         Assert.Null(row.Model);
         Assert.Equal("inc-be15-l3-b1", row.BundleId);
     }

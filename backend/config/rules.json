@@ -1,12 +1,12 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "thresholds": {
     "latency_delta_ms": 20,
     "loss_delta_pct": 1,
     "link_down_loss_pct": 99,
     "util_pct": 80,
     "qdisc_drops_per_s": 1,
-    "cpu_delta_pct": 50,
+    "cpu_delta_pct": 25,
     "server_ms_ratio": 3
   },
   "weights": {

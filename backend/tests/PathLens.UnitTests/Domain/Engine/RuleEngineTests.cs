@@ -66,7 +66,7 @@ public class RuleEngineTests
 
         Assert.Equal(AnalysisStatus.Ok, result.Status);
         Assert.Equal(bundle.BundleId, result.BundleId);
-        Assert.Equal(new AnalyzerInfo(AnalyzerKind.Rules, "pathlens-rules", "0.1.0", null), result.Analyzer);
+        Assert.Equal(new AnalyzerInfo(AnalyzerKind.Rules, "pathlens-rules", "0.1.1", null), result.Analyzer);
         Assert.Equal(Layer.Network, result.Layer.Value);
         var top = result.Suspects[0];
         Assert.Equal((1, CandidateKind.Link, "L3", Layer.Network), (top.Rank, top.Kind, top.Id, top.Layer));
@@ -132,6 +132,18 @@ public class RuleEngineTests
         Assert.Equal(["L2", "R2"], result.Suspects.Select(s => s.Id));
         Assert.Contains("looks down", result.Suspects[0].Evidence[0].Observation, StringComparison.Ordinal);
         Assert.True(result.Suspects[0].Confidence > 0.9);
+    }
+
+    [Fact]
+    public void CheckoutAtItsCpuLimit_IsASuspect()
+    {
+        // checkout may use 0.5 core (NW-12, D-065), so a saturated checkout reads about 50 %, never 100 %.
+        var bundle = Quiet();
+        Signal(bundle["nodes"]![3]!["cpu_pct"]!, 8.4, 42, 51);
+
+        var (result, _) = Run("cpu-checkout", bundle);
+
+        Assert.Equal("checkout", result.Suspects[0].Id);
     }
 
     [Fact]
