@@ -1,14 +1,10 @@
 # BE-9 calibration (P2 Technical Baseline §4.2): the HTTP uptime probe on the lab under the normal 5 req/s load
 # with no fault, then the weaker faults through the same window. The numbers behind Detection:SlowMs and
-# Detection:ErrorsPct (D-070). A measurement, not a gate: by hand, or when its own files change.
+# Detection:ErrorsPct (D-070). A measurement, not a gate: by hand only,
+# because it takes over an hour. Repeat it when the lab changes (CPU limits, load, probe).
 name: Detection calibration (BE-9)
 
 on:
-  push:
-    branches: [omar, omar-detection]
-    paths:
-      - .github/scripts/detection-calibration.py
-      - .github/workflows/detection-calibration.yml
   workflow_dispatch:
     inputs:
       quiet_minutes:

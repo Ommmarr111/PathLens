@@ -63,7 +63,24 @@ jobs:
         run: |
           sleep 90
           AUTH_VIEWER_USERNAME="$(sed -n 's/^AUTH_VIEWER_USERNAME=//p' .env.example)" \
-            python3 -I .github/scripts/incident-check.py "$RUNNER_TEMP/fault-log/fault_log.json"
+            python3 -I .github/scripts/incident-check.py "$RUNNER_TEMP/fault-log/fault_log.json" "$RUNNER_TEMP/fault-log"
+
+      # Real bundles and results of known faults: input for the rule engine's calibration (BE-18).
+      - name: ai_contracts.py accepts every bundle and result
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/fault-log"
+          for bundle in *.bundle.json; do
+            python3 "$GITHUB_WORKSPACE/scripts/ai_contracts.py" bundle "$bundle"
+            python3 "$GITHUB_WORKSPACE/scripts/ai_contracts.py" result "${bundle%.bundle.json}.result.json" "$bundle"
+          done
+
+      - name: Keep the fault log, the bundles and the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: incidents
+          path: ${{ runner.temp }}/fault-log
 
       - name: What the detector logged
         if: always()
