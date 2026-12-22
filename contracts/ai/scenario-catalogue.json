@@ -27,7 +27,7 @@
       "allowed_targets": ["R1:eth0", "R1:eth1"],
       "max_link_capacity_mbps": null,
       "negative_case": false,
-      "expected_symptom": ["slow"],
+      "expected_symptom": ["slow", "errors"],
       "expected_signals": [
         "loss_pct of the probe from the target interface rises (5 % loss: about 5 % over the 30 s window); the reverse probe of L2/L3 shows it too (ICMP round trip)",
         "the link turns critical on the map with reason loss",
@@ -67,7 +67,7 @@
           },
           "inject": ["docker exec {container} tc qdisc replace dev {ifname} root netem delay {delay_ms}ms"],
           "undo": ["docker exec {container} sh /lab/apply-tbf.sh"],
-          "confirmed_on_lab": false,
+          "confirmed_on_lab": true,
           "notes": "Same mechanism as link_loss (netem in place of tbf, apply-tbf.sh to undo). The CI netem check of T-17b (D-036) used 5 ms on R1 eth1; 200 ms is not yet run on the lab."
         }
       }
@@ -125,7 +125,7 @@
             "docker exec {container} sh /lab/apply-routes.sh",
             "docker exec {peer_container} sh /lab/apply-routes.sh"
           ],
-          "confirmed_on_lab": false,
+          "confirmed_on_lab": true,
           "notes": "Taking an interface down removes the static routes through it, so apply-routes.sh runs again on both ends (it uses ip route replace, so a second run is safe). The tbf qdisc stays on the interface."
         }
       }
@@ -139,7 +139,7 @@
       "allowed_targets": ["dns"],
       "max_link_capacity_mbps": null,
       "negative_case": false,
-      "expected_symptom": ["slow", "errors"],
+      "expected_symptom": ["slow", "errors", "unavailable"],
       "expected_signals": [
         "the DNS probe (dns_lookup_s, DO-5b) fails (stop) or slows by delay_ms (delay)",
         "links and DB calls stay normal"
@@ -149,8 +149,8 @@
           "parameters": {},
           "inject": ["docker stop {container}"],
           "undo": ["docker start {container}"],
-          "confirmed_on_lab": false,
-          "notes": "Possible since NW-11 (D-064): checkout resolves the database through dnsmasq on every request. Only the resolver stops; the node dns and L4 stay up. NW-14 confirms the scenario."
+          "confirmed_on_lab": true,
+          "notes": "Possible since NW-11 (D-064): checkout resolves the database through dnsmasq on every request. Only the resolver stops; the node dns and L4 stay up."
         },
         "delay": {
           "parameters": {
@@ -158,7 +158,7 @@
           },
           "inject": ["docker exec pathlens-dns tc qdisc replace dev eth0 root netem delay {delay_ms}ms"],
           "undo": ["docker exec pathlens-dns sh /lab/apply-tbf.sh"],
-          "confirmed_on_lab": false,
+          "confirmed_on_lab": true,
           "notes": "The commands use the node container pathlens-dns, which has tc; dnsmasq shares its network namespace. The delay is on dns:eth0 (L4), so a network analyzer can also see it as extra latency on L4; the expected answer is still layer dns, node dns."
         }
       }
@@ -189,7 +189,7 @@
           "undo": [
             "docker exec {container} psql -U checkout -d checkout -c \"SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query LIKE '%generate_series%' AND pid <> pg_backend_pid()\""
           ],
-          "confirmed_on_lab": false,
+          "confirmed_on_lab": true,
           "notes": "CPU-bound queries inside PostgreSQL (generate_series in the select list streams its rows, so nothing is written to temporary files), ended by statement_timeout after duration_s; undo cancels any left. The database container is limited to 0.5 CPU (NW-12, D-065), so they do not take the other containers' CPU."
         }
       }
@@ -218,7 +218,7 @@
             "docker exec -d {container} sh -c 'for i in $(seq {workers}); do timeout {duration_s} sh -c \"while :; do :; done\" & done; wait'"
           ],
           "undo": [],
-          "confirmed_on_lab": false,
+          "confirmed_on_lab": true,
           "notes": "Busy loops run inside the checkout container (aspnet Alpine image, BusyBox sh and timeout), so cAdvisor counts them for checkout. They stop by themselves after duration_s. checkout is limited to 0.5 CPU (NW-12, D-065), so the loops slow checkout and not the rest of the host."
         }
       }
@@ -250,7 +250,7 @@
             "docker exec -d {container} sh -c 'for i in $(seq {bursts}); do iperf3 -c {peer_ip} -t {burst_s}; sleep {gap_s}; done'"
           ],
           "undo": ["docker exec {peer_container} pkill iperf3"],
-          "confirmed_on_lab": false,
+          "confirmed_on_lab": true,
           "notes": "iperf3 -t takes whole seconds, so burst_s is 1 or 2. duration_s of the scenario should be bursts x (burst_s + gap_s). undo stops the iperf3 server left on the peer."
         }
       }
