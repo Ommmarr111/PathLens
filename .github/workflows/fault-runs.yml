@@ -1,0 +1,104 @@
+# Fault runner on the real lab (NW-13): injects catalogue scenarios with scripts/faults/fault_runner.py,
+# checks the log with ai_contracts.py and keeps it as the artifact "fault-log". A run of the tool, not a
+# gate: it runs when its own files change, or by hand with other scenarios. Evaluation batches run on
+# one lab host, not here (Execution Plan §7).
+name: Fault runs
+
+on:
+  push:
+    branches: [omar]
+    paths:
+      - scripts/faults/fault_runner.py
+      - .github/workflows/fault-runs.yml
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Scenario IDs, separated by spaces
+        default: f1-loss-l3 f2-delay-l3
+
+permissions:
+  contents: read
+
+jobs:
+  runs:
+    name: Fault runner on the lab
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      COMPOSE: docker compose --env-file .env.example --profile lab
+      SCENARIOS: ${{ inputs.scenarios || 'f1-loss-l3 f2-delay-l3' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install what the runner needs (scripts/README.md)
+        run: pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4
+
+      - name: Passwords for this run only
+        run: |
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
+
+      - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
+
+      - name: Start everything (lab, platform, demo load)
+        run: $COMPOSE up -d --build
+
+      - name: Inject the scenarios
+        run: python3 scripts/faults/fault_runner.py --log "$RUNNER_TEMP/fault-log/fault_log.json" $SCENARIOS
+
+      # NW-13 "Done when".
+      - name: ai_contracts.py accepts the log
+        run: |
+          cat "$RUNNER_TEMP/fault-log/fault_log.json"
+          python3 scripts/ai_contracts.py fault-log "$RUNNER_TEMP/fault-log/fault_log.json"
+
+      - name: The probes felt each fault, and only while it was on
+        run: |
+          python3 - "$RUNNER_TEMP/fault-log/fault_log.json" <<'PY'
+          import json, sys, urllib.parse, urllib.request
+          from datetime import datetime
+
+          def mean(query, end, seconds):
+              params = {"query": f"avg_over_time({query}[{seconds}s])", "time": end}
+              with urllib.request.urlopen("http://localhost:9090/api/v1/query?" + urllib.parse.urlencode(params)) as resp:
+                  result = json.load(resp)["data"]["result"]
+              return float(result[0]["value"][1]) if result else float("nan")
+
+          for run in json.load(open(sys.argv[1]))["runs"]:
+              start, end = (datetime.fromisoformat(run[k].replace("Z", "+00:00")).timestamp() for k in ("start", "end"))
+              length = int(end - start)
+              series = {"uptime ms": 'probe_duration_seconds{job="uptime_checkout"}', "uptime ok": 'probe_success{job="uptime_checkout"}'}
+              if run["target_link"]:
+                  series["target probe ok"] = f'probe_success{{job="blackbox-icmp",src_if="{run["target"]}"}}'
+                  series["target rtt ms"] = f'probe_icmp_duration_seconds{{phase="rtt",src_if="{run["target"]}"}}'
+              for name, query in series.items():
+                  scale = 1000 if name.endswith("ms") else 100
+                  before, during = mean(query, start, 60) * scale, mean(query, end, length) * scale
+                  print(f"{run['scenario_id']:18} {name:16} before {before:8.2f}   during {during:8.2f}")
+          PY
+
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fault-log
+          path: ${{ runner.temp }}/fault-log
+          if-no-files-found: ignore
+
+      - name: Service logs
+        if: failure()
+        run: $COMPOSE logs --no-color --tail 200
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v
