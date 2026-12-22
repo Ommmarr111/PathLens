@@ -21,7 +21,13 @@ public sealed class DatabaseNameLookupInterceptor : DbConnectionInterceptor
         var host = new NpgsqlConnectionStringBuilder(connection.ConnectionString).Host;
         if (!string.IsNullOrEmpty(host))
         {
-            await Dns.GetHostAddressesAsync(host, cancellationToken);
+            // The synchronous call on its own thread: GetHostAddressesAsync runs concurrent lookups of the
+            // same name one after another, so under load a slow DNS server would delay each request by
+            // several lookups instead of one.
+            await Task.Factory.StartNew(
+                () => Dns.GetHostAddresses(host),
+                cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)
+                .WaitAsync(cancellationToken);
         }
 
         return result;

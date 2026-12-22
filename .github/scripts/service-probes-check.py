@@ -5,7 +5,7 @@ probe on the running lab.
   V22  probe_http_status_code tells a 5xx answer (database-app stopped) from no answer (L2 down: 0),
        and the probe is back to 200 after each fault is undone
   also a 200 ms netem delay on L3, then on L2 (scenario link_delay): the probe's duration rises by at
-       least one delay; the printed codes show whether the 900 ms limit still leaves it an answer
+       least one delay and it still gets 200 within its 900 ms limit, so the fault reads as slow
   V23  one series of job dns_lookup (src=R1, dst=dns); its answer time is probe_dns_duration_seconds
        {phase="request"}. A 500 ms delay on dns:eth0 (scenario f5-dns-delay) slows both probes; with
        dnsmasq stopped (f5-dns-stop) both fail while the ICMP probe of L4 stays up
@@ -87,7 +87,8 @@ for link, ifname in (("L3", "eth1"), ("L2", "eth0")):
     docker("exec", "pathlens-r1", "tc", "qdisc", "replace", "dev", ifname, "root", "netem", "delay", "200ms")
     try:
         time.sleep(FAULT_S)
-        phase(f"200 ms delay on {link}")
+        codes, _ = phase(f"200 ms delay on {link}")
+        check(codes and all(c == 200 for c in codes), f"200 ms delay on {link}: slow, but every probe still gets 200")
         durations = samples("probe_duration_seconds", FAULT_S - SETTLE_S)
         check(durations and min(durations) >= 0.2, f"200 ms delay on {link}: every probe takes at least 200 ms")
     finally:
@@ -124,7 +125,8 @@ print(f"no fault: DNS answer time {samples('probe_dns_duration_seconds', 5, DNS_
 docker("exec", "pathlens-dns", "tc", "qdisc", "replace", "dev", "eth0", "root", "netem", "delay", "500ms")
 try:
     time.sleep(FAULT_S)
-    phase("500 ms delay on dns")
+    codes, _ = phase("500 ms delay on dns")
+    check(codes and all(c == 200 for c in codes), "500 ms delay on dns: slow, but every probe still gets 200")
     answers = samples("probe_dns_duration_seconds", FAULT_S - SETTLE_S, DNS_REQUEST)
     print(f"500 ms delay on dns: DNS answer time {min(answers, default=0):.3f} to {max(answers, default=0):.3f} s")
     check(answers and min(answers) >= 0.5, "V23: 500 ms delay on dns, every DNS answer takes at least 500 ms")
