@@ -62,7 +62,7 @@ jobs:
 
       # The spike sends its own calls, one at a time: the demo load must not run beside it (D-038).
       - name: Stop the demo load
-        run: $COMPOSE stop client-load
+        run: $COMPOSE stop client-load blackbox-client
 
       - name: The DB call crosses the routers (checkout to database)
         run: docker exec pathlens-checkout traceroute -n -w 1 -q 1 10.0.6.10

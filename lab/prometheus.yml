@@ -86,6 +86,29 @@ scrape_configs:
       - source_labels: [exporter]
         target_label: __address__
 
+  # HTTP uptime probe - every 1 second (NW-10, D-063; Metrics.md R2 uptime_pct). blackbox-client runs in
+  # client's network namespace, so the request crosses L7, L2, L5 and checkout's SQL crosses L5, L2, L3,
+  # L6. GET /products reads the database, so uptime covers the whole call chain.
+  - job_name: "uptime_checkout"
+    scrape_interval: 1s
+    # Not 900 ms: blackbox waits up to 900 ms for checkout and still has to answer Prometheus.
+    scrape_timeout: 1s
+    metrics_path: /probe
+    params:
+      module: [http_uptime]
+    static_configs:
+      - targets: ["http://10.0.5.10:8080/products"]
+        labels:
+          src: client
+          dst: checkout
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: pathlens-client:9115
+
   # Node Exporter fast metrics - every 1 second: interface counters and qdisc drops (--collector.qdisc)
   - job_name: "node-exporter-fast"
     scrape_interval: 1s

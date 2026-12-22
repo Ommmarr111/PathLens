@@ -51,12 +51,13 @@ I checked the file with a script against the lab definition: IDs are unique, bot
 
 ## R2. Metrics catalogue
 
-All metrics come from standard exporters: node_exporter and blackbox_exporter per node, and cAdvisor for per-container CPU. Prometheus scrapes a filtered set every 1 s (router interface counters, qdisc drops, cAdvisor CPU and memory, ICMP hop probes) and everything else every 15 s, and keeps data for 7 days.
+All metrics come from standard exporters: node_exporter and blackbox_exporter per node, and cAdvisor for per-container CPU. Prometheus scrapes a filtered set every 1 s (router interface counters, qdisc drops, cAdvisor CPU and memory, ICMP hop probes, the HTTP uptime probe) and everything else every 15 s, and keeps data for 7 days.
 
 Labels:
 
 - Interface series (`node_network_*`) carry `node` (a node ID from `topology.yaml`) and `device` (the ifname, so the interface ID is `node:device`).
 - Hop-probe series carry `src` (probing router), `src_if` (the interface ID, e.g. `R1:eth0`) and `dst` (the neighbour node).
+- The HTTP uptime probe (job `uptime_checkout`) carries `src="client"` and `dst="checkout"`. Besides `probe_success` it gives `probe_duration_seconds` and `probe_http_status_code` (0 = no answer within 900 ms).
 - Container series (cAdvisor) carry `name` (the container name). Container names are aliases in topology.yaml and can differ from the node ID (for example r1 for R1, dnsmasq for dns); the back-end maps them through the alias table.
 
 |Canonical name|Entity|Prometheus metric|PromQL (example)|Unit|

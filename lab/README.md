@@ -20,6 +20,7 @@ At start (D-032):
 - Every node runs `apply-tbf.sh` (rates from its `TBF` variable, equal to `capacity_mbps` in `topology.yaml` on both ends of each link) and `apply-routes.sh` (static routes; every host reaches every other host).
 - `checkout-app` and `database-app` (the real checkout and PostgreSQL) run in the network namespace of the nodes `checkout` and `database` and start once their routes are in place (D-034). checkout answers on `http://localhost:8081`.
 - node_exporter (with `--collector.qdisc`) and blackbox_exporter run in each router's network namespace; Prometheus scrapes them over `management`.
+- `blackbox-client` runs in `client`'s network namespace; Prometheus asks it every second for `GET /products` on checkout (job `uptime_checkout`, NW-10, D-063). `client` is on `management` only for this scrape.
 - postgres_exporter runs in R3's namespace and reads the lab database (10.0.6.10) over L6; Prometheus scrapes it at `pathlens-r3:9187` (D-037).
 - `client-load` sends about 5 `POST /checkout` per second from `client` to checkout (D-028, D-038). `docker compose stop client-load` stops it; `LOAD_INTERVAL_S` in `.env` changes the rate (0.2 s = 5 per second).
 

@@ -1,0 +1,113 @@
+"""NW-10 "Done when" (P2 Technical Baseline §6, V21 and V22): the HTTP uptime probe on the running lab.
+
+  V21  one series of job uptime_checkout, labels src=client and dst=checkout, a sample every second
+  V22  probe_http_status_code tells a 5xx answer (database-app stopped) from no answer (L2 down: 0),
+       and the probe is back to 200 after each fault is undone
+  also a 200 ms netem delay on L3, then on L2 (scenario link_delay): the probe's duration rises by at
+       least one delay; the printed codes show whether the 900 ms limit still leaves it an answer
+L2 goes down and up with the link_down commands of contracts/ai/scenario-catalogue.json.
+Prints the probe's samples of each phase. Exit code 0 only if everything passes. Each fault is undone
+even when a check fails.
+Usage: python3 -I uptime-probe-check.py   (PROMETHEUS_URL, default http://localhost:9090)
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+PROMETHEUS = os.environ.get("PROMETHEUS_URL", "http://localhost:9090")
+JOB = '{job="uptime_checkout"}'
+FAULT_S = 20
+SETTLE_S = 5
+failed = []
+
+
+def query(promql):
+    url = f"{PROMETHEUS}/api/v1/query?" + urllib.parse.urlencode({"query": promql})
+    with urllib.request.urlopen(url, timeout=30) as resp:
+        return json.loads(resp.read().decode())["data"]["result"]
+
+
+def samples(metric, seconds):
+    """Raw sample values of the last `seconds`."""
+    result = query(f"{metric}{JOB}[{seconds}s]")
+    return [float(v) for _, v in result[0]["values"]] if result else []
+
+
+def check(ok, message):
+    print(("PASS  " if ok else "FAIL  ") + message)
+    if not ok:
+        failed.append(message)
+
+
+def docker(*command):
+    subprocess.run(["docker", *command], check=True)
+
+
+def phase(name):
+    codes, success, durations = (samples(m, FAULT_S - SETTLE_S) for m in
+                                 ("probe_http_status_code", "probe_success", "probe_duration_seconds"))
+    print(f"{name}: status codes {[int(c) for c in codes]}, "
+          f"duration {min(durations, default=0):.3f} to {max(durations, default=0):.3f} s")
+    return codes, success
+
+
+def recovered(name):
+    for _ in range(60):
+        if len(ok := samples("probe_success", 5)) >= 4 and all(ok):
+            break
+        time.sleep(1)
+    else:
+        check(False, f"{name}: the probe did not recover within 60 s")
+        return
+    check(True, f"{name}: the probe succeeds again")
+
+
+recovered("before")
+series = query(f"count_over_time(probe_success{JOB}[20s])")
+check(len(series) == 1, f"V21: {len(series)} series, expected 1")
+if series:
+    labels, count = series[0]["metric"], float(series[0]["value"][1])
+    check(labels.get("src") == "client" and labels.get("dst") == "checkout", f"V21: labels {labels}")
+    check(count >= 16, f"V21: {count:.0f} samples in 20 s, at least 16")
+codes, _ = phase("no fault")
+check(codes and all(c == 200 for c in codes), "no fault: every probe gets 200")
+
+for link, ifname in (("L3", "eth1"), ("L2", "eth0")):
+    docker("exec", "pathlens-r1", "tc", "qdisc", "replace", "dev", ifname, "root", "netem", "delay", "200ms")
+    try:
+        time.sleep(FAULT_S)
+        phase(f"200 ms delay on {link}")
+        durations = samples("probe_duration_seconds", FAULT_S - SETTLE_S)
+        check(durations and min(durations) >= 0.2, f"200 ms delay on {link}: every probe takes at least 200 ms")
+    finally:
+        docker("exec", "pathlens-r1", "sh", "/lab/apply-tbf.sh")
+    recovered(f"no delay on {link}")
+
+docker("stop", "database")
+try:
+    time.sleep(FAULT_S)
+    codes, success = phase("database stopped")
+    check(success and not any(success), "V22: database stopped, every probe fails")
+    check(codes and all(500 <= c <= 599 for c in codes), "V22: database stopped, the status code is 5xx")
+finally:
+    docker("start", "database")
+recovered("database started")
+
+docker("exec", "pathlens-r1", "ip", "link", "set", "eth0", "down")
+try:
+    time.sleep(FAULT_S)
+    codes, success = phase("L2 down")
+    check(success and not any(success), "V22: L2 down, every probe fails")
+    check(codes and all(c == 0 for c in codes), "V22: L2 down, the status code is 0 (no answer)")
+finally:
+    docker("exec", "pathlens-r1", "ip", "link", "set", "eth0", "up")
+    docker("exec", "pathlens-r1", "sh", "/lab/apply-routes.sh")
+    docker("exec", "pathlens-r2", "sh", "/lab/apply-routes.sh")
+recovered("L2 up")
+
+print(f"\n{len(failed)} failed" if failed else "\nThe HTTP uptime probe works (V21, V22).")
+sys.exit(1 if failed else 0)

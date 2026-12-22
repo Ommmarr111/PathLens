@@ -3,7 +3,8 @@
 Runs in the e2e-check container on the management network (compose.yaml, profile "e2e"), after
 lab-backend-check.py has checked items 4, 5 and 6. Checks:
   item 3  Prometheus: every target up; interface counters, qdisc drops, cAdvisor CPU and memory,
-          and the 8 hop probes arrive every second (counted samples, not the config file)
+          the 8 hop probes and the HTTP uptime probe arrive every second (counted samples, not
+          the config file); the uptime probe gets 200 from checkout
   item 7  the UI is served, reaches the back-end through nginx, login accepts the admin user
           and rejects a wrong password, the Phase 2 placeholders answer 501 (x-phase2)
   item 9  Grafana is up with the Prometheus data source and the links dashboard
@@ -62,6 +63,7 @@ ONE_SECOND = {
     "cAdvisor CPU": 'container_cpu_usage_seconds_total{job="cadvisor-fast", name=~"pathlens-r[123]"}',
     "cAdvisor memory": 'container_memory_working_set_bytes{job="cadvisor-fast", name=~"pathlens-r[123]"}',
     "hop probes": 'probe_success{job="blackbox-icmp"}',
+    "HTTP uptime probe (NW-10)": 'probe_success{job="uptime_checkout"}',
 }
 for name, series in ONE_SECOND.items():
     samples = promql(f"min(count_over_time({series}[20s]))")
@@ -77,6 +79,8 @@ if any(m.startswith("item 3: cAdvisor") for m in failed):
         print(f"      {query} = {promql(query)}")
 probes = promql('count(probe_success{job="blackbox-icmp"})')
 check(probes == 8, f"item 3: {probes} hop probes, expected 8")
+http_status = promql('probe_http_status_code{job="uptime_checkout", src="client", dst="checkout"}')
+check(http_status == 200, f"Phase 2: the HTTP uptime probe from client gets {http_status} from checkout, expected 200 (V21)")
 
 # ----- item 7: the UI on the real back-end and the login
 for page in ("/", "/overview", "/topology", "/traces"):

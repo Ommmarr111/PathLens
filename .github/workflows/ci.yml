@@ -529,6 +529,10 @@ jobs:
       - name: netem on L3 raises outside_db_ms, server_ms stays flat
         run: python3 -I .github/scripts/netem-outside-db-check.py
 
+      # NW-10 "Done when" (V21, V22): the uptime probe tells a 5xx answer from no answer, and recovers.
+      - name: HTTP uptime probe with the database stopped, then with L2 down
+        run: python3 -I .github/scripts/uptime-probe-check.py
+
       # FE-8 part 2 (D-041), after the netem check, so its load does not shift that check's medians: Schemathesis against the real back-end on real lab data. Every operation
       # of the contract except the x-phase2 placeholders (checked by e2e.sh) and getLinkMetricsRange
       # (FE-5, nice-to-have, not built): valid and invalid requests, every check except

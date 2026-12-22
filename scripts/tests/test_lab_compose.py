@@ -12,6 +12,7 @@ TOPOLOGY = yaml.safe_load((ROOT / "lab" / "topology.yaml").read_text())
 SERVICES = COMPOSE["services"]
 NOLAB = yaml.safe_load((ROOT / "ops" / "tracing" / "compose.checkout.yaml").read_text())["services"]
 PROMETHEUS = yaml.safe_load((ROOT / "lab" / "prometheus.yml").read_text())
+BLACKBOX = yaml.safe_load((ROOT / "lab" / "blackbox.yml").read_text())
 
 
 def tbf_rates(node):
@@ -130,6 +131,20 @@ class LabCompose(unittest.TestCase):
         target = jobs["postgres-exporter"]["static_configs"][0]
         self.assertEqual(target["targets"], ["pathlens-r3:9187"])
         self.assertEqual(target["labels"], {"node": "database"})
+
+    def test_uptime_probe_runs_from_client_through_the_lab(self):
+        # NW-10 (D-063): the probe leaves from client's namespace and targets checkout's lab IP,
+        # never its management address, so uptime covers the lab links.
+        self.assertEqual(SERVICES["blackbox-client"]["network_mode"], "service:client")
+        self.assertIn("management", SERVICES["client"]["networks"])
+        job = next(j for j in PROMETHEUS["scrape_configs"] if j["job_name"] == "uptime_checkout")
+        checkout = next(n for n in TOPOLOGY["nodes"] if n["id"] == "checkout")
+        ip = checkout["interfaces"][0]["ip"]
+        self.assertEqual(job["static_configs"][0]["targets"], [f"http://{ip}:8080/products"])
+        self.assertEqual(job["static_configs"][0]["labels"], {"src": "client", "dst": "checkout"})
+        self.assertEqual(job["scrape_interval"], "1s")
+        self.assertEqual(job["params"]["module"], ["http_uptime"])
+        self.assertIn("http_uptime", BLACKBOX["modules"])
 
 
 if __name__ == "__main__":

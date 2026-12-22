@@ -222,6 +222,8 @@ services:
       TBF: "eth0:100"
     networks:
       L7: {interface_name: eth0, ipv4_address: 10.0.7.10}
+      # Monitoring only (Prometheus scrapes blackbox-client in this namespace); not in the topology graph.
+      management: {interface_name: eth1}
 
   # Demo load (NW-7 part 2, D-028, D-038): about 5 POST /checkout per second from client to checkout
   # (10.0.5.10), started with the lab. Runs in client's network namespace, so the requests cross
@@ -346,6 +348,16 @@ services:
     <<: *blackbox
     container_name: pathlens-blackbox-r3
     network_mode: "service:R3"
+
+  # HTTP uptime probe (NW-10, D-063): GET /products on checkout from client's namespace, every second.
+  # blackbox subtracts --timeout-offset (default 0.5 s) from Prometheus's scrape timeout; with a 1 s
+  # scrape that would cut every probe at 0.5 s, below the delays the fault runs inject.
+  blackbox-client:
+    logging: *default-logging
+    <<: *blackbox
+    container_name: pathlens-blackbox-client
+    network_mode: "service:client"
+    command: ["--config.file=/etc/blackbox/blackbox.yml", "--timeout-offset=0.1"]
 
   # Database metrics (DO-6, V7, V15; D-037). Runs in R3's network namespace, like node-exporter-r3
   # and blackbox-r3: R3 is on L6 next to the database (10.0.6.10) and on management, where Prometheus
