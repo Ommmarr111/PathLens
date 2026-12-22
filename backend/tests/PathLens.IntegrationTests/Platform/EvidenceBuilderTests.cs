@@ -15,6 +15,7 @@ using PathLens.Domain.Traces;
 using PathLens.Infrastructure.Evidence;
 using PathLens.Infrastructure.Persistence;
 using PathLens.Infrastructure.Persistence.Scaffolded;
+using Incident = PathLens.Infrastructure.Persistence.Scaffolded.Incident;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
 
@@ -155,13 +156,17 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         new(id, OpenedAt, "checkout", new Symptom(SymptomKind.Slow, "DB calls p95 rose from 6.1 ms to 412.9 ms"));
 
     /// <summary>L3 delay: the L3 probes are 100 ms in the incident window; only checkout and database have containers.</summary>
-    private static WindowReading L3Delay(string canonical, IReadOnlyDictionary<string, string> target, bool incident) => canonical switch
+    internal static WindowReading L3Delay(string canonical, IReadOnlyDictionary<string, string> target, bool incident) => canonical switch
     {
         "latency_ms" when incident && target["src_if"] is "R1:eth1" or "R3:eth0" => new WindowReading(100.4, 102.1, 1),
         "latency_ms" => new WindowReading(0.4, 0.5, 1),
         "loss_pct" => new WindowReading(0, 0, 1),
         "tx_bps" or "rx_bps" => new WindowReading(41_234.5678, 47_000, 1),
         "qdisc_drops" => new WindowReading(0, 0, 1),
+        "uptime_success_pct" => new WindowReading(100, 100, 1),
+        "uptime_duration_ms" => incident ? new WindowReading(204.8, 209, 1) : new WindowReading(5.1, 9, 1),
+        "dns_success_pct" => new WindowReading(100, 100, 1),
+        "dns_lookup_ms" => new WindowReading(0.3, 0.4, 1),
         "cpu_pct" when target["name"] is "checkout" or "database" => new WindowReading(1.2, 2.1, 1),
         _ => WindowReading.None,
     };
@@ -247,7 +252,10 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         Assert.Equal(DbCalls.MaxSamples, db.Samples.Count);
 
         Assert.Contains("/nodes/0/cpu_pct", bundle.DataQuality.Missing);
-        Assert.Contains("/service_probes/http_uptime/success_pct", bundle.DataQuality.Missing);
+        Assert.DoesNotContain(bundle.DataQuality.Missing, p => p.StartsWith("/service_probes/", StringComparison.Ordinal));
+        Assert.Equal(new HttpUptimeEvidence("client", "checkout", new Signal(100, 100, 100, ValueStatus.Ok), new Signal(5.1, 204.8, 209, ValueStatus.Ok)), bundle.ServiceProbes.HttpUptime);
+        Assert.Equal(new DnsEvidence("dns", new Signal(100, 100, 100, ValueStatus.Ok), new Signal(0.3, 0.3, 0.4, ValueStatus.Ok)), bundle.ServiceProbes.Dns);
+        Assert.Contains(windows.Asked, a => a.Canonical == "dns_lookup_ms" && a.Target["dst"] == "dns");
         Assert.DoesNotContain(bundle.DataQuality.Missing, p => p.StartsWith("/links/", StringComparison.Ordinal));
         Assert.Contains(bundle.DataQuality.Notes, n => n.Contains("R1, R2, R3, dns", StringComparison.Ordinal));
 
@@ -314,6 +322,8 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         Assert.Null(bundle.DbCalls.OutsideDbMs.Current.P50);
         Assert.Contains(bundle.DataQuality.Notes, n => n.StartsWith("Only 10 traces of the baseline window", StringComparison.Ordinal));
         Assert.Contains(bundle.DataQuality.Notes, n => n.Contains("qdisc_drops", StringComparison.Ordinal));
+        Assert.Contains("The HTTP uptime probe has no samples in the baseline or the incident window.", bundle.DataQuality.Notes);
+        Assert.Equal(ValueStatus.NoData, bundle.ServiceProbes.Dns.LookupMs.Status);
 
         var signals = bundle.Links.Sum(l => l.Utilisation.Count + 2 * l.Probes.Count + 1) + 3 * bundle.Nodes.Count + 4;
         Assert.Equal(signals, bundle.DataQuality.Missing.Count);

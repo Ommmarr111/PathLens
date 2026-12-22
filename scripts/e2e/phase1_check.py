@@ -96,18 +96,24 @@ login = lambda password: request(
     {"Content-Type": "application/json"},
 )
 status, body = login(os.environ["AUTH_ADMIN_PASSWORD"])
+token = json.loads(body).get("access_token") if status == 200 else ""
 check(status == 200 and json.loads(body)["token_type"] == "bearer", f"item 7: login accepts the admin user and returns a JWT ({status}, BE-14)")
 status, _ = login(os.environ["AUTH_ADMIN_PASSWORD"] + "-wrong")
 check(status == 401, f"item 7: login rejects a wrong password ({status})")
 
-for method, path in (("GET", "/api/incidents"), ("GET", "/api/uptime"), ("GET", "/api/mttr"),
-                     ("GET", "/api/sla/reports")):
+for method, path in (("GET", "/api/uptime"), ("GET", "/api/mttr"), ("GET", "/api/sla/reports")):
     status, body = request(UI + path)
     check(status == 501 and json.loads(body).get("code") == "internal_error",
           f"item 7: Phase 2 placeholder {method} {path} answers 501 ({status}, D-040)")
 status, body = request(UI + "/api/analysis", b"{}", {"Content-Type": "application/json"})
 check(status == 401 and json.loads(body).get("code") == "unauthorized",
       f"Phase 2: POST /api/analysis needs an admin token ({status}, BE-17)")
+
+status, _ = request(UI + "/api/incidents")
+check(status == 401, f"Phase 2: GET /api/incidents needs a token ({status}, BE-12)")
+status, body = request(UI + "/api/incidents", headers={"Authorization": f"Bearer {token}"})
+check(status == 200 and isinstance(json.loads(body).get("incidents"), list),
+      f"Phase 2: GET /api/incidents answers with a token ({status}, BE-12)")
 
 # ----- item 9: Grafana with the links dashboard (the fault and congestion runs are watched here)
 auth = {"Authorization": "Basic " + base64.b64encode(f"admin:{os.environ['GRAFANA_ADMIN_PASSWORD']}".encode()).decode()}

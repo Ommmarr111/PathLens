@@ -5,8 +5,8 @@ using PathLens.Application.Common;
 namespace PathLens.Api.Controllers;
 
 /// <summary>
-/// The Phase 2 placeholders of the OpenAPI contract (<c>x-phase2</c>: listIncidents, getUptime, getMttr,
-/// listSlaReports). <c>runAnalysis</c> is real since BE-17 (<see cref="AnalysisController"/>). Not implemented in Phase 1: each answers 501 with the contract's
+/// The Phase 2 placeholders of the OpenAPI contract (<c>x-phase2</c>: getUptime, getMttr,
+/// listSlaReports). <c>runAnalysis</c> is real since BE-17 and <c>listIncidents</c> since BE-12. Not implemented in Phase 1: each answers 501 with the contract's
 /// <c>NotImplementedPhase2</c> problem (<c>code</c> <c>internal_error</c>), instead of 404 (D-040).
 /// </summary>
 [ApiController]
@@ -14,9 +14,6 @@ namespace PathLens.Api.Controllers;
 public sealed class Phase2PlaceholdersController : ControllerBase
 {
     public const string Title = "Not implemented in Phase 1";
-
-    [HttpGet("incidents")]
-    public IActionResult ListIncidents() => NotImplementedInPhase1("Incidents");
 
     [HttpGet("uptime")]
     public IActionResult GetUptime() => NotImplementedInPhase1("Uptime");

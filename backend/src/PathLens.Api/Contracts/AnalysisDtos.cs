@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PathLens.Application.Abstractions;
 
 namespace PathLens.Api.Contracts;
 
@@ -15,4 +16,16 @@ public sealed record AnalysisDto(
     IReadOnlyList<string> Errors,
     JsonElement? Result,
     string? RawOutput,
-    DateTimeOffset StoredAt);
+    DateTimeOffset StoredAt)
+{
+    public static AnalysisDto Of(StoredAnalysis stored) => new(
+        stored.AnalysisId,
+        stored.IncidentId,
+        stored.BundleId,
+        stored.AnalyzerKind.ToString().ToLowerInvariant(),
+        stored.Valid,
+        stored.Errors,
+        stored.ResultJson is null ? null : JsonElement.Parse(stored.ResultJson),
+        stored.RawOutput,
+        stored.StoredAt);
+}

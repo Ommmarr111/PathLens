@@ -7,6 +7,9 @@ public interface IAnalysisRepository
 {
     /// <summary>Stores a valid result for the incident's bundle and returns the stored row.</summary>
     Task<StoredAnalysis> AddValidAsync(string incidentId, AnalysisResult result, CancellationToken cancellationToken);
+
+    /// <summary>Every stored answer for the incident, oldest first (<c>rules</c> and <c>ai</c>).</summary>
+    Task<IReadOnlyList<StoredAnalysis>> ListAsync(string incidentId, CancellationToken cancellationToken);
 }
 
 /// <summary>

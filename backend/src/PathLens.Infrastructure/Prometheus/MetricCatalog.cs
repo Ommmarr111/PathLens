@@ -234,7 +234,7 @@ public sealed class MetricCatalog
         && value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
     /// <summary>Escapes a value for a PromQL double-quoted string.</summary>
-    private static string EscapeString(string value) =>
+    internal static string EscapeString(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
 
     /// <summary>Escapes RE2 special characters so a value matches only itself.</summary>

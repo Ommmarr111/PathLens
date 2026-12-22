@@ -17,8 +17,30 @@ public class OptionsValidationTests
         Assert.Empty(Validate(new TopologyHealthOptions()));
         Assert.Empty(Validate(new TraceRecordsOptions()));
         Assert.Empty(Validate(new ServerTimeOptions()));
+        Assert.Empty(Validate(new DetectionOptions()));
+        Assert.Empty(Validate(new AnalysisOptions()));
         Assert.Empty(Validate(ValidAuth()));
         Assert.Empty(Validate(new CorsOptions { AllowedOrigins = ["http://localhost:5173"] }));
+    }
+
+    [Fact]
+    public void Validate_DetectionOutOfRange_IsInvalid()
+    {
+        Assert.NotEmpty(Validate(new DetectionOptions { IntervalSeconds = 0 }));
+        Assert.NotEmpty(Validate(new DetectionOptions { WindowSeconds = 4 }));
+        Assert.NotEmpty(Validate(new DetectionOptions { SlowMs = 0 }));
+        Assert.NotEmpty(Validate(new DetectionOptions { ErrorsPct = 101 }));
+        Assert.NotEmpty(Validate(new DetectionOptions { UptimeJob = "" }));
+    }
+
+    [Fact]
+    public void Validate_AutoAnalyzers_OnlyRulesAndAi()
+    {
+        var both = new AnalysisOptions { AutoAnalyzers = "rules, ai" };
+
+        Assert.Empty(Validate(both));
+        Assert.Equal(["rules", "ai"], both.AutoAnalyzerNames);
+        Assert.NotEmpty(Validate(new AnalysisOptions { AutoAnalyzers = "rules,manual" }));
     }
 
     [Fact]

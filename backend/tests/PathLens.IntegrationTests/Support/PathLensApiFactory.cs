@@ -27,6 +27,8 @@ public sealed class PathLensApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Prometheus:BaseUrl", "http://prometheus.test");
         builder.UseSetting("Tempo:BaseUrl", "http://tempo.test");
         builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
+        // The background loops are off: tests run single cycles themselves (Guidelines Phase 2 Addendum §7).
+        builder.UseSetting("Detection:Enabled", "false");
         builder.UseSetting("Auth:Jwt:SigningKey", SigningKey);
         builder.UseSetting("Auth:InitialAdmin:Username", AdminUsername);
         builder.UseSetting("Auth:InitialAdmin:Password", AdminPassword);

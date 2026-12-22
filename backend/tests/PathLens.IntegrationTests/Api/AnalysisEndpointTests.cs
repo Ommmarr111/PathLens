@@ -48,6 +48,8 @@ public class AnalysisEndpointTests(PathLensApiFactory factory) : IClassFixture<P
                 $"{incidentId}-rules-{Stored.Count}", incidentId, result.BundleId, result.Analyzer.Kind, true, [], EvidenceJson.Serialize(result), null,
                 new DateTimeOffset(2027, 2, 10, 14, 7, 1, TimeSpan.Zero)));
         }
+
+        public Task<IReadOnlyList<StoredAnalysis>> ListAsync(string incidentId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private readonly FakeAnalyses _analyses = new();

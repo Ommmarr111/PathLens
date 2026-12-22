@@ -40,6 +40,6 @@ public sealed class EvidenceRepository(Scaffolded.PlatformDbContext db) : IEvide
                 .Where(b => b.IncidentId == incidentId)
                 .Select(b => b.Body)
                 .FirstOrDefaultAsync(cancellationToken);
-            return new StoredBundleLookup(true, body is null ? null : EvidenceJson.DeserializeBundle(body));
+            return new StoredBundleLookup(true, body is null ? null : EvidenceJson.DeserializeBundle(body), body);
         });
 }

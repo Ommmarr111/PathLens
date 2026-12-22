@@ -12,5 +12,5 @@ public interface IEvidenceRepository
     Task<StoredBundleLookup> FindByIncidentAsync(string incidentId, CancellationToken cancellationToken);
 }
 
-/// <summary>The result of <see cref="IEvidenceRepository.FindByIncidentAsync"/>.</summary>
-public sealed record StoredBundleLookup(bool IncidentExists, EvidenceBundle? Bundle);
+/// <summary>The result of <see cref="IEvidenceRepository.FindByIncidentAsync"/>. <see cref="Body"/> is the stored JSON of <see cref="Bundle"/>.</summary>
+public sealed record StoredBundleLookup(bool IncidentExists, EvidenceBundle? Bundle, string? Body = null);
