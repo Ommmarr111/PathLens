@@ -13,6 +13,8 @@ public class StrictInputTests(PathLensApiFactory factory) : IClassFixture<PathLe
 {
     [Theory]
     [InlineData("/api/trace-records?start=", "start")]
+    [InlineData("/api/trace-records?start=%0D", "start")]
+    [InlineData("/api/trace-records?limit=%20", "limit")]
     [InlineData("/api/trace-records?limit=5&limit=6", "limit")]
     [InlineData("/api/links/metrics?link_ids=", "link_ids")]
     public async Task EmptyOrRepeatedQueryValue_Returns400ValidationFailed(string url, string parameter)
