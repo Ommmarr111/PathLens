@@ -57,7 +57,7 @@ Used in the Phase 2 documents as [Assumption]. Each becomes a D-row when confirm
 |---|---|
 | Fault 5 (DNS) cannot be evaluated: checkout uses the DB IP | Closed: NW-11 done Dec 22 (D-064); NW-14 confirms the scenarios |
 | No HTTP uptime probe: uptime, SLA and detection depend on it | Closed: NW-10 done Dec 22 (D-063) |
-| Faults 6 and 7 without CPU limits | Closed: 0.5 CPU each, NW-12 done Dec 22 (D-065, value to be confirmed by Omar) |
+| Faults 6 and 7 without CPU limits | Closed: 0.5 CPU each, NW-12 done Dec 22 (D-065, approved by Omar) |
 | `quiet_before_s` shorter than the bundle baseline | Decide in Stage 0 (P2 Baseline §4.9) |
 | AI model not chosen | AI-2 in Stage 0 |
 
