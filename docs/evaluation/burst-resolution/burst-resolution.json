@@ -1,0 +1,24 @@
+[
+  {
+    "run_id": "run-0001",
+    "scenario_id": "f8-microburst-l2",
+    "link": "L2",
+    "capacity_mbps": 10,
+    "util_peak_1s_pct": 99.8,
+    "util_peak_5min_pct": 4.0,
+    "seconds_at_least_95_pct": 5,
+    "checkout_peak_1s_ms": 50.2,
+    "checkout_peak_5min_ms": 7.9
+  },
+  {
+    "run_id": "run-0002",
+    "scenario_id": "f8-microburst-l3",
+    "link": "L3",
+    "capacity_mbps": 10,
+    "util_peak_1s_pct": 100.1,
+    "util_peak_5min_pct": 3.8,
+    "seconds_at_least_95_pct": 5,
+    "checkout_peak_1s_ms": 58.0,
+    "checkout_peak_5min_ms": 7.9
+  }
+]
