@@ -109,6 +109,28 @@ scrape_configs:
       - target_label: __address__
         replacement: pathlens-client:9115
 
+  # DNS probe - every 1 second (NW-11, D-064). From R1, next to dns: only L4 is between them, so a fault
+  # on L2 or L3 does not look like a DNS fault. The answer time is probe_dns_duration_seconds
+  # {phase="request"}; probe_dns_lookup_time_seconds is the lookup of the target's own name (an IP here).
+  - job_name: "dns_lookup"
+    scrape_interval: 1s
+    scrape_timeout: 900ms
+    metrics_path: /probe
+    params:
+      module: [dns_database]
+    static_configs:
+      - targets: ["10.0.4.10:53"]
+        labels:
+          src: R1
+          dst: dns
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: pathlens-r1:9115
+
   # Node Exporter fast metrics - every 1 second: interface counters and qdisc drops (--collector.qdisc)
   - job_name: "node-exporter-fast"
     scrape_interval: 1s

@@ -71,7 +71,7 @@ Lab (unchanged) ──► Prometheus (+ HTTP uptime probe, DNS probe)      Tempo
 | 3 | No background jobs (Guidelines §7) | Two background loops: detector and daily SLA job | [Assumption] |
 | 4 | Python is never a runtime service (Execution Plan Phase 1 §3) | The AI Analysis Service is a Python runtime service | [Confirmed] Omar, Dec 15. Record as a decision |
 | 5 | Login stub; no endpoint checks tokens (Baseline §4.4) | JWT; every `/api/*` route except health and login needs a token | [Confirmed] Proposal §7 table "Security" |
-| 6 | DNS not on the request path; checkout uses `10.0.6.10` (Baseline §4.5) | checkout resolves the database by name through `dns`, and DB traffic must still cross R2, R1, R3 | [Confirmed need] AI-3 open point 3; the method [Pending] NW-11 |
+| 6 | DNS not on the request path; checkout uses `10.0.6.10` (Baseline §4.5) | checkout resolves the database by name through `dns`, and DB traffic must still cross R2, R1, R3 | [Confirmed need] AI-3 open point 3; the method: D-064 (NW-11) |
 | 7 | 1 s scrape for the filtered set; everything else 15 s (Proposal §5) | The HTTP uptime probe joins the 1 s set, because detection depends on it | [Assumption]; extends the Proposal's filtered set, decision needed |
 | 8 | x-phase2 operations return 501 (D-040) | Implemented per contract v1.1 | [Confirmed] Proposal §5 |
 | 9 | No CPU limits on lab containers | `cpus` limit on `checkout` and `database` | [Confirmed need] AI-3 open point 4; values [Pending] NW-12 |
@@ -84,7 +84,7 @@ Lab (unchanged) ──► Prometheus (+ HTTP uptime probe, DNS probe)      Tempo
 |---|---|---|---|
 | HTTP uptime probe from `client` to `checkout` | blackbox HTTP probe, job `uptime_checkout` (Metrics.md R2 `uptime_pct`) | Uptime, SLA, detection, bundle `service_probes.http_uptime` | [Confirmed] defined in Metrics.md R2 and the bundle schema; **not deployed** in `lab/prometheus.yml` (Dec 15). NW-10 |
 | Probe target | `GET /products` on `10.0.5.10:8080` | It touches the database, so uptime covers the whole call chain | [Assumption]; `/health` is not traced and is not used |
-| DNS probe | blackbox DNS probe, `probe_dns_lookup_time_seconds` (Metrics.md R2 `dns_lookup_s`) | Bundle `service_probes.dns`; Fault 5 | [Confirmed] name in Metrics.md R2; not deployed. NW-11 |
+| DNS probe | blackbox DNS probe, job `dns_lookup`, `probe_dns_duration_seconds{phase="request"}` (Metrics.md R2 `dns_lookup_s`) | Bundle `service_probes.dns`; Fault 5 | Deployed (NW-11, D-064). `probe_dns_lookup_time_seconds`, named here before, is not the answer time (V23) |
 | HTTP status of a failed probe | **General knowledge:** blackbox exports `probe_http_status_code` (0 when no response) | Tells `errors` (5xx) from `unavailable` (no response) | **Check:** V22 |
 
 ---
@@ -311,7 +311,7 @@ Results go in `/docs/verification.md`, as in Phase 1.
 |---|---|---|---|
 | V21 | HTTP uptime probe: series, labels, 1 s interval | George or Ali | `count by (job) (probe_success{job="uptime_checkout"})` |
 | V22 | Probe status on 5xx vs no response | George or Ali | stop `database-app`, then L2 down; read `probe_http_status_code` (**Check** name) |
-| V23 | DNS probe metric names | George or Ali | `probe_dns_lookup_time_seconds` present |
+| V23 | DNS probe metric names | George or Ali | `probe_dns_duration_seconds{phase="request"}` present and rises with a delay on `dns` |
 | V24 | DB by name still crosses R2, R1, R3 | George or Ali | as V6, after NW-11 |
 | V25 | CPU limits isolate Faults 6 and 7 | George or Ali, Omar | run f6, f7; other containers' latency flat |
 | V26 | Bundle build time | Omar | time at `Analysis:DelaySeconds`, under load |

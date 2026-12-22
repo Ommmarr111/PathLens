@@ -45,7 +45,9 @@ x-blackbox: &blackbox
     - NET_RAW
   volumes:
     - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
-  command: ["--config.file=/etc/blackbox/blackbox.yml"]
+  # blackbox subtracts the offset (default 0.5 s) from Prometheus's scrape timeout. With 1 s scrapes the
+  # default cuts every probe at 0.4 to 0.5 s, below the delays the fault runs inject (D-063, D-064).
+  command: ["--config.file=/etc/blackbox/blackbox.yml", "--timeout-offset=0.1"]
 
 # Docker's json logs of every service rotate at 10 MB, 3 files: at most 30 MB per container (D-044, NW-8b).
 x-logging: &default-logging
@@ -125,6 +127,10 @@ services:
       L5: {interface_name: eth0, ipv4_address: 10.0.5.10}
       # Spans to otel-collector:4317 (V9). Monitoring only, not in the topology graph.
       management: {interface_name: eth1}
+    # The lab's resolver, over L5, L2, L4 (NW-11, D-064). Docker's own resolver (127.0.0.11) still
+    # answers the names it knows (otel-collector) and asks 10.0.4.10 for the rest (database, which
+    # shares no Docker network with checkout).
+    dns: ["10.0.4.10"]
     # The app's port (same host port as checkout-nolab).
     ports:
       - "8081:8080"
@@ -136,8 +142,8 @@ services:
     container_name: checkout
     network_mode: "service:checkout"
     environment:
-      # By IP, not name: the connection must cross R2, R1 and R3 (L5, L2, L3, L6).
-      ConnectionStrings__Demo: Host=10.0.6.10;Port=5432;Database=checkout;Username=checkout;Password=${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
+      # By name: dnsmasq answers 10.0.6.10, so the connection crosses R2, R1 and R3 (L5, L2, L3, L6).
+      ConnectionStrings__Demo: Host=database;Port=5432;Database=checkout;Username=checkout;Password=${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     depends_on:
@@ -145,6 +151,8 @@ services:
         condition: service_healthy
       database-app:
         condition: service_healthy
+      dnsmasq:
+        condition: service_started
       otel-collector:
         condition: service_started
     restart: unless-stopped
@@ -265,6 +273,24 @@ services:
     networks:
       L4: {interface_name: eth0, ipv4_address: 10.0.4.10}
 
+  # The resolver (NW-11, D-064), in the namespace of the node `dns`, as the apps of checkout and
+  # database are. The container name is the node's alias in topology.yaml. Stopping it is a DNS fault
+  # and nothing else: the node and L4 stay up.
+  dnsmasq:
+    logging: *default-logging
+    profiles: ["lab"]
+    image: dockurr/dnsmasq:2.91
+    container_name: dnsmasq
+    network_mode: "service:dns"
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./lab/dnsmasq.conf:/etc/dnsmasq.conf:ro
+    depends_on:
+      dns:
+        condition: service_healthy
+
   # ------------------------------------------------------------- monitoring
   prometheus:
     logging: *default-logging
@@ -350,14 +376,11 @@ services:
     network_mode: "service:R3"
 
   # HTTP uptime probe (NW-10, D-063): GET /products on checkout from client's namespace, every second.
-  # blackbox subtracts --timeout-offset (default 0.5 s) from Prometheus's scrape timeout; with a 1 s
-  # scrape that would cut every probe at 0.5 s, below the delays the fault runs inject.
   blackbox-client:
     logging: *default-logging
     <<: *blackbox
     container_name: pathlens-blackbox-client
     network_mode: "service:client"
-    command: ["--config.file=/etc/blackbox/blackbox.yml", "--timeout-offset=0.1"]
 
   # Database metrics (DO-6, V7, V15; D-037). Runs in R3's network namespace, like node-exporter-r3
   # and blackbox-r3: R3 is on L6 next to the database (10.0.6.10) and on management, where Prometheus

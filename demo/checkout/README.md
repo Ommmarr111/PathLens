@@ -19,7 +19,7 @@ The application under test: a small ASP.NET Core API with PostgreSQL (Guidelines
 
 | Key | Environment variable | Note |
 |---|---|---|
-| `ConnectionStrings:Demo` | `ConnectionStrings__Demo` | Required. In the lab the host is `10.0.6.10` (Baseline §4.5), for example `Host=10.0.6.10;Port=5432;Database=…;Username=…;Password=…` |
+| `ConnectionStrings:Demo` | `ConnectionStrings__Demo` | Required. The host is a name, `database`: the lab's `dns` node resolves it on every request (NW-11, D-064). For example `Host=database;Port=5432;Database=…;Username=…;Password=…` |
 | — | `OTEL_EXPORTER_OTLP_ENDPOINT` | The OTel Collector address (V9, from Ali) |
 | — | `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` or `http/protobuf`, matching the Collector (V9) |
 

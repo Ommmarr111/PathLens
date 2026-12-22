@@ -62,3 +62,14 @@ modules:
     timeout: 900ms
     http:
       preferred_ip_protocol: ip4
+
+  # DNS probe (NW-11, D-064): asks the lab's resolver for the database, as checkout does.
+  dns_database:
+    prober: dns
+    timeout: 800ms
+    dns:
+      preferred_ip_protocol: ip4
+      query_name: database
+      query_type: A
+      validate_answer_rrs:
+        fail_if_none_matches_regexp: ['.*\t10\.0\.6\.10$']

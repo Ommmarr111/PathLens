@@ -3,7 +3,7 @@
 Runs in the e2e-check container on the management network (compose.yaml, profile "e2e"), after
 lab-backend-check.py has checked items 4, 5 and 6. Checks:
   item 3  Prometheus: every target up; interface counters, qdisc drops, cAdvisor CPU and memory,
-          the 8 hop probes and the HTTP uptime probe arrive every second (counted samples, not
+          the 8 hop probes, the HTTP uptime and DNS probes arrive every second (counted samples, not
           the config file); the uptime probe gets 200 from checkout
   item 7  the UI is served, reaches the back-end through nginx, login accepts the admin user
           and rejects a wrong password, the Phase 2 placeholders answer 501 (x-phase2)
@@ -64,6 +64,7 @@ ONE_SECOND = {
     "cAdvisor memory": 'container_memory_working_set_bytes{job="cadvisor-fast", name=~"pathlens-r[123]"}',
     "hop probes": 'probe_success{job="blackbox-icmp"}',
     "HTTP uptime probe (NW-10)": 'probe_success{job="uptime_checkout"}',
+    "DNS probe (NW-11)": 'probe_success{job="dns_lookup"}',
 }
 for name, series in ONE_SECOND.items():
     samples = promql(f"min(count_over_time({series}[20s]))")

@@ -13,6 +13,7 @@ SERVICES = COMPOSE["services"]
 NOLAB = yaml.safe_load((ROOT / "ops" / "tracing" / "compose.checkout.yaml").read_text())["services"]
 PROMETHEUS = yaml.safe_load((ROOT / "lab" / "prometheus.yml").read_text())
 BLACKBOX = yaml.safe_load((ROOT / "lab" / "blackbox.yml").read_text())
+DNSMASQ = (ROOT / "lab" / "dnsmasq.conf").read_text()
 
 
 def tbf_rates(node):
@@ -96,9 +97,22 @@ class LabCompose(unittest.TestCase):
             self.assertIn(SERVICES[app]["container_name"], aliases[node], app)
             self.assertEqual(SERVICES[app]["depends_on"][node]["condition"], "service_healthy", app)
 
-    def test_checkout_reaches_the_database_by_its_lab_ip(self):
-        connection = SERVICES["checkout-app"]["environment"]["ConnectionStrings__Demo"]
-        self.assertIn("Host=10.0.6.10;", connection)
+    def test_checkout_resolves_the_database_through_the_dns_node(self):
+        # NW-11 (D-064): by name, asked from the node dns, and never known to Docker's own resolver.
+        ips = {n["id"]: n["interfaces"][0]["ip"] for n in TOPOLOGY["nodes"]}
+        self.assertIn("Host=database;", SERVICES["checkout-app"]["environment"]["ConnectionStrings__Demo"])
+        self.assertEqual(SERVICES["checkout"]["dns"], [ips["dns"]])
+        self.assertEqual(SERVICES["dnsmasq"]["network_mode"], "service:dns")
+        self.assertIn(SERVICES["dnsmasq"]["container_name"], next(n for n in TOPOLOGY["nodes"] if n["id"] == "dns")["aliases"])
+        self.assertFalse(set(SERVICES["checkout"]["networks"]) & set(SERVICES["database"]["networks"]))
+        records = [line.split("=")[1] for line in DNSMASQ.splitlines() if line.startswith("host-record=")]
+        self.assertEqual(sorted(records), sorted(f"{n},{ips[n]}" for n in ("checkout", "database")))
+
+    def test_dns_probe_asks_the_dns_node_for_the_database(self):
+        job = next(j for j in PROMETHEUS["scrape_configs"] if j["job_name"] == "dns_lookup")
+        self.assertEqual(job["static_configs"][0], {"targets": ["10.0.4.10:53"], "labels": {"src": "R1", "dst": "dns"}})
+        module = BLACKBOX["modules"][job["params"]["module"][0]]
+        self.assertEqual(module["dns"]["query_name"], "database")
 
     def test_lab_database_has_the_same_server_settings_as_database_nolab(self):
         self.assertEqual(SERVICES["database-app"]["command"], NOLAB["database-nolab"]["command"])

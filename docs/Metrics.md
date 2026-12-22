@@ -51,13 +51,14 @@ I checked the file with a script against the lab definition: IDs are unique, bot
 
 ## R2. Metrics catalogue
 
-All metrics come from standard exporters: node_exporter and blackbox_exporter per node, and cAdvisor for per-container CPU. Prometheus scrapes a filtered set every 1 s (router interface counters, qdisc drops, cAdvisor CPU and memory, ICMP hop probes, the HTTP uptime probe) and everything else every 15 s, and keeps data for 7 days.
+All metrics come from standard exporters: node_exporter and blackbox_exporter per node, and cAdvisor for per-container CPU. Prometheus scrapes a filtered set every 1 s (router interface counters, qdisc drops, cAdvisor CPU and memory, ICMP hop probes, the HTTP uptime and DNS probes) and everything else every 15 s, and keeps data for 7 days.
 
 Labels:
 
 - Interface series (`node_network_*`) carry `node` (a node ID from `topology.yaml`) and `device` (the ifname, so the interface ID is `node:device`).
 - Hop-probe series carry `src` (probing router), `src_if` (the interface ID, e.g. `R1:eth0`) and `dst` (the neighbour node).
 - The HTTP uptime probe (job `uptime_checkout`) carries `src="client"` and `dst="checkout"`. Besides `probe_success` it gives `probe_duration_seconds` and `probe_http_status_code` (0 = no answer within 900 ms).
+- The DNS probe (job `dns_lookup`) carries `src="R1"` and `dst="dns"`. Use `probe_dns_duration_seconds{phase="request"}` for the answer time: `probe_dns_lookup_time_seconds` only times the lookup of the probe target's own name, which is an IP here (V23, D-064).
 - Container series (cAdvisor) carry `name` (the container name). Container names are aliases in topology.yaml and can differ from the node ID (for example r1 for R1, dnsmasq for dns); the back-end maps them through the alias table.
 
 |Canonical name|Entity|Prometheus metric|PromQL (example)|Unit|
@@ -71,7 +72,7 @@ Labels:
 |`mem`|node (container)|cAdvisor memory metric (name confirmed on the running lab, V3)|instant value|bytes|
 |`qdisc_drops`|interface|(metric name confirmed on the running lab, V5)|rate over 5 s|drops/s|
 |`container_up`|node, e.g. `checkout`|`container_last_seen` or `up`|container visible or not|0 or 1|
-|`dns_lookup_s`|`dns`|`probe_dns_lookup_time_seconds`|lookup time and success|seconds|
+|`dns_lookup_s`|`dns`|`probe_dns_duration_seconds`|`probe_dns_duration_seconds{job="dns_lookup",phase="request"}`; success: `probe_success{job="dns_lookup"}`|seconds|
 |`uptime_pct`|`checkout`|`probe_success` (HTTP from `client`)|`avg_over_time(probe_success{job="uptime_checkout"}[1h]) * 100`|percent|
 |`carrier` (optional)|interface, e.g. `R1:eth0`|`node_network_carrier`|needs `--collector.netclass`; drops on `link_down`|0 or 1|
 
@@ -141,7 +142,7 @@ What follows from the placement:
 
 - **Shared links:** both calls cross `L2` and `L5`. A fault there affects both; a fault on `L3` or `L6` affects only the database call.
 - Trace records exist only for checkout to database; client is not traced.
-- **DNS:** in Phase 1 checkout connects to the database by IP (10.0.6.10), so DNS is not on the request path and there is no dns_ms. DNS faults are evaluated in Phase 2.
+- **DNS:** in Phase 1 checkout connects to the database by IP (10.0.6.10), so DNS is not on the request path and there is no dns_ms. DNS faults are evaluated in Phase 2. Since NW-11 (D-064) checkout connects to `database` by name and asks `dns` on every request; the DNS time is outside the DB CLIENT span, so there is still no dns_ms.
 - **Service name:** your sample says `orders-db`. The lab service stays `database`; please use `database` in your sample.
 
 The back-end reads traces from Tempo; the lab only needs the OTel Collector endpoint. R6 is cancelled.

@@ -9,7 +9,7 @@
     "checkout": "checkout",
     "database": "database",
     "client": "pathlens-client",
-    "dns": "pathlens-dns"
+    "dns": "dnsmasq"
   },
   "evaluation": {
     "repeats_per_scenario": 2,
@@ -150,16 +150,16 @@
           "inject": ["docker stop {container}"],
           "undo": ["docker start {container}"],
           "confirmed_on_lab": false,
-          "notes": "Blocked in Phase 1: checkout reaches the database by IP and dnsmasq is not set up (NW-5), so stopping dns changes nothing checkout sees. Needs NW-5, a DNS probe (DO-5b) and DNS on the request path before it can be evaluated."
+          "notes": "Possible since NW-11 (D-064): checkout resolves the database through dnsmasq on every request. Only the resolver stops; the node dns and L4 stay up. NW-14 confirms the scenario."
         },
         "delay": {
           "parameters": {
             "delay_ms": {"type": "number", "default": 500, "min": 1, "max": 5000, "unit": "ms"}
           },
-          "inject": ["docker exec {container} tc qdisc replace dev eth0 root netem delay {delay_ms}ms"],
-          "undo": ["docker exec {container} sh /lab/apply-tbf.sh"],
+          "inject": ["docker exec pathlens-dns tc qdisc replace dev eth0 root netem delay {delay_ms}ms"],
+          "undo": ["docker exec pathlens-dns sh /lab/apply-tbf.sh"],
           "confirmed_on_lab": false,
-          "notes": "Same blocker as stop. The delay is on dns:eth0 (L4), so a network analyzer can also see it as extra latency on L4; the expected answer is still layer dns, node dns."
+          "notes": "The commands use the node container pathlens-dns, which has tc; dnsmasq shares its network namespace. The delay is on dns:eth0 (L4), so a network analyzer can also see it as extra latency on L4; the expected answer is still layer dns, node dns."
         }
       }
     },

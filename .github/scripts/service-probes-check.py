@@ -1,14 +1,18 @@
-"""NW-10 "Done when" (P2 Technical Baseline §6, V21 and V22): the HTTP uptime probe on the running lab.
+"""NW-10 and NW-11 "Done when" (P2 Technical Baseline §6, V21 to V23): the HTTP uptime probe and the DNS
+probe on the running lab.
 
   V21  one series of job uptime_checkout, labels src=client and dst=checkout, a sample every second
   V22  probe_http_status_code tells a 5xx answer (database-app stopped) from no answer (L2 down: 0),
        and the probe is back to 200 after each fault is undone
   also a 200 ms netem delay on L3, then on L2 (scenario link_delay): the probe's duration rises by at
        least one delay; the printed codes show whether the 900 ms limit still leaves it an answer
+  V23  one series of job dns_lookup (src=R1, dst=dns); its answer time is probe_dns_duration_seconds
+       {phase="request"}. A 500 ms delay on dns:eth0 (scenario f5-dns-delay) slows both probes; with
+       dnsmasq stopped (f5-dns-stop) both fail while the ICMP probe of L4 stays up
 L2 goes down and up with the link_down commands of contracts/ai/scenario-catalogue.json.
 Prints the probe's samples of each phase. Exit code 0 only if everything passes. Each fault is undone
 even when a check fails.
-Usage: python3 -I uptime-probe-check.py   (PROMETHEUS_URL, default http://localhost:9090)
+Usage: python3 -I service-probes-check.py   (PROMETHEUS_URL, default http://localhost:9090)
 """
 import json
 import os
@@ -20,6 +24,9 @@ import urllib.request
 
 PROMETHEUS = os.environ.get("PROMETHEUS_URL", "http://localhost:9090")
 JOB = '{job="uptime_checkout"}'
+DNS = '{job="dns_lookup"}'
+DNS_REQUEST = '{job="dns_lookup",phase="request"}'
+L4 = '{job="blackbox-icmp",src_if="R1:eth2"}'
 FAULT_S = 20
 SETTLE_S = 5
 failed = []
@@ -31,9 +38,9 @@ def query(promql):
         return json.loads(resp.read().decode())["data"]["result"]
 
 
-def samples(metric, seconds):
+def samples(metric, seconds, selector=JOB):
     """Raw sample values of the last `seconds`."""
-    result = query(f"{metric}{JOB}[{seconds}s]")
+    result = query(f"{metric}{selector}[{seconds}s]")
     return [float(v) for _, v in result[0]["values"]] if result else []
 
 
@@ -57,13 +64,13 @@ def phase(name):
 
 def recovered(name):
     for _ in range(60):
-        if len(ok := samples("probe_success", 5)) >= 4 and all(ok):
+        if all(len(ok := samples("probe_success", 5, s)) >= 4 and all(ok) for s in (JOB, DNS)):
             break
         time.sleep(1)
     else:
-        check(False, f"{name}: the probe did not recover within 60 s")
+        check(False, f"{name}: the probes did not recover within 60 s")
         return
-    check(True, f"{name}: the probe succeeds again")
+    check(True, f"{name}: both probes succeed again")
 
 
 recovered("before")
@@ -109,5 +116,36 @@ finally:
     docker("exec", "pathlens-r2", "sh", "/lab/apply-routes.sh")
 recovered("L2 up")
 
-print(f"\n{len(failed)} failed" if failed else "\nThe HTTP uptime probe works (V21, V22).")
+dns = query(f"count_over_time(probe_success{DNS}[20s])")
+check(len(dns) == 1 and float(dns[0]["value"][1]) >= 16, f"V23: one DNS probe series, every second: {dns}")
+print(f"no fault: DNS answer time {samples('probe_dns_duration_seconds', 5, DNS_REQUEST)} s, "
+      f"probe_dns_lookup_time_seconds {samples('probe_dns_lookup_time_seconds', 5, DNS)} s")
+
+docker("exec", "pathlens-dns", "tc", "qdisc", "replace", "dev", "eth0", "root", "netem", "delay", "500ms")
+try:
+    time.sleep(FAULT_S)
+    phase("500 ms delay on dns")
+    answers = samples("probe_dns_duration_seconds", FAULT_S - SETTLE_S, DNS_REQUEST)
+    print(f"500 ms delay on dns: DNS answer time {min(answers, default=0):.3f} to {max(answers, default=0):.3f} s")
+    check(answers and min(answers) >= 0.5, "V23: 500 ms delay on dns, every DNS answer takes at least 500 ms")
+    durations = samples("probe_duration_seconds", FAULT_S - SETTLE_S)
+    check(durations and min(durations) >= 0.5, "500 ms delay on dns: every checkout request takes at least 500 ms")
+finally:
+    docker("exec", "pathlens-dns", "sh", "/lab/apply-tbf.sh")
+recovered("no delay on dns")
+
+docker("stop", "dnsmasq")
+try:
+    time.sleep(FAULT_S)
+    _, success = phase("dnsmasq stopped")
+    dns_success = samples("probe_success", FAULT_S - SETTLE_S, DNS)
+    l4 = samples("probe_success", FAULT_S - SETTLE_S, L4)
+    check(success and not any(success), "dnsmasq stopped: checkout fails (NW-11 done when)")
+    check(dns_success and not any(dns_success), "V23: dnsmasq stopped, every DNS probe fails")
+    check(l4 and all(l4), "dnsmasq stopped: the ICMP probe of L4 stays up")
+finally:
+    docker("start", "dnsmasq")
+recovered("dnsmasq started")
+
+print(f"\n{len(failed)} failed" if failed else "\nThe HTTP uptime probe and the DNS probe work (V21 to V23).")
 sys.exit(1 if failed else 0)
