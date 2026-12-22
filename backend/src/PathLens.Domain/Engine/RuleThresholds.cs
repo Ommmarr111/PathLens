@@ -8,4 +8,6 @@ public sealed record RuleThresholds(
     double UtilPct,
     double QdiscDropsPerS,
     double CpuDeltaPct,
-    double ServerMsRatio);
+    double ServerMsRatio,
+    double OutsideDbDeltaMs,
+    double DnsDeltaMs);

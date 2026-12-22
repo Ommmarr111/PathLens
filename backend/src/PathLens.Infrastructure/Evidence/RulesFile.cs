@@ -48,6 +48,8 @@ public static class RulesFile
             ["thresholds.qdisc_drops_per_s"] = t.QdiscDropsPerS,
             ["thresholds.cpu_delta_pct"] = t.CpuDeltaPct,
             ["thresholds.server_ms_ratio"] = t.ServerMsRatio,
+            ["thresholds.outside_db_delta_ms"] = t.OutsideDbDeltaMs,
+            ["thresholds.dns_delta_ms"] = t.DnsDeltaMs,
             ["weights.latency"] = w.Latency,
             ["weights.loss"] = w.Loss,
             ["weights.link_down"] = w.LinkDown,
@@ -57,8 +59,11 @@ public static class RulesFile
             ["weights.unreachable"] = w.Unreachable,
             ["weights.cpu"] = w.Cpu,
             ["weights.db_time"] = w.DbTime,
+            ["weights.dns_failed"] = w.DnsFailed,
+            ["weights.dns_time"] = w.DnsTime,
             ["deviation_cap"] = rules.DeviationCap,
             ["off_path_factor"] = rules.OffPathFactor,
+            ["layer_factor"] = rules.LayerFactor,
         };
         var bad = numbers.Where(n => !double.IsFinite(n.Value) || n.Value <= 0).Select(n => n.Key).ToList();
         if (bad.Count > 0)
@@ -69,6 +74,11 @@ public static class RulesFile
         if (rules.OffPathFactor > 1)
         {
             throw new InvalidOperationException($"{source}: off_path_factor must be at most 1.");
+        }
+
+        if (rules.LayerFactor < 1)
+        {
+            throw new InvalidOperationException($"{source}: layer_factor must be at least 1.");
         }
 
         return rules;

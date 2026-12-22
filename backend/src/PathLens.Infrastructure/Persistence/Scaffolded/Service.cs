@@ -12,4 +12,6 @@ public partial class Service
     public virtual ICollection<Incident> Incident { get; set; } = new List<Incident>();
 
     public virtual Node Node { get; set; } = null!;
+
+    public virtual ICollection<SlaDaily> SlaDaily { get; set; } = new List<SlaDaily>();
 }

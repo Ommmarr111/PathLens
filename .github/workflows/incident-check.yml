@@ -10,6 +10,8 @@ on:
       - backend/src/PathLens.Domain/Incidents/**
       - backend/src/PathLens.Application/Incidents/**
       - backend/src/PathLens.Application/Options/DetectionOptions.cs
+      - backend/src/PathLens.Domain/Engine/**
+      - backend/config/rules.json
       - .github/scripts/incident-check.py
       - .github/workflows/incident-check.yml
   workflow_dispatch:

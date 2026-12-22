@@ -122,6 +122,13 @@ public sealed class IncidentRepository(Scaffolded.PlatformDbContext db) : IIncid
             return rows.Select(r => r.ResolvedAt!.Value - r.OpenedAt).ToList();
         });
 
+    public Task<int> CountOpenedAsync(string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
+        PlatformDb.CallAsync(async () =>
+        {
+            var (from, to) = (start.UtcDateTime, end.UtcDateTime);
+            return await db.Incident.CountAsync(i => i.AffectedService == service && i.OpenedAt >= from && i.OpenedAt <= to, cancellationToken);
+        });
+
     public Task<int> CountOpenAtAsync(string service, DateTimeOffset time, CancellationToken cancellationToken) =>
         PlatformDb.CallAsync(async () =>
         {

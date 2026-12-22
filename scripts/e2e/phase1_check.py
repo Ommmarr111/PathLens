@@ -6,7 +6,7 @@ lab-backend-check.py has checked items 4, 5 and 6. Checks:
           the 8 hop probes, the HTTP uptime and DNS probes arrive every second (counted samples, not
           the config file); the uptime probe gets 200 from checkout
   item 7  the UI is served, reaches the back-end through nginx, login accepts the admin user
-          and rejects a wrong password, the Phase 2 placeholder answers 501 (x-phase2);
+          and rejects a wrong password;
           the Phase 2 endpoints need a token and answer with one
   item 9  Grafana is up with the Prometheus data source and the links dashboard
 Prints PASS or FAIL for each check. Exit code 0 only if everything passes.
@@ -19,6 +19,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
 
 UI = os.environ.get("UI_URL", "http://frontend")
 PROMETHEUS = os.environ.get("PROMETHEUS_URL", "http://prometheus:9090")
@@ -102,14 +103,11 @@ check(status == 200 and json.loads(body)["token_type"] == "bearer", f"item 7: lo
 status, _ = login(os.environ["AUTH_ADMIN_PASSWORD"] + "-wrong")
 check(status == 401, f"item 7: login rejects a wrong password ({status})")
 
-status, body = request(UI + "/api/sla/reports")
-check(status == 501 and json.loads(body).get("code") == "internal_error",
-      f"item 7: Phase 2 placeholder GET /api/sla/reports answers 501 ({status}, D-040)")
 status, body = request(UI + "/api/analysis", b"{}", {"Content-Type": "application/json"})
 check(status == 401 and json.loads(body).get("code") == "unauthorized",
       f"Phase 2: POST /api/analysis needs an admin token ({status}, BE-17)")
 
-for path in ("/api/incidents", "/api/uptime", "/api/mttr"):
+for path in ("/api/incidents", "/api/uptime", "/api/mttr", "/api/sla/reports", "/api/sla/reports/export"):
     status, _ = request(UI + path)
     check(status == 401, f"Phase 2: GET {path} needs a token ({status})")
 bearer = {"Authorization": f"Bearer {token}"}
@@ -121,6 +119,18 @@ check(status == 200 and json.loads(body)["status"] == "ok" and json.loads(body)[
       f"Phase 2: GET /api/uptime reads the HTTP uptime probe ({status}, BE-13): {body}")
 status, body = request(UI + "/api/mttr", headers=bearer)
 check(status == 200 and json.loads(body)["incident_count"] >= 0, f"Phase 2: GET /api/mttr answers ({status}, BE-13): {body}")
+# Three days that ended before today: the daily job fills them within a minute or two of a start, without data on a new lab.
+today = datetime.now(timezone.utc).date()
+days = f"from_day={today - timedelta(days=4)}&to_day={today - timedelta(days=2)}"
+for _ in range(12):
+    status, body = request(f"{UI}/api/sla/reports?{days}", headers=bearer)
+    if status != 200 or len(json.loads(body)["days"]) == 3:
+        break
+    time.sleep(10)
+check(status == 200 and len(json.loads(body)["days"]) == 3, f"Phase 2: GET /api/sla/reports has the three days ({status}, BE-19): {body}")
+status, body = request(f"{UI}/api/sla/reports/export?{days}", headers=bearer)
+check(status == 200 and body.startswith("day,service,uptime_pct,") and len(body.splitlines()) == 4,
+      f"Phase 2: the SLA export is a CSV with a header and three days ({status}, BE-19)")
 
 # ----- item 9: Grafana with the links dashboard (the fault and congestion runs are watched here)
 auth = {"Authorization": "Basic " + base64.b64encode(f"admin:{os.environ['GRAFANA_ADMIN_PASSWORD']}".encode()).decode()}

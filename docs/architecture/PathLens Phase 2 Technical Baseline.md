@@ -183,8 +183,9 @@ A pure Domain function: bundle in, result out. No I/O. Weights and thresholds in
 - `server_ms` up and `outside_db_ms` flat → favour `database`.
 - `outside_db_ms` up and a link on the checkout → database path has a finding → favour that link (`network`).
 - `outside_db_ms` up, **no link finding**, checkout CPU finding → `application`. This is the Fault 7 rule: checkout's own driver work is inside `outside_db_ms` [Confirmed problem, AI-3 README].
+- `outside_db_ms` up, **no link finding**, database CPU finding → `database`. In the lab, Fault 6 raises `outside_db_ms` (p95 1 → 192 ms) and hardly `server_ms` (0.4 → 1.1 ms): a call waits for a CPU-starved database before PostgreSQL starts to count [Confirmed, D-074].
 - HTTP probe slow or failing, DB calls normal, a link on client → checkout (L7, L2, L5) has a finding → that link.
-- DNS finding and links normal → `dns`.
+- DNS finding and links on the call paths normal → `dns`. If the link to the dns host is down or loses packets → that link. Extra latency on that link alone does not decide, because the DNS delay scenario slows the dns host's pings too [Confirmed, D-074].
 - **Negative cases** (Faults 6, 7): a network suspect needs a network finding; a slow service alone never blames the network.
 
 **Step 3: score and rank.** Score = Σ weight × min(deviation ÷ threshold, cap) over the candidate's findings, × the layer factor from step 2. On-path candidates before off-path ones on ties. Routers are suspects only with a node finding (down or unreachable); otherwise network faults are blamed on links, which is how they are scored [Confirmed, Proposal §8.4].
@@ -219,10 +220,10 @@ A pure Domain function: bundle in, result out. No I/O. Weights and thresholds in
 |---|---|---|
 | Uptime | `avg_over_time(probe_success{job="uptime_checkout"}[range]) × 100` | [Confirmed] Metrics.md R2, Phase 1 Baseline §4.7 |
 | MTTR | Mean of `resolved_at − opened_at` over incidents resolved in the range | [Confirmed] Phase 1 Baseline §4.7 |
-| SLA target | A percent of uptime over a period | [Pending] value and period |
+| SLA target | A percent of uptime over the days of the report | [Pending] value; set with `SLA_TARGET_PCT` (D-075) |
 | SLA report | Per day from `sla_daily`; a period report adds up its days (uptime weighted by probe samples) | [Assumption] |
-| Daily job | After each UTC day ends, compute that day's row; on start-up, fill missing days that are still inside the 7-day retention | [Assumption] |
-| Export | [Pending] format; proposal CSV first | Execution Plan §8 |
+| Daily job | 5 minutes after each UTC day ends, compute that day's row; fill every day missed since the last row. Days outside the 7-day retention get `no_data` for uptime | [Confirmed] D-075 |
+| Export | CSV first; other formats [Pending] | D-075 |
 
 - `GET /api/uptime` reads Prometheus directly, so its range is at most 7 days. Longer periods use SLA reports.
 - Note: in the lab, incidents come from injected faults that are undone after 60 to 90 s, so MTTR mostly measures fault duration plus detection and hold time [Assumption, observation for the write-up].
@@ -317,7 +318,7 @@ Results go in `/docs/verification.md`, as in Phase 1.
 | V26 | Bundle build time | Omar | time at `Analysis:DelaySeconds`, under load |
 | V27 | Engine is deterministic | Omar | same bundle twice → identical result except `produced_at` |
 | V28 | AI latency and rate limits | Raghad | 28 stored bundles in a row |
-| V29 | Microburst opens an incident | Omar | f8 runs after BE-9 |
+| V29 | Microburst opens an incident | Omar | f8 runs after BE-9. Dec 22: L2 yes, L3 no (known limit, D-074) |
 | V30 | JWT package works with .NET 10 | Omar | build and integration test |
 
 ---
@@ -328,7 +329,7 @@ Results go in `/docs/verification.md`, as in Phase 1.
 2. Rule-engine weights and thresholds (§4.5).
 3. `quiet_before_s` vs baseline length (§4.9): decided, 420 s (D-069).
 4. AI model, timeout, internal API shape (§4.6).
-5. SLA target, period, export format (§4.7).
+5. SLA target value (§4.7); export formats after CSV.
 6. HTTP probe in the 1 s set (§2 row 7).
 7. EF Core writes on Phase 2 tables (§2 row 2).
 8. JWT lifetime (§4.8).

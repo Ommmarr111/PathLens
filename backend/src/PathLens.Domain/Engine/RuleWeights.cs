@@ -10,4 +10,6 @@ public sealed record RuleWeights(
     double NodeDown,
     double Unreachable,
     double Cpu,
-    double DbTime);
+    double DbTime,
+    double DnsFailed,
+    double DnsTime);

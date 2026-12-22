@@ -32,7 +32,7 @@ Labels as in the P2 Baseline: [Confirmed], [Assumption], [Pending]. **Check:** =
   /Incidents     Incident, IncidentStatus, SymptomKind, SymptomEvaluator (one window), IncidentLifecycle (open, worsen, resolve); both pure
   /Evidence      typed bundle model (Signal, Stats, Distribution, LinkEvidence, NodeEvidence, ...)
   /Engine        RuleEngine, Finding, RuleOptions, LayerRules, Scorer, ExplanationTemplates
-  /Reports       SlaAggregator
+  /Reports       SlaDay, SlaTotal
 /PathLens.Application
   /Abstractions  + IIncidentRepository, IEvidenceRepository, IAnalysisRepository, IUserRepository,
                    ISlaRepository, IProbeReader, IAiAnalyzer, IPasswordHasher, ITokenIssuer
@@ -166,7 +166,7 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 | `Auth:InitialAdmin:Username` / `Password` | — (env) | Replaces `Auth:Stub:*` |
 | `Auth:InitialViewer:Username` / `Password` | — (env) | |
 | `Uptime:MaxRangeDays` | 7 | Prometheus retention |
-| `Sla:TargetPct` | `null` | [Pending] |
+| `Sla:TargetPct` | `null` | [Pending]; `SLA_TARGET_PCT` in `.env` (D-075) |
 | `Sla:MaxDays` | 92 | [Assumption] |
 | `Sla:DailyEnabled` | `true` | |
 
