@@ -132,9 +132,13 @@ services:
       GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       AUTH_ADMIN_USERNAME: ${AUTH_ADMIN_USERNAME:?set AUTH_ADMIN_USERNAME in .env}
       AUTH_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:?set AUTH_ADMIN_PASSWORD in .env}
+      AUTH_VIEWER_USERNAME: ${AUTH_VIEWER_USERNAME:?set AUTH_VIEWER_USERNAME in .env}
+      AUTH_VIEWER_PASSWORD: ${AUTH_VIEWER_PASSWORD:?set AUTH_VIEWER_PASSWORD in .env}
     volumes:
       - ./.github/scripts/lab-backend-check.py:/e2e/lab-backend-check.py:ro
       - ./scripts/e2e/phase1_check.py:/e2e/phase1_check.py:ro
+      # BE-20: e2e.sh runs this one after its fault.
+      - ./.github/scripts/incident-check.py:/e2e/incident-check.py:ro
     command: ["sh", "-c", "python -I /e2e/lab-backend-check.py && python -I /e2e/phase1_check.py"]
     networks: [management]
 

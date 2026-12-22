@@ -499,7 +499,8 @@ jobs:
       # BE-7 (D-039): the end-to-end script people run on their own machine, with the same demo command.
       # Starts everything, lab-check with iperf3, the 5 req/s demo load, then the e2e-check container:
       # the back-end on real lab data (items 4 to 6), Prometheus one-second metrics (item 3), the UI and
-      # login (item 7), Grafana (item 9). Everything stays up for the steps below.
+      # login (item 7), Grafana (item 9); then L2 down for 60 s: one incident, one analysis (BE-20).
+      # Everything stays up for the steps below.
       - name: End-to-end test (scripts/e2e/e2e.sh)
         run: bash scripts/e2e/e2e.sh
 
