@@ -86,14 +86,14 @@
       "target": "checkout",
       "target_link": null,
       "parameters": {
-        "workers": 2
+        "workers": 8
       },
       "start": "2027-02-10T14:14:30.000Z",
       "end": "2027-02-10T14:16:00.402Z",
       "status": "completed",
       "commands": {
         "inject": [
-          "docker exec -d checkout sh -c 'for i in $(seq 2); do timeout 90 sh -c \"while :; do :; done\" & done; wait'"
+          "docker exec -d checkout sh -c 'for i in $(seq 8); do timeout 90 sh -c \"while :; do :; done\" & done; wait'"
         ],
         "undo": []
       }

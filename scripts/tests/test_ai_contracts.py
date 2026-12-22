@@ -240,7 +240,7 @@ class Commands(unittest.TestCase):
     def test_node_fault_runs_in_the_app_container(self):
         commands = ai_contracts.render_commands(CATALOGUE, TOPOLOGY, scenario(CATALOGUE, "f7-cpu-checkout"))
         self.assertTrue(commands["inject"][0].startswith("docker exec -d checkout "), commands)
-        self.assertIn("seq 2", commands["inject"][0])
+        self.assertIn("seq 8", commands["inject"][0])
         self.assertIn("timeout 90 ", commands["inject"][0])
 
 

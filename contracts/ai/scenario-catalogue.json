@@ -154,7 +154,7 @@
         },
         "delay": {
           "parameters": {
-            "delay_ms": {"type": "number", "default": 500, "min": 1, "max": 5000, "unit": "ms"}
+            "delay_ms": {"type": "number", "default": 300, "min": 1, "max": 5000, "unit": "ms"}
           },
           "inject": ["docker exec pathlens-dns tc qdisc replace dev eth0 root netem delay {delay_ms}ms"],
           "undo": ["docker exec pathlens-dns sh /lab/apply-tbf.sh"],
@@ -181,7 +181,7 @@
       "variants": {
         "heavy_queries": {
           "parameters": {
-            "sessions": {"type": "number", "default": 4, "min": 1, "max": 32, "unit": "count"}
+            "sessions": {"type": "number", "default": 16, "min": 1, "max": 32, "unit": "count"}
           },
           "inject": [
             "docker exec -d {container} sh -c 'for i in $(seq {sessions}); do psql -U checkout -d checkout -c \"SET statement_timeout = {duration_s}000\" -c \"SELECT count(*) FROM (SELECT generate_series(1, 10000000000)) AS s\" & done; wait'"
@@ -212,7 +212,7 @@
       "variants": {
         "busy_loops": {
           "parameters": {
-            "workers": {"type": "number", "default": 2, "min": 1, "max": 32, "unit": "count"}
+            "workers": {"type": "number", "default": 8, "min": 1, "max": 32, "unit": "count"}
           },
           "inject": [
             "docker exec -d {container} sh -c 'for i in $(seq {workers}); do timeout {duration_s} sh -c \"while :; do :; done\" & done; wait'"
@@ -266,9 +266,9 @@
     {"scenario_id": "f4-down-l2", "fault_type": "link_down", "variant": "ip_link", "target": "R1:eth0", "parameters": {}, "duration_s": 60},
     {"scenario_id": "f4-down-l3", "fault_type": "link_down", "variant": "ip_link", "target": "R1:eth1", "parameters": {}, "duration_s": 60},
     {"scenario_id": "f5-dns-stop", "fault_type": "dns_failure", "variant": "stop", "target": "dns", "parameters": {}, "duration_s": 90},
-    {"scenario_id": "f5-dns-delay", "fault_type": "dns_failure", "variant": "delay", "target": "dns", "parameters": {"delay_ms": 500}, "duration_s": 90},
-    {"scenario_id": "f6-db-overload", "fault_type": "db_overload", "variant": "heavy_queries", "target": "database", "parameters": {"sessions": 4}, "duration_s": 90},
-    {"scenario_id": "f7-cpu-checkout", "fault_type": "cpu_saturation", "variant": "busy_loops", "target": "checkout", "parameters": {"workers": 2}, "duration_s": 90},
+    {"scenario_id": "f5-dns-delay", "fault_type": "dns_failure", "variant": "delay", "target": "dns", "parameters": {"delay_ms": 300}, "duration_s": 90},
+    {"scenario_id": "f6-db-overload", "fault_type": "db_overload", "variant": "heavy_queries", "target": "database", "parameters": {"sessions": 16}, "duration_s": 90},
+    {"scenario_id": "f7-cpu-checkout", "fault_type": "cpu_saturation", "variant": "busy_loops", "target": "checkout", "parameters": {"workers": 8}, "duration_s": 90},
     {"scenario_id": "f8-microburst-l2", "fault_type": "microburst", "variant": "iperf3_bursts", "target": "R1:eth0", "parameters": {"bursts": 5, "burst_s": 2, "gap_s": 13}, "duration_s": 75},
     {"scenario_id": "f8-microburst-l3", "fault_type": "microburst", "variant": "iperf3_bursts", "target": "R1:eth1", "parameters": {"bursts": 5, "burst_s": 2, "gap_s": 13}, "duration_s": 75}
   ]
