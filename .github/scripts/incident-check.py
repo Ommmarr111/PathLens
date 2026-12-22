@@ -2,7 +2,7 @@
 
 Compares the runs of a fault log (scripts/faults/fault_runner.py) with GET /api/incidents:
   one incident per run, opened while the fault was on and resolved after its end; none without a run;
-  the symptom fits the fault (KINDS); the evidence bundle and a valid rules analysis exist
+  the symptom fits the fault (KINDS); the evidence bundle and exactly one rules analysis exist, and it is valid
   the rule engine's first suspect is the injected target (BE-18)
 Prints the seconds to open and to resolve, every suspect with its evidence, and the values that the layer rules read.
 UNDETECTED lists a scenario that is known to open no incident: it is reported, not failed. Exit code 0 only if everything passes.
@@ -94,6 +94,9 @@ for run in runs:
     detail = call(f"/api/incidents/{urllib.parse.quote(incident['incident_id'])}", token=token)
     rules = detail["latest_analyses"]["rules"]
     check(detail["evidence_ready"] and rules is not None and rules["valid"], f"{name}: evidence bundle and rules analysis stored")
+    analyses = call(f"/api/incidents/{urllib.parse.quote(incident['incident_id'])}/analyses", token=token)["analyses"]
+    count = sum(a["analyzer_kind"] == "rules" for a in analyses)
+    check(count == 1, f"{name}: {count} rules analysis")
     if detail["evidence_ready"]:
         bundle = call(f"/api/incidents/{urllib.parse.quote(incident['incident_id'])}/evidence", token=token)
         if len(sys.argv) > 2:

@@ -9,7 +9,7 @@ Python helper scripts only, never a runtime service (Execution Plan §3).
 | `faults/burst_resolution.py` | 1 s against 5 min (NW-15): numbers and chart of the microburst runs of a `fault_log.json`, read at both resolutions | George, Ali |
 | topology loader | Loads `topology.yaml` for the lab | George |
 | synthetic span generator | Test spans for Tempo (not needed so far: CI uses real checkout spans) | — |
-| `e2e/e2e.sh` | The end-to-end test (BE-7, D-039): starts the lab and the platform, then checks every Phase 1 item it can and prints `E2E OK`. Bash and Docker only; its Python part runs in the `e2e-check` container. See `docs/demo-script.md` | Omar |
+| `e2e/e2e.sh` | The end-to-end test (BE-7, D-039): starts the lab and the platform, then checks every Phase 1 item it can, takes link L2 down for a minute to check one incident and its analysis (BE-20), and prints `E2E OK`. Bash and Docker only; its Python part runs in the `e2e-check` container. See `docs/demo-script.md` | Omar |
 
 `ai_contracts.py` checks the AI contracts: evidence bundles and analysis results (AI-1), the scenario catalogue and `fault_log.json` (AI-3); it also prints a scenario's commands and scores a result against its run. See `contracts/ai/README.md`.
 
