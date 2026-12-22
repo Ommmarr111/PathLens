@@ -163,6 +163,7 @@ public class LinkMetricsServiceTests
     [Theory]
     [InlineData("L22", ErrorCodes.UnknownLink)]
     [InlineData("l2", ErrorCodes.ValidationFailed)]
+    [InlineData("", ErrorCodes.ValidationFailed)] // link_ids=L2, or link_ids=, (the contract's LinkId pattern)
     public async Task GetLinkMetricsAsync_BadLinkIds_ReturnErrors(string linkId, string code)
     {
         var result = await Service(AllFresh()).GetLinkMetricsAsync([linkId], CancellationToken.None);
