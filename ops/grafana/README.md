@@ -6,6 +6,7 @@ Image `grafana/grafana:13.3.1`, service `grafana` in `/compose.yaml` (decisions.
 | Path | What |
 |---|---|
 | `provisioning/datasources/prometheus.yaml` | The Prometheus data source, uid `prometheus`, URL from `PROMETHEUS_URL` in `.env` |
+| `provisioning/datasources/tempo.yaml` | The Tempo data source, uid `tempo` (DO-10): Explore → Tempo → TraceQL, for example `{ resource.service.name = "checkout" && duration > 200ms }`. Traces of the last 24 h |
 | `provisioning/dashboards/pathlens.yaml` | Loads every JSON file in `dashboards/` into the folder "PathLens", read-only |
 | `dashboards/pathlens-links.json` | The links dashboard. **Generated**: do not edit by hand |
 

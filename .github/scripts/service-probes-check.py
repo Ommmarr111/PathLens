@@ -7,7 +7,7 @@ probe on the running lab.
   also a 200 ms netem delay on L3, then on L2 (scenario link_delay): the probe's duration rises by at
        least one delay and it still gets 200 within its 900 ms limit, so the fault reads as slow
   V23  one series of job dns_lookup (src=R1, dst=dns); its answer time is probe_dns_duration_seconds
-       {phase="request"}. A 500 ms delay on dns:eth0 (scenario f5-dns-delay) slows both probes; with
+       {phase="request"}. A 300 ms delay on dns:eth0 (scenario f5-dns-delay) slows both probes; with
        dnsmasq stopped (f5-dns-stop) both fail while the ICMP probe of L4 stays up
 L2 goes down and up with the link_down commands of contracts/ai/scenario-catalogue.json.
 Prints the probe's samples of each phase. Exit code 0 only if everything passes. Each fault is undone
@@ -122,16 +122,16 @@ check(len(dns) == 1 and float(dns[0]["value"][1]) >= 16, f"V23: one DNS probe se
 print(f"no fault: DNS answer time {samples('probe_dns_duration_seconds', 5, DNS_REQUEST)} s, "
       f"probe_dns_lookup_time_seconds {samples('probe_dns_lookup_time_seconds', 5, DNS)} s")
 
-docker("exec", "pathlens-dns", "tc", "qdisc", "replace", "dev", "eth0", "root", "netem", "delay", "500ms")
+docker("exec", "pathlens-dns", "tc", "qdisc", "replace", "dev", "eth0", "root", "netem", "delay", "300ms")
 try:
     time.sleep(FAULT_S)
-    codes, _ = phase("500 ms delay on dns")
-    check(codes and all(c == 200 for c in codes), "500 ms delay on dns: slow, but every probe still gets 200")
+    codes, _ = phase("300 ms delay on dns")
+    check(codes and all(c == 200 for c in codes), "300 ms delay on dns: slow, but every probe still gets 200")
     answers = samples("probe_dns_duration_seconds", FAULT_S - SETTLE_S, DNS_REQUEST)
-    print(f"500 ms delay on dns: DNS answer time {min(answers, default=0):.3f} to {max(answers, default=0):.3f} s")
-    check(answers and min(answers) >= 0.5, "V23: 500 ms delay on dns, every DNS answer takes at least 500 ms")
+    print(f"300 ms delay on dns: DNS answer time {min(answers, default=0):.3f} to {max(answers, default=0):.3f} s")
+    check(answers and min(answers) >= 0.3, "V23: 300 ms delay on dns, every DNS answer takes at least 300 ms")
     durations = samples("probe_duration_seconds", FAULT_S - SETTLE_S)
-    check(durations and min(durations) >= 0.5, "500 ms delay on dns: every checkout request takes at least 500 ms")
+    check(durations and min(durations) >= 0.3, "300 ms delay on dns: every checkout request takes at least 300 ms")
 finally:
     docker("exec", "pathlens-dns", "sh", "/lab/apply-tbf.sh")
 recovered("no delay on dns")

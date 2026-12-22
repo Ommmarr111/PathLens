@@ -29,12 +29,12 @@ Tests: `scripts/tests/test_grafana_dashboard.py` (same command as above for all 
 ## faults/fault_runner.py
 
 Injects scenarios of `contracts/ai/scenario-catalogue.json` on the running lab and logs each run (NW-13).
-Run it on the lab host, with the whole lab up for at least 5 minutes:
+Run it on the lab host, with the whole lab up:
 
 ```bash
 python3 scripts/faults/fault_runner.py --log my-batch/fault_log.json f1-loss-l3 f2-delay-l3
 python3 scripts/faults/fault_runner.py --log my-batch/fault_log.json --all --dry-run   # what a full batch does
-python3 scripts/faults/fault_runner.py --log my-batch/fault_log.json --all             # about 3 hours
+python3 scripts/faults/fault_runner.py --log my-batch/fault_log.json --all             # about 4 hours
 ```
 
 - Before each run it waits `quiet_before_s` (from the catalogue) and checks that all 10 probes are healthy. It does

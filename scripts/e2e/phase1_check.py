@@ -115,6 +115,11 @@ status, body = request(f"{GRAFANA}/api/health")
 check(status == 200 and json.loads(body).get("database") == "ok", f"item 9: Grafana is up ({status})")
 status, body = request(f"{GRAFANA}/api/datasources/uid/prometheus", headers=auth)
 check(status == 200 and json.loads(body).get("type") == "prometheus", f"item 9: Grafana data source prometheus ({status})")
+# DO-10: checkout's traces through Grafana's Tempo data source, as Explore reads them.
+search = urllib.parse.urlencode({"q": '{ resource.service.name = "checkout" }', "limit": 5})
+status, body = request(f"{GRAFANA}/api/datasources/proxy/uid/tempo/api/search?{search}", headers=auth)
+traces = json.loads(body).get("traces", []) if status == 200 else []
+check(traces, f"Phase 2: Grafana's Tempo data source finds checkout traces ({status}, {len(traces)} traces, DO-10)")
 status, body = request(f"{GRAFANA}/api/dashboards/uid/pathlens-links", headers=auth)
 check(status == 200, f"item 9: Grafana dashboard pathlens-links ({status})")
 

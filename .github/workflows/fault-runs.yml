@@ -1,7 +1,8 @@
-# Fault runner on the real lab (NW-13): injects catalogue scenarios with scripts/faults/fault_runner.py,
-# checks the log with ai_contracts.py and keeps it as the artifact "fault-log". A run of the tool, not a
-# gate: it runs when its own files change, or by hand with other scenarios. Evaluation batches run on
-# one lab host, not here (Execution Plan §7).
+# Fault runner on the real lab (NW-13) and the check that every scenario gives its expected signals (NW-14):
+# injects catalogue scenarios with scripts/faults/fault_runner.py, checks the log with ai_contracts.py and
+# the signals with fault-runs-check.py, and keeps the log as an artifact. A run of the tool, not a gate: it
+# runs when its own files or the catalogue change, or by hand with other scenarios. Evaluation batches run
+# on one lab host, not here (Execution Plan §7).
 name: Fault runs
 
 on:
@@ -9,24 +10,30 @@ on:
     branches: [omar]
     paths:
       - scripts/faults/fault_runner.py
+      - contracts/ai/scenario-catalogue.json
+      - .github/scripts/fault-runs-check.py
       - .github/workflows/fault-runs.yml
   workflow_dispatch:
     inputs:
       scenarios:
-        description: Scenario IDs, separated by spaces
-        default: f1-loss-l3 f2-delay-l3
+        description: Scenario IDs, separated by spaces (empty = all 14)
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
   runs:
-    name: Fault runner on the lab
+    name: Fault runner on the lab (${{ matrix.group }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.scenarios && format('[{{"group":"chosen","scenarios":{0}}}]', toJSON(inputs.scenarios)) || '[{"group":"loss, delay","scenarios":"f1-loss-l2 f1-loss-l3 f2-delay-l2 f2-delay-l3"},{"group":"congestion, microburst","scenarios":"f3-congestion-l2 f3-congestion-l3 f8-microburst-l2 f8-microburst-l3"},{"group":"down, DNS","scenarios":"f4-down-l2 f4-down-l3 f5-dns-stop f5-dns-delay"},{"group":"CPU, database","scenarios":"f6-db-overload f7-cpu-checkout f6-db-overload f7-cpu-checkout"}]') }}
     env:
       COMPOSE: docker compose --env-file .env.example --profile lab
-      SCENARIOS: ${{ inputs.scenarios || 'f1-loss-l3 f2-delay-l3' }}
+      SCENARIOS: ${{ matrix.scenarios }}
     steps:
       - uses: actions/checkout@v4
 
@@ -53,45 +60,29 @@ jobs:
       - name: Start everything (lab, platform, demo load)
         run: $COMPOSE up -d --build
 
+      # 60 s of quiet instead of the catalogue's 420: that time keeps an evidence bundle's baseline
+      # clean, and no bundle is built here.
       - name: Inject the scenarios
-        run: python3 scripts/faults/fault_runner.py --log "$RUNNER_TEMP/fault-log/fault_log.json" $SCENARIOS
+        run: |
+          jq '.evaluation.quiet_before_s = 60' contracts/ai/scenario-catalogue.json > "$RUNNER_TEMP/catalogue.json"
+          python3 scripts/faults/fault_runner.py --catalogue "$RUNNER_TEMP/catalogue.json" \
+            --log "$RUNNER_TEMP/fault-log/fault_log.json" $SCENARIOS
 
       # NW-13 "Done when".
       - name: ai_contracts.py accepts the log
         run: |
           cat "$RUNNER_TEMP/fault-log/fault_log.json"
-          python3 scripts/ai_contracts.py fault-log "$RUNNER_TEMP/fault-log/fault_log.json"
+          python3 scripts/ai_contracts.py fault-log "$RUNNER_TEMP/fault-log/fault_log.json" "$RUNNER_TEMP/catalogue.json"
 
-      - name: The probes felt each fault, and only while it was on
-        run: |
-          python3 - "$RUNNER_TEMP/fault-log/fault_log.json" <<'PY'
-          import json, sys, urllib.parse, urllib.request
-          from datetime import datetime
-
-          def mean(query, end, seconds):
-              params = {"query": f"avg_over_time({query}[{seconds}s])", "time": end}
-              with urllib.request.urlopen("http://localhost:9090/api/v1/query?" + urllib.parse.urlencode(params)) as resp:
-                  result = json.load(resp)["data"]["result"]
-              return float(result[0]["value"][1]) if result else float("nan")
-
-          for run in json.load(open(sys.argv[1]))["runs"]:
-              start, end = (datetime.fromisoformat(run[k].replace("Z", "+00:00")).timestamp() for k in ("start", "end"))
-              length = int(end - start)
-              series = {"uptime ms": 'probe_duration_seconds{job="uptime_checkout"}', "uptime ok": 'probe_success{job="uptime_checkout"}'}
-              if run["target_link"]:
-                  series["target probe ok"] = f'probe_success{{job="blackbox-icmp",src_if="{run["target"]}"}}'
-                  series["target rtt ms"] = f'probe_icmp_duration_seconds{{phase="rtt",src_if="{run["target"]}"}}'
-              for name, query in series.items():
-                  scale = 1000 if name.endswith("ms") else 100
-                  before, during = mean(query, start, 60) * scale, mean(query, end, length) * scale
-                  print(f"{run['scenario_id']:18} {name:16} before {before:8.2f}   during {during:8.2f}")
-          PY
+      # NW-14 "Done when".
+      - name: Every run gave its expected signals
+        run: python3 -I .github/scripts/fault-runs-check.py "$RUNNER_TEMP/fault-log/fault_log.json"
 
       - name: Keep the log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fault-log
+          name: fault-log-${{ strategy.job-index }}
           path: ${{ runner.temp }}/fault-log
           if-no-files-found: ignore
 

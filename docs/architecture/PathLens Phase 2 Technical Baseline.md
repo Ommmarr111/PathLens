@@ -246,13 +246,13 @@ A pure Domain function: bundle in, result out. No I/O. Weights and thresholds in
 |---|---|---|
 | Runner | Python helper script on the lab host; commands only from `scripts/ai_contracts.py commands`; writes `fault_log.json` in the AI-3 format directly | [Confirmed] AI-3 README "Rules", open point 1 |
 | Batch | 14 scenarios × 2 repeats = 28 runs, shuffled order | [Confirmed] counts in the catalogue; order [Assumption] |
-| Quiet time | `quiet_before_s` = 300 in the catalogue | [Confirmed]; **see the conflict below** |
+| Quiet time | `quiet_before_s` = 420 in the catalogue | [Confirmed] Omar, Dec 22 (D-069) |
 | Matching | An incident belongs to a run if it opened after `start` and ≤ `end` + `match_grace_s` (60 s) | [Confirmed] AI-3 README "Scoring" |
 | Per-result scores | `detection_s`, `layer_correct`, `top1`, `top3`, `valid` from `ai_contracts.py score` | [Confirmed] AI-3 README |
 | Batch scores | false positives (incidents matching no run), consistency across repeats (same rank 1 in both repeats), latency (`duration_ms`) | [Confirmed] measures, Proposal §4; consistency definition [Assumption] |
 | Results | Stored as files under `/docs/evaluation/` with the batch's `fault_log.json`, host name and git commit | [Assumption] |
 
-**Conflict to resolve [Pending]:** the baseline window starts about 300 + 30 + 15 s ≈ 345 s before `opened_at`, and `opened_at` comes some seconds after the fault starts. With `quiet_before_s` = 300, the baseline can include the last ~40 s of the previous run or its recovery. Fix one of: `quiet_before_s` ≥ 420 s, or a 240 s baseline. Recommendation: `quiet_before_s` = 420 (28 runs then take about 4.5 hours, counting fault time and hold time).
+**Why 420 s** (D-069, was 300): the baseline window starts about 300 + 30 + 15 s ≈ 345 s before `opened_at`, so with 300 s it could include the last ~40 s of the previous run or its recovery. 28 runs take about 4 hours.
 
 ### 4.10 One-second experiment
 
@@ -326,7 +326,7 @@ Results go in `/docs/verification.md`, as in Phase 1.
 
 1. Detection values (§4.2).
 2. Rule-engine weights and thresholds (§4.5).
-3. `quiet_before_s` vs baseline length (§4.9).
+3. `quiet_before_s` vs baseline length (§4.9): decided, 420 s (D-069).
 4. AI model, timeout, internal API shape (§4.6).
 5. SLA target, period, export format (§4.7).
 6. HTTP probe in the 1 s set (§2 row 7).
