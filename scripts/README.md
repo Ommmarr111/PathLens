@@ -5,6 +5,7 @@ Python helper scripts only, never a runtime service (Execution Plan §3).
 | Script | What it does | Owner |
 |---|---|---|
 | `platform_seed.py` | Checks `/lab/topology.yaml` and generates `/db/platform/002_seed.sql` (D-021). Tests: `python3 -m unittest discover -s scripts/tests` | Omar |
+| `faults/fault_runner.py` | Fault runner (NW-13, D-067): injects catalogue scenarios on the running lab and appends each run to a `fault_log.json` | George, Ali |
 | topology loader | Loads `topology.yaml` for the lab | George |
 | synthetic span generator | Test spans for Tempo (not needed so far: CI uses real checkout spans) | — |
 | `e2e/e2e.sh` | The end-to-end test (BE-7, D-039): starts the lab and the platform, then checks every Phase 1 item it can and prints `E2E OK`. Bash and Docker only; its Python part runs in the `e2e-check` container. See `docs/demo-script.md` | Omar |
@@ -24,3 +25,21 @@ python3 scripts/grafana_dashboard.py lab/topology.yaml backend/config/metric-cat
 ```
 
 Tests: `scripts/tests/test_grafana_dashboard.py` (same command as above for all script tests).
+
+## faults/fault_runner.py
+
+Injects scenarios of `contracts/ai/scenario-catalogue.json` on the running lab and logs each run (NW-13).
+Run it on the lab host, with the whole lab up for at least 5 minutes:
+
+```bash
+python3 scripts/faults/fault_runner.py --log my-batch/fault_log.json f1-loss-l3 f2-delay-l3
+python3 scripts/faults/fault_runner.py --log my-batch/fault_log.json --all --dry-run   # what a full batch does
+python3 scripts/faults/fault_runner.py --log my-batch/fault_log.json --all             # about 3 hours
+```
+
+- Before each run it waits `quiet_before_s` (from the catalogue) and checks that all 10 probes are healthy. It does
+  not start a fault on a lab that is not.
+- Ctrl+C removes the fault, logs the run as `aborted` and stops. The same `--all` command later does only the
+  runs still missing. If the runner or the machine dies during a run, start it again with the same `--log`: it
+  removes that fault first.
+- Do nothing else on the lab host during a batch.
