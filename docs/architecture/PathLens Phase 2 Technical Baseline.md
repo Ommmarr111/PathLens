@@ -220,10 +220,10 @@ A pure Domain function: bundle in, result out. No I/O. Weights and thresholds in
 |---|---|---|
 | Uptime | `avg_over_time(probe_success{job="uptime_checkout"}[range]) × 100` | [Confirmed] Metrics.md R2, Phase 1 Baseline §4.7 |
 | MTTR | Mean of `resolved_at − opened_at` over incidents resolved in the range | [Confirmed] Phase 1 Baseline §4.7 |
-| SLA target | A percent of uptime over a period | [Pending] value and period |
+| SLA target | A percent of uptime over the days of the report | [Pending] value; set with `SLA_TARGET_PCT` (D-075) |
 | SLA report | Per day from `sla_daily`; a period report adds up its days (uptime weighted by probe samples) | [Assumption] |
-| Daily job | After each UTC day ends, compute that day's row; on start-up, fill missing days that are still inside the 7-day retention | [Assumption] |
-| Export | [Pending] format; proposal CSV first | Execution Plan §8 |
+| Daily job | 5 minutes after each UTC day ends, compute that day's row; fill every day missed since the last row. Days outside the 7-day retention get `no_data` for uptime | [Confirmed] D-075 |
+| Export | CSV first; other formats [Pending] | D-075 |
 
 - `GET /api/uptime` reads Prometheus directly, so its range is at most 7 days. Longer periods use SLA reports.
 - Note: in the lab, incidents come from injected faults that are undone after 60 to 90 s, so MTTR mostly measures fault duration plus detection and hold time [Assumption, observation for the write-up].
@@ -329,7 +329,7 @@ Results go in `/docs/verification.md`, as in Phase 1.
 2. Rule-engine weights and thresholds (§4.5).
 3. `quiet_before_s` vs baseline length (§4.9): decided, 420 s (D-069).
 4. AI model, timeout, internal API shape (§4.6).
-5. SLA target, period, export format (§4.7).
+5. SLA target value (§4.7); export formats after CSV.
 6. HTTP probe in the 1 s set (§2 row 7).
 7. EF Core writes on Phase 2 tables (§2 row 2).
 8. JWT lifetime (§4.8).

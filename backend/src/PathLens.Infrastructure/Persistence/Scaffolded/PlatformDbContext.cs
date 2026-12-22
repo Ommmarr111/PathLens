@@ -29,6 +29,8 @@ public partial class PlatformDbContext : DbContext
 
     public virtual DbSet<Service> Service { get; set; }
 
+    public virtual DbSet<SlaDaily> SlaDaily { get; set; }
+
     public virtual DbSet<TopologyMeta> TopologyMeta { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -227,6 +229,28 @@ public partial class PlatformDbContext : DbContext
                 .HasForeignKey(d => d.NodeId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("service_node_id_fkey");
+        });
+
+        modelBuilder.Entity<SlaDaily>(entity =>
+        {
+            entity.HasKey(e => new { e.Day, e.Service }).HasName("sla_daily_pkey");
+
+            entity.ToTable("sla_daily");
+
+            entity.Property(e => e.Day).HasColumnName("day");
+            entity.Property(e => e.Service).HasColumnName("service");
+            entity.Property(e => e.ComputedAt).HasColumnName("computed_at");
+            entity.Property(e => e.IncidentsOpened).HasColumnName("incidents_opened");
+            entity.Property(e => e.IncidentsResolved).HasColumnName("incidents_resolved");
+            entity.Property(e => e.MttrS).HasColumnName("mttr_s");
+            entity.Property(e => e.ProbeSamples).HasColumnName("probe_samples");
+            entity.Property(e => e.UptimePct).HasColumnName("uptime_pct");
+            entity.Property(e => e.UptimeStatus).HasColumnName("uptime_status");
+
+            entity.HasOne(d => d.ServiceNavigation).WithMany(p => p.SlaDaily)
+                .HasForeignKey(d => d.Service)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("sla_daily_service_fkey");
         });
 
         modelBuilder.Entity<TopologyMeta>(entity =>

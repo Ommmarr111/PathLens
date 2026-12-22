@@ -32,6 +32,9 @@ public interface IIncidentRepository
     Task<IReadOnlyList<TimeSpan>> ListResolutionTimesAsync(
         string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken);
 
+    /// <summary>How many incidents of the service were opened in [start, end].</summary>
+    Task<int> CountOpenedAsync(string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken);
+
     /// <summary>How many incidents of the service were open at that time (resolved later, or not yet).</summary>
     Task<int> CountOpenAtAsync(string service, DateTimeOffset time, CancellationToken cancellationToken);
 }

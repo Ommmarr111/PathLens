@@ -9,10 +9,9 @@ namespace PathLens.Application.Reports;
 
 /// <summary><c>GET /api/uptime</c> and <c>GET /api/mttr</c> (BE-13; Phase 2 Baseline §4.7; OpenAPI v1.1 tag <c>reports</c>).</summary>
 public sealed class ServiceReportService(
-    ITopologyRepository topology,
+    ReportedService services,
     IProbeReader probes,
     IIncidentRepository incidents,
-    IOptions<DetectionOptions> detectionOptions,
     IOptions<UptimeOptions> uptimeOptions,
     TimeProvider timeProvider)
 {
@@ -67,16 +66,8 @@ public sealed class ServiceReportService(
             return range.Error;
         }
 
-        if (await topology.GetMetaAsync(cancellationToken) is null)
-        {
-            return CommonErrors.TopologyNotLoaded;
-        }
-
-        var name = service ?? detectionOptions.Value.Service;
-        var nodes = (await topology.GetTopologyAsync(cancellationToken)).Nodes;
-        return nodes.Any(n => n.Services.Contains(name, StringComparer.Ordinal))
-            ? (name, range.Value)
-            : new Error(ErrorCodes.UnknownNode, "Unknown service", $"Service '{name}' is not in the topology.");
+        var name = await services.ResolveAsync(service, cancellationToken);
+        return name.IsSuccess ? (name.Value, range.Value) : name.Error;
     }
 }
 

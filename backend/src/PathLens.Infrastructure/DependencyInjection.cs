@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddValidatedOptions<RulesOptions>(configuration, RulesOptions.SectionName);
         services.AddValidatedOptions<DetectionOptions>(configuration, DetectionOptions.SectionName);
         services.AddValidatedOptions<UptimeOptions>(configuration, UptimeOptions.SectionName);
+        services.AddValidatedOptions<SlaOptions>(configuration, SlaOptions.SectionName);
         services.AddValidatedOptions<AnalysisOptions>(configuration, AnalysisOptions.SectionName);
 
         // Platform database (Guidelines §9.1): no tracking by default (topology is read-only; Phase 2 tables are written, Addendum §4), connection string from the environment.
@@ -50,6 +51,7 @@ public static class DependencyInjection
         // Users and JWT (P2 Baseline §4.8; Phase 2 Addendum §6.4).
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IIncidentRepository, IncidentRepository>();
+        services.AddScoped<ISlaRepository, SlaRepository>();
         services.AddScoped<IEvidenceRepository, EvidenceRepository>();
         services.AddScoped<IAnalysisRepository, AnalysisRepository>();
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();

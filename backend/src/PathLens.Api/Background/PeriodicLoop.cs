@@ -14,7 +14,7 @@ public abstract class PeriodicLoop(
     {
         if (!enabled)
         {
-            logger.LogInformation("Switched off (Detection:Enabled is false)");
+            logger.LogInformation("Switched off by its setting");
             return;
         }
 

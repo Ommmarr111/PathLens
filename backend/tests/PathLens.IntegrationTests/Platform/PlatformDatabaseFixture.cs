@@ -13,7 +13,7 @@ public sealed class PlatformDatabaseFixture : IAsyncLifetime
     private const string PostgresImage = "postgres:17-alpine";
 
     private static readonly string[] Scripts =
-        ["001_schema.sql", "002_seed.sql", "003_topology_path.sql", "004_users.sql", "005_incidents.sql"];
+        ["001_schema.sql", "002_seed.sql", "003_topology_path.sql", "004_users.sql", "005_incidents.sql", "006_sla.sql"];
 
     private PostgreSqlContainer? _container;
 
