@@ -42,10 +42,13 @@ public static class LayerRules
             favoured.AddRange(links.Select(link => new FavouredCandidate(CandidateKind.Link, link, "/db_calls/outside_db_ms",
                 $"DB calls lost their time outside the database ({measured}), and {link} is on their path")));
 
-            if (links.Count == 0 && Has(findings, FindingType.Cpu, calls.From))
+            // server_ms counts only the time PostgreSQL works on a statement. A host without free CPU, on either end, also
+            // makes the call wait, and that wait is in outside_db_ms (measured in the lab for faults 6 and 7).
+            if (links.Count == 0)
             {
-                favoured.Add(new FavouredCandidate(CandidateKind.Node, calls.From, "/db_calls/outside_db_ms",
-                    $"DB calls lost their time outside the database ({measured}) while every link on their path is normal, so {calls.From} itself is slow"));
+                favoured.AddRange(new[] { calls.From, calls.To }.Where(node => Has(findings, FindingType.Cpu, node)).Select(node =>
+                    new FavouredCandidate(CandidateKind.Node, node, "/db_calls/outside_db_ms",
+                        $"DB calls got slower ({measured}) while every link on their path is normal, so they wait for the busy {node} host")));
             }
         }
         else if (serverUp)
@@ -58,7 +61,7 @@ public static class LayerRules
             var probe = bundle.ServiceProbes.HttpUptime;
             favoured.AddRange(LinksWithFinding(bundle, findings, probe.Source, probe.Target).Select(link =>
                 new FavouredCandidate(CandidateKind.Link, link, "/service_probes/http_uptime/duration_ms",
-                    $"DB calls are normal, and {link} is on the path from {probe.Source} to {probe.Target}")));
+                    $"The DB calls that were made took their normal time, and {link} is on the path from {probe.Source} to {probe.Target}")));
         }
     }
 

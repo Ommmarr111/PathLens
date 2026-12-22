@@ -273,11 +273,25 @@ public class RuleEngineTests
     [Fact]
     public void Fault6_DatabaseOverload_BlamesTheDatabase_NotTheNetwork()
     {
+        // As measured in the lab: a database without free CPU makes calls wait outside server_ms, not inside it.
         var bundle = Quiet();
-        Calls(bundle, server: (1.2, 48.7), outside: (0.6, 2.1));
-        Signal(bundle["nodes"]![4]!["cpu_pct"]!, 3.1, 44, 50.2);
+        Calls(bundle, server: (0.424, 1.107), outside: (0.999, 191.761));
+        Signal(bundle["nodes"]![4]!["cpu_pct"]!, 2.802, 40.403, 50.2);
 
         var (result, _) = Run("f6-db-overload", bundle);
+
+        var top = Assert.Single(result.Suspects);
+        Assert.Equal(("database", Layer.Database), (top.Id, top.Layer));
+        Assert.Contains("every link on their path is normal", top.Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Fault6_SlowQueries_TimeInsideTheDatabase_BlamesTheDatabase()
+    {
+        var bundle = Quiet();
+        Calls(bundle, server: (1.2, 48.7), outside: (0.6, 2.1));
+
+        var (result, _) = Run("f6-slow-queries", bundle);
 
         var top = Assert.Single(result.Suspects);
         Assert.Equal(("database", Layer.Database), (top.Id, top.Layer));
