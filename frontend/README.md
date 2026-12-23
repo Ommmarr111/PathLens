@@ -44,7 +44,7 @@ Do not edit it by hand: change the contract (a `contract-change` pull request), 
 - `/login` calls `POST /api/auth/login` and gets a JSON Web Token (JWT). `src/api/http.js` sends it as
   `Authorization: Bearer …` with every request.
 - The session is kept in a cookie, `pathlens_session` (`src/auth/sessionCookie.js`), so it survives closing the tab or
-  the browser and is shared by all tabs. It lasts as long as the token (`expires_in_s`, 60 minutes by default, set in
+  the browser and is shared by all tabs. It lasts as long as the token (`expires_in_s`, 8 hours by default, set in
   the back-end with `Auth:Jwt:LifetimeMinutes`). When it ends, or when the back-end answers 401 `unauthorized`, the
   user is signed out and the login page says why. The page itself reads the cookie to send the `Authorization` header,
   so it is not HttpOnly; that would need a back-end change.
