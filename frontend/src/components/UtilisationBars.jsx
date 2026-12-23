@@ -1,7 +1,32 @@
-import { motion } from 'motion/react'
+import { Bar, BarChart, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import { prefersReducedMotion } from '../lib/background.js'
 import { formatBps, formatPct } from '../lib/format.js'
 import Metric from './Metric.jsx'
 import { StatusLabel } from './StatusDot.jsx'
+
+// One bar from 0 to 100 % on a track, drawn with Recharts. The number is next to it as text, so the
+// drawing is hidden from screen readers and takes no keyboard focus.
+function UtilBar({ pct }) {
+  return (
+    <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-card">
+      <ResponsiveContainer width="100%" height={8}>
+        <BarChart data={[{ pct: Math.min(100, pct ?? 0) }]} layout="vertical" margin={{ top: 0, right: 0, bottom: 0, left: 0 }} barCategoryGap={0} accessibilityLayer={false}>
+          <defs>
+            <linearGradient id="util-bar">
+              <stop offset="0%" stopColor="var(--color-glow-cyan)" />
+              <stop offset="100%" stopColor="var(--color-accent)" />
+            </linearGradient>
+          </defs>
+          <XAxis type="number" domain={[0, 100]} hide />
+          <YAxis type="category" hide />
+          <Bar dataKey="pct" fill="url(#util-bar)" radius={4} isAnimationActive={!prefersReducedMotion()} animationDuration={800} />
+          <ReferenceLine x={80} stroke="var(--color-text)" strokeOpacity={0.3} />
+          <ReferenceLine x={95} stroke="var(--color-text)" strokeOpacity={0.5} />
+        </BarChart>
+      </ResponsiveContainer>
+    </span>
+  )
+}
 
 // Utilisation per direction for the given link rows (lib/health.js, with `metrics` from
 // /api/links/metrics). The bar is the accent colour: the link's status is the label next to it,
@@ -23,16 +48,7 @@ export default function UtilisationBars({ links }) {
                 <span className="truncate font-mono text-muted">
                   {d.from_node} → {d.to_node}
                 </span>
-                <span className="relative h-2 overflow-hidden rounded-full bg-card">
-                  <motion.span
-                    className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-glow-cyan to-accent"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${Math.min(100, d.util_pct ?? 0)}%` }}
-                    transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                  />
-                  <span className="absolute inset-y-0 left-[80%] w-px bg-text/30" title="80 %: warning" />
-                  <span className="absolute inset-y-0 left-[95%] w-px bg-text/50" title="95 %: critical" />
-                </span>
+                <UtilBar pct={d.util_pct} />
                 <span className="text-right" title={d.bps === null ? undefined : formatBps(d.bps)}>
                   <Metric value={d.util_pct} status={d.status} format={formatPct} />
                 </span>

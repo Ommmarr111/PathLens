@@ -10,13 +10,14 @@ import LoginPage from './pages/auth/LoginPage.jsx'
 import IncidentsPage from './pages/IncidentsPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import OverviewPage from './pages/OverviewPage.jsx'
-import SlaPage from './pages/SlaPage.jsx'
 import TracesPage from './pages/TracesPage.jsx'
-import UptimePage from './pages/UptimePage.jsx'
 
 // Cytoscape (the map) is the largest library: it loads only with the pages that show it.
 const TopologyPage = lazy(() => import('./pages/TopologyPage.jsx'))
 const IncidentPage = lazy(() => import('./pages/IncidentPage.jsx'))
+// These two bring Recharts.
+const UptimePage = lazy(() => import('./pages/UptimePage.jsx'))
+const SlaPage = lazy(() => import('./pages/SlaPage.jsx'))
 
 // One element per page of nav.js.
 const PAGES = {

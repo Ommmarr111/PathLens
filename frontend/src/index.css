@@ -153,3 +153,7 @@
 .pathlens-tour .driver-popover-arrow-side-right.driver-popover-arrow { border-color: transparent; border-right-color: var(--color-surface); }
 .pathlens-tour .driver-popover-arrow-side-top.driver-popover-arrow { border-color: transparent; border-top-color: var(--color-surface); }
 .pathlens-tour .driver-popover-arrow-side-bottom.driver-popover-arrow { border-color: transparent; border-bottom-color: var(--color-surface); }
+
+/* Recharts (components/TrendChart.jsx): the focus ring of the app instead of the browser's. */
+.trend-chart .recharts-surface { border-radius: 6px; outline: none; }
+.trend-chart .recharts-surface:focus-visible { box-shadow: 0 0 0 2px var(--color-accent); }

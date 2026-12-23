@@ -69,6 +69,8 @@ Do not edit it by hand: change the contract (a `contract-change` pull request), 
 - **Impact view (FE-15):** `src/lib/impact.js` lists the monitored paths (client → checkout, checkout → database,
   checkout → dns) and finds which cross the suspect, from `getPath`. The map's colours are the health stored in the
   bundle, not the health now.
+- **Charts** are drawn with [Recharts](https://recharts.org): `src/components/TrendChart.jsx` (uptime, MTTR, SLA) and
+  `src/components/UtilisationBars.jsx`. The topology map is a network graph, so it uses Cytoscape.
 - **Trends:** the contract has no time series for uptime or MTTR, so `src/lib/trend.js` asks the same endpoints once
   per slice (24 hours: 12 slices, 7 days: 14). 30 days use the daily SLA rows, because Prometheus keeps 7 days.
 - An AI answer that failed the checks (`valid: false`) is shown as text with its errors, never as suspects.

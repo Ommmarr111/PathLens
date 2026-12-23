@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import { ArrowRight, Cable, Gauge, Route, ScrollText, Waypoints } from 'lucide-react'
@@ -11,10 +11,12 @@ import PathFlow from '../components/PathFlow.jsx'
 import Stagger from '../components/Stagger.jsx'
 import StatusDot from '../components/StatusDot.jsx'
 import TraceTable from '../components/TraceTable.jsx'
-import UtilisationBars from '../components/UtilisationBars.jsx'
 import OpenIncidentBanner from '../incidents/OpenIncidentBanner.jsx'
 import { panelVariants } from '../lib/motion.js'
 import { countBy, LINK_STATUSES, linkRows, NODE_STATUSES, nodeRows } from '../lib/health.js'
+
+// Loaded on its own: it brings Recharts, which the login page does not need.
+const UtilisationBars = lazy(() => import('../components/UtilisationBars.jsx'))
 
 function StatCards({ rows, title, icon: Icon, total, id }) {
   return (
@@ -101,7 +103,9 @@ export default function OverviewPage() {
           action={<LiveBadge updatedAt={metrics.updatedAt} loading={metrics.loading} />}
         >
           <ErrorNote error={metrics.error} />
-          {pathLinks.length ? <UtilisationBars links={pathLinks} /> : <p className="text-sm text-muted">No path links yet.</p>}
+          <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+            {pathLinks.length ? <UtilisationBars links={pathLinks} /> : <p className="text-sm text-muted">No path links yet.</p>}
+          </Suspense>
         </Panel>
         <Panel
           title="Latest trace records"
