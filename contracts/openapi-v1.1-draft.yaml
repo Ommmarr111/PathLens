@@ -17,7 +17,7 @@ info:
       (Prometheus for metrics and topology health, Tempo for trace records, platform database for topology and paths).
       If a secondary source fails, the endpoint returns 200 with `null` values.
     - Edge cases: Technical Baseline §5.
-    - Authentication (Phase 2): every operation needs a token (JWT) except `getHealth`, `login` and `logout`.
+    - Authentication (Phase 2): every operation needs a token (JWT) except `login` and `logout`.
       The UI sends it in the HttpOnly cookie `pathlens_token` that `login` sets; other clients send
       `Authorization: Bearer <access_token>`. If both are sent, the header counts.
       Role `viewer` may call every GET; role `admin` may also call `runAnalysis`.
@@ -50,7 +50,6 @@ paths:
     get:
       tags: [health]
       operationId: getHealth
-      security: []
       summary: Back-end status and dependency status
       description: |
         200 while the back-end and the platform DB are up, even if Prometheus or Tempo are down
@@ -70,6 +69,7 @@ paths:
                   tempo: unavailable
                   server_time_source: { active: estimated, status: ok }
                 topology: { version_label: v6, source_hash: 'sha256:…', loaded_at: '2026-12-10T13:58:00Z' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
   /api/topology:

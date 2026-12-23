@@ -149,6 +149,7 @@ jobs:
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
           done
+          sed -nE '/^AUTH_(ADMIN|VIEWER)_USERNAME=/p' .env.example | tr -d '\r' >> "$GITHUB_ENV"
 
       - name: Start the top-level Compose (Collector, Tempo, platform database, back-end, checkout and its database)
         run: $COMPOSE up -d --build
@@ -490,6 +491,7 @@ jobs:
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
           done
+          sed -nE '/^AUTH_(ADMIN|VIEWER)_USERNAME=/p' .env.example | tr -d '\r' >> "$GITHUB_ENV"
 
       - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
         run: |
@@ -542,8 +544,6 @@ jobs:
       # - positive_data_acceptance: the contract's rules across parameters (from differs from to, end
       #   after start) cannot be written in OpenAPI 3.0, so a request can match the schema and still
       #   be a documented 400;
-      # - ignored_auth and missing_required_header, for the Phase 1 operations only: they stay open until the back-end turns the
-      #   token check on for every /api route (D-058). Then drop both and use one run for all;
       # - not_a_server_error, for runAnalysis only: `analyzer: ai` is a documented 503 until the AI
       #   Analysis Service exists (D-062).
       - uses: actions/setup-python@v5
@@ -553,9 +553,7 @@ jobs:
       - name: Contract tests against the real back-end (FE-8 part 2, Schemathesis)
         run: |
           pip install schemathesis==4.35.3
-          # The username is the one of .env.example; the password was made for this run.
-          username="$(sed -n 's/^AUTH_ADMIN_USERNAME=//p' .env.example | tr -d '\r')"
-          token="$(jq -n --arg u "$username" --arg p "$AUTH_ADMIN_PASSWORD" '{username: $u, password: $p}' \
+          token="$(jq -n --arg u "$AUTH_ADMIN_USERNAME" --arg p "$AUTH_ADMIN_PASSWORD" '{username: $u, password: $p}' \
             | curl -sf -H 'Content-Type: application/json' -d @- http://localhost:8080/api/auth/login | jq -r .access_token)"
           [ -n "$token" ] || { echo "::error::No token from the login"; exit 1; }
           echo "::add-mask::$token"
@@ -564,13 +562,9 @@ jobs:
               -H "Authorization: Bearer $token" --max-examples 20 --workers 1 --request-timeout 30 --checks all "$@"
           }
           failed=0
-          echo "--- Phase 1 operations"
-          run --exclude-checks positive_data_acceptance,ignored_auth,missing_required_header \
-            --exclude-tag incidents --exclude-tag analysis --exclude-tag reports \
-            --exclude-operation-id getLinkMetricsRange || failed=1
-          echo "--- Phase 2: incidents and reports"
-          run --exclude-checks positive_data_acceptance --include-tag incidents --include-tag reports || failed=1
-          echo "--- Phase 2: analysis"
+          echo "--- Everything except analysis"
+          run --exclude-checks positive_data_acceptance --exclude-tag analysis --exclude-operation-id getLinkMetricsRange || failed=1
+          echo "--- Analysis"
           run --exclude-checks positive_data_acceptance,not_a_server_error --include-tag analysis || failed=1
           exit "$failed"
 
@@ -614,7 +608,7 @@ jobs:
       - name: Start the Prism mock (npm run mock, port 4600)
         run: |
           (cd frontend && nohup npm run mock > /tmp/prism.log 2>&1 &)
-          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:4600/api/health > /dev/null && exit 0; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf -H 'Authorization: Bearer mock' http://127.0.0.1:4600/api/health > /dev/null && exit 0; sleep 1; done
           cat /tmp/prism.log
           exit 1
 

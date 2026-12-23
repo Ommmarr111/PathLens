@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PathLens.Api.Auth;
 using PathLens.Api.Contracts;
@@ -9,8 +10,10 @@ namespace PathLens.Api.Controllers;
 /// <summary>
 /// <c>POST /api/auth/login</c> checks the user and issues a JWT, in the body and in an HttpOnly cookie
 /// (OpenAPI <c>login</c>, P2 Baseline §4.8, D-078). <c>POST /api/auth/logout</c> deletes that cookie.
+/// The only endpoints without a token: they are how a user gets one and lets go of it.
 /// </summary>
 [ApiController]
+[AllowAnonymous]
 [Route("api/auth")]
 public sealed class AuthController(AuthService authService) : ControllerBase
 {

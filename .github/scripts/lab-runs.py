@@ -20,7 +20,7 @@ headless Chrome (<out>/grafana-*.png). Then V17: node-exporter-r2 is stopped and
 Prometheus stops returning R2's counter, and until the back-end stops reporting L5 (measured at its
 a-end, R2:eth1) as ok, are measured; the exporter is started again.
 
-Usage: python3 -I lab-runs.py <out folder>   (BACKEND_URL, GRAFANA_URL, PROMETHEUS_URL_HOST)
+Usage: python3 -I lab-runs.py <out folder>   (AUTH_VIEWER_USERNAME, AUTH_VIEWER_PASSWORD; BACKEND_URL, GRAFANA_URL, PROMETHEUS_URL_HOST)
 """
 import json
 import os
@@ -48,9 +48,27 @@ def now():
     return datetime.now(timezone.utc)
 
 
+def login():
+    """A viewer's token (D-079). Waits until the back-end is up and has created its users."""
+    body = json.dumps({"username": os.environ["AUTH_VIEWER_USERNAME"], "password": os.environ["AUTH_VIEWER_PASSWORD"]}).encode()
+    for _ in range(90):
+        try:
+            request = urllib.request.Request(f"{BACKEND}/api/auth/login", data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(request, timeout=30) as resp:
+                return json.load(resp)["access_token"]
+        except OSError as err:  # refused, reset or an HTTP error
+            last = err
+        time.sleep(2)
+    sys.exit(f"No login on {BACKEND}: {last}")
+
+
 def get_json(url, timeout=30):
-    with urllib.request.urlopen(url, timeout=timeout) as resp:
+    headers = AUTH if url.startswith(BACKEND) else {}
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as resp:
         return json.loads(resp.read().decode())
+
+
+AUTH = {"Authorization": f"Bearer {login()}"}
 
 
 def docker(*args, check=True):
