@@ -107,9 +107,17 @@
   85% { opacity: 1; }
   100% { left: calc(100% - 7px); opacity: 0; }
 }
+@keyframes path-packet-down {
+  0% { top: 0; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { top: calc(100% - 7px); opacity: 0; }
+}
 .path-packet { animation: path-packet 1.6s linear infinite; }
+.path-packet-down { animation: path-packet-down 1.6s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .path-packet { animation: none; left: calc(50% - 3px); }
+  .path-packet-down { animation: none; top: calc(50% - 3px); }
 }
 
 /* Guided tour (driver.js, demo/tour.js): the popover in the app's dark theme. */

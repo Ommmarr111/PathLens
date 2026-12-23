@@ -19,7 +19,7 @@ export default function Layout({ children }) {
   }, [title])
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="flex min-h-screen flex-col lg:flex-row">
       {/* The live network behind every dashboard page. It lives here, not in a page, so it keeps
           running across page changes. The colour glow shows while it loads. */}
       <Suspense fallback={<div aria-hidden="true" className="bg-aurora pointer-events-none fixed inset-0 -z-10" />}>
@@ -35,7 +35,7 @@ export default function Layout({ children }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.15 }}
-          className="flex-1 p-6"
+          className="flex-1 p-4 sm:p-6"
         >
           <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>{children ?? <Outlet />}</Suspense>
         </motion.main>

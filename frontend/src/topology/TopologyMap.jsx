@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import cytoscape from 'cytoscape'
 import { HEX } from '../theme/colors.js'
-import { LAYOUT_V6 } from './layout.js'
+import { LAYOUT_V6, LAYOUT_V6_NARROW } from './layout.js'
 
 const COLOUR = {
   ok: HEX.statusOk,
@@ -13,6 +13,7 @@ const COLOUR = {
 // Unknown, or any value we do not know: grey and dashed, never green.
 const colourOf = (status) => COLOUR[status] ?? HEX.statusUnknown
 const lineStyleOf = (status) => (status in COLOUR ? 'solid' : 'dashed')
+const NARROW = 520 // px: a panel narrower than this gets the top-to-bottom layout
 const MONO = 'JetBrains Mono Variable, monospace'
 
 const STYLE = [
@@ -29,6 +30,10 @@ const STYLE = [
       'font-size': 12,
       'text-valign': 'bottom',
       'text-margin-y': 6,
+      // Keeps the name readable where a line runs behind it.
+      'text-background-color': HEX.background,
+      'text-background-opacity': 0.85,
+      'text-background-padding': 1,
       width: 36,
       height: 36,
     },
@@ -93,15 +98,12 @@ export default function TopologyMap({
       elements: [
         ...nodes.map((n) => ({
           data: { id: n.id, type: n.type, colour: colourOf(n.status), lineStyle: lineStyleOf(n.status) },
-          // Nodes missing from the layout file are put in a row below, so they still show.
-          position: LAYOUT_V6[n.id] ?? { x: 0, y: 420 },
         })),
         ...links.map((l) => ({
           data: { id: l.id, source: l.from, target: l.to, label: `${l.id} · ${l.capacity_mbps} Mbps`, colour: colourOf(l.status), lineStyle: lineStyleOf(l.status) },
         })),
       ],
       style: STYLE,
-      layout: { name: 'preset', fit: true, padding: 40 },
       autoungrabify: true,
       boxSelectionEnabled: false,
       wheelSensitivity: 0.2,
@@ -123,10 +125,16 @@ export default function TopologyMap({
       }, 1200)
     }
     // Keep the drawing in step with its box (sidebar collapse, details panel, window size).
-    const observer = new ResizeObserver(() => {
+    const place = () => {
+      const narrow = container.current.clientWidth < NARROW
+      const layout = narrow ? LAYOUT_V6_NARROW : LAYOUT_V6
       cy.resize()
-      cy.fit(undefined, 40)
-    })
+      // Nodes missing from the layout file are put in a row below, so they still show.
+      cy.nodes().positions((n) => layout[n.id()] ?? { x: 0, y: 460 })
+      cy.fit(undefined, narrow ? 16 : 40)
+    }
+    place()
+    const observer = new ResizeObserver(place)
     observer.observe(container.current)
 
     cyRef.current = cy

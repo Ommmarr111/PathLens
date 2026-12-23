@@ -1,5 +1,4 @@
 import { ApiError } from '../api/http.js'
-import { useHealth } from '../api/useHealth.js'
 
 // ComponentStatus in the contract is ok | unavailable. Anything else (loading, failed request,
 // a value we do not know) is unknown: grey and dashed, never green. No colour transitions.
@@ -21,21 +20,26 @@ function pillsFrom({ health, error }) {
   ]
 }
 
-export default function HealthPills() {
-  const pills = pillsFrom(useHealth())
+// `state` is what useHealth() returns. `compact` shows only the dots (the narrow top bar, where the
+// labelled pills are in the menu).
+export default function HealthPills({ state, compact = false, id, className = '' }) {
   return (
-    <ul id="tour-health" className="flex flex-wrap gap-2" aria-label="Dependency status">
-      {pills.map(({ label, status }) => {
+    <ul
+      id={id}
+      className={`flex items-center ${compact ? 'gap-1.5 rounded-full border border-strong px-2.5 py-2' : 'flex-wrap gap-2'} ${className}`}
+      aria-label="Dependency status"
+    >
+      {pillsFrom(state).map(({ label, status }) => {
         const style = STYLES[status] ?? UNKNOWN
         const statusText = STYLES[status] ? status : 'unknown'
         return (
           <li
             key={label.split(' · ')[0]}
             title={`${label}: ${statusText}`}
-            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${style.border}`}
+            className={compact ? 'flex' : `flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${style.border}`}
           >
             <span className={`size-2 rounded-full ${style.dot}`} aria-hidden="true" />
-            {label}
+            <span className={compact ? 'sr-only' : ''}>{label}</span>
             <span className="sr-only">: {statusText}</span>
           </li>
         )

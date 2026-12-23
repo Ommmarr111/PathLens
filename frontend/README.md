@@ -43,9 +43,11 @@ Do not edit it by hand: change the contract (a `contract-change` pull request), 
 
 - `/login` calls `POST /api/auth/login` and gets a JSON Web Token (JWT). `src/api/http.js` sends it as
   `Authorization: Bearer …` with every request.
-- The session is kept in `localStorage`, so it survives closing the tab and is shared by all tabs. It lasts as long
-  as the token (`expires_in_s`, 60 minutes by default, set in the back-end). When it ends, or when the back-end
-  answers 401 `unauthorized`, the user is signed out and the login page says why.
+- The session is kept in a cookie, `pathlens_session` (`src/auth/sessionCookie.js`), so it survives closing the tab or
+  the browser and is shared by all tabs. It lasts as long as the token (`expires_in_s`, 60 minutes by default, set in
+  the back-end with `Auth:Jwt:LifetimeMinutes`). When it ends, or when the back-end answers 401 `unauthorized`, the
+  user is signed out and the login page says why. The page itself reads the cookie to send the `Authorization` header,
+  so it is not HttpOnly; that would need a back-end change.
 - Roles: a viewer may read everything, so both roles see the same pages. Only an admin gets "Run" / "Run again" on an
   incident (`POST /api/analysis`): put such controls inside `<AdminOnly>` (`src/auth/guards.jsx`).
 - The form asks for an email and sends it as the contract's `username`, so `AUTH_ADMIN_USERNAME` and
@@ -74,8 +76,8 @@ Do not edit it by hand: change the contract (a `contract-change` pull request), 
 ## Sidebar and icons
 
 Icons come from `lucide-react`; each page's icon is in `src/nav.js`. The sidebar collapses to icons
-only (button next to the logo); the choice is kept in `localStorage`. On narrow screens it does not
-collapse, because it is already a bar above the page.
+only (button next to the logo); the choice is kept in `localStorage`. Below 1024 px there is no sidebar:
+the menu button in the top bar (`src/components/MobileMenu.jsx`) opens the pages and the top bar's controls.
 
 ## NotFound page
 

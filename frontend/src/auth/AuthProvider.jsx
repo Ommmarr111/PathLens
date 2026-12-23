@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AuthContext, clearSession, loadSession, saveSession, SESSION_EXPIRED } from './auth.js'
+import { onOtherTabChange } from './sessionCookie.js'
 
 export default function AuthProvider({ children }) {
   const [session, setSession] = useState(loadSession)
@@ -25,11 +26,7 @@ export default function AuthProvider({ children }) {
   }, [session])
 
   // Keep open tabs in step: signing in or out in one tab applies to the others.
-  useEffect(() => {
-    const onStorage = () => setSession(loadSession())
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  useEffect(() => onOtherTabChange(() => setSession(loadSession())), [])
 
   const value = useMemo(
     () => ({

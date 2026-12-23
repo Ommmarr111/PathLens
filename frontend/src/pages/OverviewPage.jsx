@@ -19,7 +19,7 @@ import { countBy, LINK_STATUSES, linkRows, NODE_STATUSES, nodeRows } from '../li
 function StatCards({ rows, title, icon: Icon, total, id }) {
   return (
     <Panel title={`${title} (${total})`} icon={Icon} id={id}>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(6.75rem,1fr))] gap-3">
         {rows.map(({ status, count }) => (
           <motion.li
             key={status}

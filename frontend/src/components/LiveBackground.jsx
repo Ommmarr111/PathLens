@@ -6,7 +6,7 @@ import { prefersReducedMotion, useBackgroundAnimation } from '../lib/background.
 // A live network behind the sign-in pages and the dashboard, built like Stockly's background:
 // blurred colour blobs drift (CSS, animate-blob), and on a 2D canvas nodes drift, nodes close to
 // each other are linked, and pulses of light travel along the links.
-//   - Pointer: a soft light follows it; nodes within reach are pulled gently towards it, light up
+//   - Pointer: a soft light follows it; nodes within reach are pulled towards it, light up
 //     and link to it, and pulses start more often near it.
 //   - Two levels: normal (sign-in pages) and subtle (dashboard): fewer, fainter nodes.
 //   - Over the canvas: a vignette and film grain (index.css).
@@ -16,12 +16,14 @@ import { prefersReducedMotion, useBackgroundAnimation } from '../lib/background.
 
 const LINK_DISTANCE = 150 // px: nodes closer than this are linked
 const POINTER_REACH = 190 // px: nodes closer than this to the pointer react to it
+// Pull of the pointer, in px per frame² at its strongest. Raise it to bring the nodes in faster.
+const PULL = 0.2
 const MAX_NODES = 140
 const MAX_PULSES = 18
 // density: screen area (px²) per node. The alphas scale the nodes, links and pointer light.
 const LEVELS = {
-  normal: { density: 15000, node: 0.85, link: 0.22, light: 0.13 },
-  subtle: { density: 32000, node: 0.6, link: 0.13, light: 0.08 },
+  normal: { density: 15000, node: 0.85, link: 0.22, light: 0.34 },
+  subtle: { density: 32000, node: 0.6, link: 0.13, light: 0.24 },
 }
 
 function rgb(hex) {
@@ -30,6 +32,7 @@ function rgb(hex) {
 }
 const LINK = rgb('#818cf8') // indigo-400, the accent-light token
 const NODE = rgb('#a5b4fc') // indigo-300
+const LIGHT = rgb('#e0e7ff') // indigo-100: the middle of the pointer light
 const HOT = rgb(HEX.glowCyan)
 const ACCENT = HEX.accent
 
@@ -102,7 +105,7 @@ export default function LiveBackground({ subtle = false, className = '' }) {
 
     function update(k) {
       // k = frames elapsed at 60 fps, so speeds do not depend on the screen's refresh rate.
-      const follow = Math.min(1, 0.18 * k)
+      const follow = Math.min(1, 0.35 * k)
       pointer.sx += (pointer.x - pointer.sx) * follow
       pointer.sy += (pointer.y - pointer.sy) * follow
       pointer.presence += ((pointer.active ? 1 : 0) - pointer.presence) * Math.min(1, 0.08 * k)
@@ -117,7 +120,7 @@ export default function LiveBackground({ subtle = false, className = '' }) {
         if (pointer.presence > 0.01 && d < POINTER_REACH && d > 0.001) {
           const pull = (1 - d / POINTER_REACH) * pointer.presence
           // Pulled in, but never onto the pointer: the pull fades out in the last 40 px.
-          const toward = d > 40 ? 0.045 * pull : -0.03 * pull
+          const toward = d > 40 ? PULL * pull : -PULL * 0.7 * pull
           n.ox += (dx / d) * toward * k
           n.oy += (dy / d) * toward * k
           heat = pull
@@ -149,7 +152,8 @@ export default function LiveBackground({ subtle = false, className = '' }) {
       // Soft light under the pointer.
       if (presence > 0.01) {
         const light = ctx.createRadialGradient(px, py, 0, px, py, POINTER_REACH * 1.3)
-        light.addColorStop(0, `rgba(${LINK}, ${level.light * presence})`)
+        light.addColorStop(0, `rgba(${LIGHT}, ${level.light * presence})`)
+        light.addColorStop(0.35, `rgba(${NODE}, ${level.light * 0.45 * presence})`)
         light.addColorStop(1, `rgba(${LINK}, 0)`)
         ctx.fillStyle = light
         ctx.fillRect(px - POINTER_REACH * 1.3, py - POINTER_REACH * 1.3, POINTER_REACH * 2.6, POINTER_REACH * 2.6)

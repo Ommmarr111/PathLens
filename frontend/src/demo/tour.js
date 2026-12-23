@@ -2,10 +2,17 @@
 // page, the tour navigates there and driver.js waits for the step's element to appear.
 // driver.js and its CSS are loaded only when the tour starts.
 
+// The top bar differs by screen width: on narrow screens its controls are behind the menu button.
+// Picks the element that is on screen now.
+const visible = (wide, narrow) => () => {
+  const el = document.querySelector(wide)
+  return el?.offsetParent ? el : document.querySelector(narrow)
+}
+
 const STEPS = [
   {
     page: '/overview',
-    element: '#tour-health',
+    element: visible('#tour-health', '#tour-health-compact'),
     popover: {
       title: 'Is the platform healthy?',
       description:
@@ -80,7 +87,7 @@ const STEPS = [
   },
   {
     page: null,
-    element: '#tour-demo',
+    element: visible('#tour-demo', '#tour-menu'),
     popover: {
       title: 'Demo mode',
       description: 'No lab at hand? Demo mode replays the contract’s example data, clearly marked. Start this tour again any time.',

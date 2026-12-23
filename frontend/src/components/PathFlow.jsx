@@ -71,67 +71,83 @@ function Verdict({ links, nodes }) {
   )
 }
 
-// The path as a large chain across the page: node — link — node … Each link line takes the colour of its
-// status, and a link with a problem glows and pulses. A small cyan dot travels along the chain:
-// decoration that shows the direction of the calls, not a status.
+const PACKET = 'absolute size-2.5 rounded-full bg-glow-cyan shadow-[0_0_12px_3px] shadow-glow-cyan/70'
+
+// The path as a large chain: node, link, node … across the page, or from top to bottom when the panel
+// is too narrow for all of it (@4xl: 896 px of panel, not of screen). Each link line takes the colour
+// of its status, and a link with a problem glows and pulses. A small cyan dot travels along the
+// chain: decoration that shows the direction of the calls, not a status.
 export default function PathFlow({ path, linkById, nodeById = new Map() }) {
   const nodeIds = [path.from, ...path.hops.map((h) => h.to_node)]
   const links = path.hops.map((h) => linkById.get(h.link_id) ?? { id: h.link_id, status: 'unknown', reasons: [] })
   const nodes = nodeIds.map((id) => nodeById.get(id) ?? { id, status: 'unknown', reasons: [] })
 
   return (
-    <div>
+    <div className="@container">
       <Verdict links={links} nodes={nodes} />
-      <div className="overflow-x-auto pb-2">
-        <ol className="flex w-full min-w-max items-start">
-          {nodes.map((node, i) => {
-            const Icon = nodeIcon(node.id, node.type)
-            const hop = path.hops[i]
-            const link = links[i]
-            const problem = link && PROBLEM.has(link.status)
-            return (
-              <Fragment key={node.id}>
-                <li className="flex w-20 shrink-0 flex-col items-center gap-2">
-                  <span
-                    className={`grid size-16 place-items-center rounded-2xl border-2 bg-background/80 ${
-                      NODE_BORDER[node.status] ?? 'border-dashed border-status-unknown'
-                    }`}
-                    title={`${node.id}: ${node.status}`}
-                  >
-                    <Icon className="size-7 text-accent-light" aria-hidden="true" />
-                  </span>
-                  <span className="font-mono text-sm font-medium">{node.id}</span>
-                </li>
-                {hop && (
-                  <li className="flex min-w-32 flex-1 flex-col items-center gap-2 px-1 pt-[30px]" aria-label={`Link ${hop.link_id}: ${link.status}`}>
-                    <span className="relative block h-1 w-full">
-                      {problem && <span className={`absolute -inset-y-1.5 inset-x-0 animate-pulse rounded-full blur-sm ${HALO[link.status]}`} />}
+      <ol className="flex flex-col @4xl:flex-row @4xl:items-start">
+        {nodes.map((node, i) => {
+          const Icon = nodeIcon(node.id, node.type)
+          const hop = path.hops[i]
+          const link = links[i]
+          const problem = link && PROBLEM.has(link.status)
+          const delay = { animationDelay: `${i * 0.35}s` }
+          return (
+            <Fragment key={node.id}>
+              <li className="flex shrink-0 items-center gap-4 @4xl:w-18 @4xl:flex-col @4xl:gap-2">
+                <span
+                  className={`grid size-14 shrink-0 place-items-center rounded-2xl border-2 bg-background/80 @4xl:size-16 ${
+                    NODE_BORDER[node.status] ?? 'border-dashed border-status-unknown'
+                  }`}
+                  title={`${node.id}: ${node.status}`}
+                >
+                  <Icon className="size-7 text-accent-light" aria-hidden="true" />
+                </span>
+                <span className="font-mono text-sm font-medium">{node.id}</span>
+              </li>
+              {hop && (
+                <li
+                  className="flex min-w-0 items-center gap-4 @4xl:flex-1 @4xl:flex-col @4xl:gap-2 @4xl:px-1 @4xl:pt-[30px]"
+                  aria-label={`Link ${hop.link_id}: ${link.status}`}
+                >
+                  {/* The line: down the middle of the 56 px icons, or across between them. */}
+                  <span className="relative mx-[26px] block h-20 w-1 shrink-0 @4xl:mx-0 @4xl:h-1 @4xl:w-full">
+                    {problem && (
                       <span
-                        className={`absolute inset-0 rounded-full ${LINE[link.status] ?? 'border-t-2 border-dashed border-status-unknown'}`}
+                        className={`absolute -inset-x-1.5 inset-y-0 animate-pulse rounded-full blur-sm @4xl:inset-x-0 @4xl:-inset-y-1.5 ${HALO[link.status]}`}
                       />
-                      <span
-                        className="path-packet absolute -top-[3px] size-2.5 rounded-full bg-glow-cyan shadow-[0_0_12px_3px] shadow-glow-cyan/70"
-                        style={{ animationDelay: `${i * 0.35}s` }}
-                      />
-                    </span>
+                    )}
                     <span
-                      className={`mt-1 flex items-center gap-2 rounded-md border px-2.5 py-1 font-mono text-sm ${
+                      className={`absolute inset-0 rounded-full ${
+                        LINE[link.status] ??
+                        'border-l-2 border-dashed border-status-unknown @4xl:border-t-2 @4xl:border-l-0'
+                      }`}
+                    />
+                    <span className={`${PACKET} path-packet-down -left-[3px] @4xl:hidden`} style={delay} />
+                    <span className={`${PACKET} path-packet -top-[3px] hidden @4xl:block`} style={delay} />
+                  </span>
+                  <div className="flex min-w-0 flex-col items-start gap-1.5 @4xl:items-center @4xl:gap-2">
+                    <span
+                      className={`flex items-center gap-2 rounded-md border px-2.5 py-1 font-mono text-sm @4xl:mt-1 ${
                         problem ? `${LABEL_BORDER[link.status]} bg-background/80 font-semibold` : 'border-card bg-background/60'
                       }`}
                     >
                       {hop.link_id}
                       <StatusLabel status={link.status} />
                     </span>
-                    <span className="text-center font-mono text-xs text-muted">
-                      {hop.capacity_mbps} Mbps · util {formatPct(link.util_pct_max)} · loss {formatPct(link.loss_pct_max)}
+                    {/* Wraps between the values, never inside one. */}
+                    <span className="flex flex-wrap gap-x-2 font-mono text-xs text-muted @4xl:justify-center">
+                      <span className="whitespace-nowrap">{hop.capacity_mbps} Mbps</span>
+                      <span className="whitespace-nowrap">util {formatPct(link.util_pct_max)}</span>
+                      <span className="whitespace-nowrap">loss {formatPct(link.loss_pct_max)}</span>
                     </span>
-                  </li>
-                )}
-              </Fragment>
-            )
-          })}
-        </ol>
-      </div>
+                  </div>
+                </li>
+              )}
+            </Fragment>
+          )
+        })}
+      </ol>
     </div>
   )
 }
