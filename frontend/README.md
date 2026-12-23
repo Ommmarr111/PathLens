@@ -132,9 +132,6 @@ frame; the choice is kept in this browser (`src/lib/background.js`). With reduce
 | 1: the Prism mock (`npm run mock`, port 4600) | The contract's examples and declared responses match its schemas. Valid requests only, every operation | Job "Contract tests against the mock (FE-8 part 1)" |
 | 2: the real back-end on the lab | Valid and invalid requests on real lab data, with the admin's token. `getLinkMetricsRange` is left out (not built) | Step in "Full stack on the lab" |
 
-Part 2 does not yet check that the Phase 1 endpoints refuse a request without a token, because the back-end still
-leaves them open (D-058). The comment in `ci.yml` says what to change when it stops doing so.
-
 ## Design tokens
 
 Defined once in `src/index.css` (`@theme`). Use the token names, never raw colours:

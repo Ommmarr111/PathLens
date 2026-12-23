@@ -59,7 +59,7 @@ public class ErrorResponseTests(PathLensApiFactory factory) : IClassFixture<Path
     [Fact]
     public async Task Exception_Unexpected_Returns500WithoutDetails()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateViewerClient();
         using var response = await client.GetAsync("/test/throw/other", TestContext.Current.CancellationToken);
         var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
@@ -85,7 +85,7 @@ public class ErrorResponseTests(PathLensApiFactory factory) : IClassFixture<Path
 
     private async Task<(int Status, JsonElement Body)> GetProblemAsync(string url)
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateViewerClient();
         using var response = await client.GetAsync(url, TestContext.Current.CancellationToken);
 
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
