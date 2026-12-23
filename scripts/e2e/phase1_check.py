@@ -28,7 +28,8 @@ failed = []
 
 
 def request(url, data=None, headers=None):
-    req = urllib.request.Request(url, data=data, headers=headers or {})
+    """`url` is a URL or a urllib Request."""
+    req = url if isinstance(url, urllib.request.Request) else urllib.request.Request(url, data=data, headers=headers or {})
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             return resp.status, resp.read().decode()
@@ -92,11 +93,12 @@ for page in ("/", "/overview", "/topology", "/traces"):
 status, body = request(UI + "/api/health")
 check(status == 200 and json.loads(body)["status"] == "ok", f"item 7: /api/health through the UI origin ({status})")
 
-login = lambda password: request(
+login_request = lambda password: urllib.request.Request(
     UI + "/api/auth/login",
     json.dumps({"username": os.environ["AUTH_ADMIN_USERNAME"], "password": password}).encode(),
     {"Content-Type": "application/json"},
 )
+login = lambda password: request(login_request(password))
 status, body = login(os.environ["AUTH_ADMIN_PASSWORD"])
 token = json.loads(body).get("access_token") if status == 200 else ""
 check(status == 200 and json.loads(body)["token_type"] == "bearer", f"item 7: login accepts the admin user and returns a JWT ({status}, BE-14)")
@@ -111,6 +113,12 @@ for path in ("/api/incidents", "/api/uptime", "/api/mttr", "/api/sla/reports", "
     status, _ = request(UI + path)
     check(status == 401, f"Phase 2: GET {path} needs a token ({status})")
 bearer = {"Authorization": f"Bearer {token}"}
+with urllib.request.urlopen(login_request(os.environ["AUTH_ADMIN_PASSWORD"]), timeout=30) as resp:
+    cookie, *attributes = (resp.headers["Set-Cookie"] or "").split("; ")
+check(cookie.startswith("pathlens_token=") and "httponly" in [a.lower() for a in attributes],
+      f"Phase 2: login sets the token as an HttpOnly cookie through the UI origin ({attributes}, D-078)")
+status, _ = request(UI + "/api/incidents", headers={"Cookie": cookie})
+check(status == 200, f"Phase 2: GET /api/incidents answers with that cookie alone ({status}, D-078)")
 status, body = request(UI + "/api/incidents", headers=bearer)
 check(status == 200 and isinstance(json.loads(body).get("incidents"), list),
       f"Phase 2: GET /api/incidents answers with a token ({status}, BE-12)")

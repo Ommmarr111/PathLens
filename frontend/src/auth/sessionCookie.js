@@ -1,9 +1,9 @@
-/* The browser cookie that holds the signed-in session (JSON: the LoginResponse plus `expiresAt`).
+/* The browser cookie that says who is signed in (JSON: { user, expiresAt, demo }), for this page only.
+   - The token is not here: the back-end keeps it in its own HttpOnly cookie, `pathlens_token`, which
+     JavaScript cannot read and the browser sends by itself (D-078).
    - Max-Age is the token's own lifetime, so it survives closing the tab or the browser and the
      browser deletes it when the token ends.
    - SameSite=Strict: never sent with requests that other sites start. Secure on https.
-   - This page has to read the token to send `Authorization: Bearer …`, so it cannot be HttpOnly.
-     That would need the back-end to set the cookie and accept it in place of the header.
    A cookie belongs to the host, not the port: localhost:5173 and localhost:4173 share it. */
 const NAME = 'pathlens_session'
 const attributes = () => `; Path=/; SameSite=Strict${window.location.protocol === 'https:' ? '; Secure' : ''}`

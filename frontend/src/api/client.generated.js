@@ -120,6 +120,16 @@ export function login(body, options) {
 }
 
 /**
+ * Delete the token cookie
+ * POST /api/auth/logout
+ * @param {{ signal?: AbortSignal }} [options]
+ * @returns {Promise<void>}
+ */
+export function logout(options) {
+  return request('POST', '/api/auth/logout', {}, options)
+}
+
+/**
  * Incidents, newest first
  * GET /api/incidents
  * @param {object} [params]

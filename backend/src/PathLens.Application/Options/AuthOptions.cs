@@ -69,8 +69,8 @@ public sealed class JwtOptions
 
     public string? SigningKey { get; set; }
 
-    /// <summary>[Pending] in the Phase 2 documents; 60 is the proposed start value.</summary>
-    public int LifetimeMinutes { get; set; } = 60;
+    /// <summary>8 hours: there is no refresh token, so this is how long a login lasts (D-077).</summary>
+    public int LifetimeMinutes { get; set; } = 480;
 }
 
 /// <summary><c>Auth:InitialAdmin:*</c> or <c>Auth:InitialViewer:*</c>.</summary>
