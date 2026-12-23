@@ -12,12 +12,13 @@ export const useAuth = () => useContext(AuthContext)
 /* Kept in a cookie (sessionCookie.js) so it survives closing the tab or the browser, until
    `expiresAt` (epoch milliseconds). That is the token's own lifetime (`expires_in_s`, set by the
    back-end): after it the back-end refuses the token, so a longer session would only show errors. */
-localStorage.removeItem('pathlens.session') // where the token was kept before the cookie
+// Tokens that older versions left where JavaScript can read them: in localStorage, then in this cookie.
+localStorage.removeItem('pathlens.session')
+if (readSessionCookie()?.access_token) deleteSessionCookie()
 
 export function loadSession() {
   const session = readSessionCookie()
-  // A session with the token inside is from before D-078: the back-end has no cookie for it.
-  if (!session?.user?.username || session.access_token) return null
+  if (!session?.user?.username) return null
   return session.expiresAt > Date.now() ? session : null
 }
 
