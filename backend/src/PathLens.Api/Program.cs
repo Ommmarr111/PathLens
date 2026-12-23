@@ -70,8 +70,8 @@ builder.Services
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ProblemFactory.FromInvalidModelState);
 builder.Services.ConfigureHttpJsonOptions(options => JsonSetup.Apply(options.SerializerOptions));
 
-// JWT (P2 Baseline §4.8): 401/403 as ProblemDetails. Phase 1 endpoints stay open until the UI sends
-// tokens (FE-9, D-058); only endpoints marked [Authorize] check the token.
+// JWT (P2 Baseline §4.8): 401/403 as ProblemDetails. Every controller needs a token (see
+// MapControllers below); only AuthController is marked [AllowAnonymous] (D-079).
 builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, AuthProblems.Apply);
 
 // Errors (Guidelines §6.5).
@@ -98,7 +98,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthChecks("/healthz");
-app.MapControllers();
+// Closed by default: a new endpoint needs a token without anyone having to remember it (D-079).
+app.MapControllers().RequireAuthorization();
 
 app.Run();
 

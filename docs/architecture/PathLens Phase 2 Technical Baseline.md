@@ -238,7 +238,7 @@ A pure Domain function: bundle in, result out. No I/O. Weights and thresholds in
 | Users | Created at start-up from environment variables when `app_user` is empty (one admin, one viewer). No user-management endpoints in Phase 2 | [Assumption], keeps scope small |
 | Passwords | Stored hashed with a standard ASP.NET Core password hasher | **General knowledge, Check** which class in .NET 10 |
 | Signing | Symmetric key from environment; issuer, audience and lifetime from config | [Assumption]; lifetime 8 hours [Confirmed] Omar, Dec 23 (D-077) |
-| Access | Anonymous: `/healthz`, `/api/health`, `/api/auth/login`, `/api/auth/logout`. Viewer: every GET. Admin: every GET and `POST /api/analysis` | [Assumption] |
+| Access | Anonymous: `/healthz` (liveness, no data), `/api/auth/login`, `/api/auth/logout`. Viewer: every GET, also `/api/health`. Admin: every GET and `POST /api/analysis` | [Confirmed] Omar, Dec 24 (D-079) |
 | Errors | 401 `unauthorized` (no or bad token), 403 `forbidden` (wrong role); login failure stays 401 `invalid_credentials` | New codes [Assumption], contract change |
 | Library | ASP.NET Core JWT bearer authentication | **General knowledge, Check** the package for .NET 10; needs a Guidelines §5 decision |
 

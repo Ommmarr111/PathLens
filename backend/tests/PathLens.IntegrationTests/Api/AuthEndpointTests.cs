@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -165,13 +167,36 @@ public class AuthEndpointTests(PathLensApiFactory factory) : IClassFixture<PathL
         Assert.Contains("path=/api", parts);
     }
 
-    [Fact]
-    public async Task Phase1Endpoint_NoToken_StillAnswers()
+    [Theory]
+    [InlineData("/api/health")]
+    [InlineData("/api/topology")]
+    [InlineData("/api/topology/health")]
+    [InlineData("/api/paths?from=checkout&to=database")]
+    [InlineData("/api/links/metrics")]
+    [InlineData("/api/trace-records")]
+    [InlineData("/api/trace-records/00000000000000000000000000000001")]
+    public async Task Phase1Endpoint_NoToken_Returns401Unauthorized(string path)
     {
-        // Phase 1 endpoints need no token until the UI sends one (FE-9, D-058).
-        var (status, _, _) = await GetAsync("/test/sample", token: null);
+        var (status, body, _) = await GetAsync(path, token: null);
 
-        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(HttpStatusCode.Unauthorized, status);
+        Assert.Equal("unauthorized", body.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public void EveryApiEndpoint_NeedsAToken_ExceptLoginAndLogout()
+    {
+        var api = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.StartsWith("api/", StringComparison.Ordinal))
+            .ToList();
+        string[] Routes(Func<RouteEndpoint, bool> which) =>
+            api.Where(which).Select(e => e.RoutePattern.RawText!).Distinct().Order(StringComparer.Ordinal).ToArray();
+
+        Assert.True(api.Count > 10);
+        Assert.Equal(["api/auth/login", "api/auth/logout"], Routes(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null));
+        Assert.Empty(Routes(e => e.Metadata.GetMetadata<IAuthorizeData>() is null));
+        Assert.Equal(["api/analysis"], Routes(e => e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => a.Roles == Roles.Admin)));
     }
 
     private static string BadToken(string kind)

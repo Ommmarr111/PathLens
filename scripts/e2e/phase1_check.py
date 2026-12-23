@@ -7,7 +7,7 @@ lab-backend-check.py has checked items 4, 5 and 6. Checks:
           the config file); the uptime probe gets 200 from checkout
   item 7  the UI is served, reaches the back-end through nginx, login accepts the admin user
           and rejects a wrong password;
-          the Phase 2 endpoints need a token and answer with one
+          every endpoint except login and logout needs a token (D-079)
   item 9  Grafana is up with the Prometheus data source and the links dashboard
 Prints PASS or FAIL for each check. Exit code 0 only if everything passes.
 """
@@ -90,9 +90,6 @@ check(http_status == 200, f"Phase 2: the HTTP uptime probe from client gets {htt
 for page in ("/", "/overview", "/topology", "/traces"):
     status, body = request(UI + page)
     check(status == 200 and '<div id="root"' in body, f"item 7: UI page {page} ({status})")
-status, body = request(UI + "/api/health")
-check(status == 200 and json.loads(body)["status"] == "ok", f"item 7: /api/health through the UI origin ({status})")
-
 login_request = lambda password: urllib.request.Request(
     UI + "/api/auth/login",
     json.dumps({"username": os.environ["AUTH_ADMIN_USERNAME"], "password": password}).encode(),
@@ -102,6 +99,9 @@ login = lambda password: request(login_request(password))
 status, body = login(os.environ["AUTH_ADMIN_PASSWORD"])
 token = json.loads(body).get("access_token") if status == 200 else ""
 check(status == 200 and json.loads(body)["token_type"] == "bearer", f"item 7: login accepts the admin user and returns a JWT ({status}, BE-14)")
+bearer = {"Authorization": f"Bearer {token}"}
+status, body = request(UI + "/api/health", headers=bearer)
+check(status == 200 and json.loads(body)["status"] == "ok", f"item 7: /api/health through the UI origin ({status})")
 status, _ = login(os.environ["AUTH_ADMIN_PASSWORD"] + "-wrong")
 check(status == 401, f"item 7: login rejects a wrong password ({status})")
 
@@ -109,10 +109,10 @@ status, body = request(UI + "/api/analysis", b"{}", {"Content-Type": "applicatio
 check(status == 401 and json.loads(body).get("code") == "unauthorized",
       f"Phase 2: POST /api/analysis needs an admin token ({status}, BE-17)")
 
-for path in ("/api/incidents", "/api/uptime", "/api/mttr", "/api/sla/reports", "/api/sla/reports/export"):
+for path in ("/api/health", "/api/topology", "/api/topology/health", "/api/paths", "/api/links/metrics", "/api/trace-records",
+             "/api/incidents", "/api/uptime", "/api/mttr", "/api/sla/reports", "/api/sla/reports/export"):
     status, _ = request(UI + path)
-    check(status == 401, f"Phase 2: GET {path} needs a token ({status})")
-bearer = {"Authorization": f"Bearer {token}"}
+    check(status == 401, f"Phase 2: GET {path} needs a token ({status}, D-079)")
 with urllib.request.urlopen(login_request(os.environ["AUTH_ADMIN_PASSWORD"]), timeout=30) as resp:
     cookie, *attributes = (resp.headers["Set-Cookie"] or "").split("; ")
 check(cookie.startswith("pathlens_token=") and "httponly" in [a.lower() for a in attributes],

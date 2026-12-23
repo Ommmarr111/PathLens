@@ -19,7 +19,7 @@ public class StrictInputTests(PathLensApiFactory factory) : IClassFixture<PathLe
     [InlineData("/api/links/metrics?link_ids=", "link_ids")]
     public async Task EmptyOrRepeatedQueryValue_Returns400ValidationFailed(string url, string parameter)
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateViewerClient();
         using var response = await client.GetAsync(url, TestContext.Current.CancellationToken);
         var body = await ReadAsync(response);
 

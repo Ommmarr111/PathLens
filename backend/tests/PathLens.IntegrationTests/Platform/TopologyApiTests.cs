@@ -20,7 +20,7 @@ public class TopologyApiTests(PlatformDatabaseFixture database)
                 // timeout and turned the expected 503 into a 504.
                 .UseSetting("Prometheus:BaseUrl", "http://127.0.0.1:1")
                 .UseSetting("Tempo:BaseUrl", "http://127.0.0.1:1"))
-            .CreateClient();
+            .CreateViewerClient();
     }
 
     private static async Task<JsonElement> JsonAsync(HttpResponseMessage response) =>

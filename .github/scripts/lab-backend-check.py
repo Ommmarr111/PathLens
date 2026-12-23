@@ -3,7 +3,7 @@
 Run after the whole Compose is up with --profile lab and client sends POST /checkout. Checks
 /api/health, /api/paths, /api/links/metrics, /api/topology/health and /api/trace-records against
 real lab data (Prometheus, Tempo, platform database). Prints every reply.
-Usage: python3 -I lab-backend-check.py   (BACKEND_URL, default http://localhost:8080)
+Usage: python3 -I lab-backend-check.py   (AUTH_VIEWER_USERNAME, AUTH_VIEWER_PASSWORD; BACKEND_URL, default http://localhost:8080)
 """
 import json
 import os
@@ -18,9 +18,23 @@ SHAPED = {"L2", "L3"}
 problems = []
 
 
+def login():
+    """A viewer's token (D-079). Waits until the back-end is up and has created its users."""
+    body = json.dumps({"username": os.environ["AUTH_VIEWER_USERNAME"], "password": os.environ["AUTH_VIEWER_PASSWORD"]}).encode()
+    for _ in range(90):
+        try:
+            request = urllib.request.Request(f"{BACKEND}/api/auth/login", data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(request, timeout=30) as resp:
+                return json.load(resp)["access_token"]
+        except OSError as err:  # refused, reset or an HTTP error
+            last = err
+        time.sleep(2)
+    sys.exit(f"No login on {BACKEND}: {last}")
+
+
 def get(path):
     try:
-        with urllib.request.urlopen(BACKEND + path, timeout=30) as resp:
+        with urllib.request.urlopen(urllib.request.Request(BACKEND + path, headers=AUTH), timeout=30) as resp:
             return resp.status, json.loads(resp.read().decode() or "null")
     except urllib.error.HTTPError as err:
         return err.code, json.loads(err.read().decode() or "null")
@@ -39,6 +53,8 @@ def check(ok, message):
     if not ok:
         problems.append(message)
 
+
+AUTH = {"Authorization": f"Bearer {login()}"}
 
 # Health: every source up. Waits, because Prometheus needs a few scrapes first.
 for _ in range(60):

@@ -32,6 +32,7 @@ jobs:
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
           done
+          sed -nE '/^AUTH_(ADMIN|VIEWER)_USERNAME=/p' .env.example | tr -d '\r' >> "$GITHUB_ENV"
 
       # Only for this run: headless Chrome takes the screenshots without logging in.
       - name: Grafana open to anonymous viewers (this run only)

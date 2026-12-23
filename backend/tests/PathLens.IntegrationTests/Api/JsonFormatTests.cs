@@ -8,7 +8,7 @@ public class JsonFormatTests(PathLensApiFactory factory) : IClassFixture<PathLen
     [Fact]
     public async Task Sample_Serialized_MatchesContractFormat()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateViewerClient();
 
         var json = await client.GetStringAsync("/test/sample", TestContext.Current.CancellationToken);
 

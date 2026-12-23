@@ -37,7 +37,7 @@ The first run downloads and builds the images, so it takes a while. Later runs a
 | What | Address | Notes |
 |---|---|---|
 | PathLens UI | http://localhost:4173 | Log in with `AUTH_ADMIN_USERNAME` / `AUTH_ADMIN_PASSWORD` (or the viewer pair) from `.env` |
-| Back-end health | http://localhost:8080/api/health | Shows `degraded` for the first 1 to 2 minutes, until Tempo is ready |
+| Back-end health | the status pills at the top of the UI (`GET /api/health`, needs a login) | Shows `degraded` for the first 1 to 2 minutes, until Tempo is ready |
 | Grafana | http://localhost:3000 | User `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env` |
 | Prometheus | http://localhost:9090 | Lab profile only |
 | Tempo | http://localhost:3200 | API only (the back-end and Grafana read traces from it) |

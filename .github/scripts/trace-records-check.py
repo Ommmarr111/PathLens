@@ -2,7 +2,7 @@
 trace-flow-check.py, which sent 5 checkout requests = 7 DB calls. server_ms comes from B, the demo
 database's JSON log (D-036), so it needs no Prometheus: records are measured, and outside_db_ms is
 client_ms - server_ms.
-Usage: python3 -I trace-records-check.py   (BACKEND_URL, default http://localhost:8080)
+Usage: python3 -I trace-records-check.py   (AUTH_VIEWER_USERNAME, AUTH_VIEWER_PASSWORD; BACKEND_URL, default http://localhost:8080)
 """
 import json
 import os
@@ -15,19 +15,26 @@ BACKEND = os.environ.get("BACKEND_URL", "http://localhost:8080")
 EXPECTED = 7
 
 
-def parse(text):
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        return text  # /healthz answers plain text
+def login():
+    """A viewer's token (D-079). Waits until the back-end is up and has created its users."""
+    body = json.dumps({"username": os.environ["AUTH_VIEWER_USERNAME"], "password": os.environ["AUTH_VIEWER_PASSWORD"]}).encode()
+    for _ in range(90):
+        try:
+            request = urllib.request.Request(f"{BACKEND}/api/auth/login", data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(request, timeout=30) as resp:
+                return json.load(resp)["access_token"]
+        except OSError as err:  # refused, reset or an HTTP error
+            last = err
+        time.sleep(2)
+    sys.exit(f"No login on {BACKEND}: {last}")
 
 
 def get(path):
     try:
-        with urllib.request.urlopen(BACKEND + path, timeout=30) as resp:
-            return resp.status, parse(resp.read().decode())
+        with urllib.request.urlopen(urllib.request.Request(BACKEND + path, headers=AUTH), timeout=30) as resp:
+            return resp.status, json.load(resp)
     except urllib.error.HTTPError as err:
-        return err.code, parse(err.read().decode())
+        return err.code, json.load(err)
 
 
 def show(name, status, body):
@@ -35,16 +42,7 @@ def show(name, status, body):
     print(json.dumps(body, indent=2))
 
 
-for _ in range(90):
-    try:
-        if get("/healthz")[0] == 200:
-            break
-    except (urllib.error.URLError, ConnectionError):
-        pass
-    time.sleep(2)
-else:
-    sys.exit("The back-end did not start.")
-
+AUTH = {"Authorization": f"Bearer {login()}"}
 status, health = get("/api/health")
 show("GET /api/health", status, health)
 problems = []

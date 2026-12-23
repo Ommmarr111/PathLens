@@ -115,7 +115,7 @@ Run in this order when George says the lab is up. Expected result in brackets.
 1. `git switch main && git pull`; `docker compose --profile lab up -d --build`
    [all services up, `lab-firewall` exited 0; no `-nolab` service running].
 2. `docker compose ps` [R1, R2, R3, client, checkout, checkout-app, database, database-app, dns, prometheus, plus the platform].
-3. `http://localhost:8080/api/health` (or `BACKEND_PORT`) [`status: ok`: platform_db, prometheus, tempo
+3. `GET /api/health`: sign in to the UI (`http://localhost:4173`) and read the status pills at the top; without a login it answers 401 (D-079) [`status: ok`: platform_db, prometheus, tempo
    all `ok`; `server_time_source` `ok`].
 4. **V1, V5:** in Prometheus (`http://localhost:9090`) run
    `node_network_transmit_bytes_total{node="R1",device="eth0"}` and `node_qdisc_drops_total`

@@ -5,7 +5,7 @@ then delays every packet that R1 sends on L3 (eth1, towards R3 and the database)
 netem, reads 20 s again, and puts L3's tbf shaping back (apply-tbf.sh). Each DB call is one round trip
 through R1 eth1, so the median outside_db_ms must rise by most of DELAY_MS while the median server_ms
 (time inside PostgreSQL, from its log, B) stays within SERVER_TOLERANCE_MS.
-Usage: python3 -I netem-outside-db-check.py   (BACKEND_URL, default http://localhost:8080)
+Usage: python3 -I netem-outside-db-check.py   (AUTH_VIEWER_USERNAME, AUTH_VIEWER_PASSWORD; BACKEND_URL, default http://localhost:8080)
 """
 import json
 import os
@@ -24,13 +24,28 @@ SERVER_TOLERANCE_MS = 0.5
 WINDOW_S = 20
 
 
+def login():
+    """A viewer's token (D-079). Waits until the back-end is up and has created its users."""
+    body = json.dumps({"username": os.environ["AUTH_VIEWER_USERNAME"], "password": os.environ["AUTH_VIEWER_PASSWORD"]}).encode()
+    for _ in range(90):
+        try:
+            request = urllib.request.Request(f"{BACKEND}/api/auth/login", data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(request, timeout=30) as resp:
+                return json.load(resp)["access_token"]
+        except OSError as err:  # refused, reset or an HTTP error
+            last = err
+        time.sleep(2)
+    sys.exit(f"No login on {BACKEND}: {last}")
+
+
 def iso(t):
     return t.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 def records(start, end):
     query = urllib.parse.urlencode({"start": iso(start), "end": iso(end), "limit": 100})
-    with urllib.request.urlopen(f"{BACKEND}/api/trace-records?{query}", timeout=60) as resp:
+    with urllib.request.urlopen(
+            urllib.request.Request(f"{BACKEND}/api/trace-records?{query}", headers=AUTH), timeout=60) as resp:
         body = json.loads(resp.read().decode())
     return [r for r in body["records"] if r["server_ms_status"] == "measured"], len(body["records"])
 
@@ -45,6 +60,9 @@ def medians(name, start, end):
               statistics.median(r["outside_db_ms"] for r in measured))
     print(f"{name}: median client_ms {result[0]:.3f}, server_ms {result[1]:.3f}, outside_db_ms {result[2]:.3f}")
     return result
+
+
+AUTH = {"Authorization": f"Bearer {login()}"}
 
 
 def r1(*command):
