@@ -17,7 +17,9 @@ info:
       (Prometheus for metrics and topology health, Tempo for trace records, platform database for topology and paths).
       If a secondary source fails, the endpoint returns 200 with `null` values.
     - Edge cases: Technical Baseline §5.
-    - Authentication (Phase 2): every operation needs a bearer token (JWT) except `getHealth` and `login`.
+    - Authentication (Phase 2): every operation needs a token (JWT) except `getHealth`, `login` and `logout`.
+      The UI sends it in the HttpOnly cookie `pathlens_token` that `login` sets; other clients send
+      `Authorization: Bearer <access_token>`. If both are sent, the header counts.
       Role `viewer` may call every GET; role `admin` may also call `runAnalysis`.
       No or bad token → 401 `unauthorized`; wrong role → 403 `forbidden`.
     - Evidence bundles and analysis results are defined by `/contracts/ai/evidence-bundle.schema.json` and
@@ -30,6 +32,7 @@ servers:
   - url: /
 security:
   - bearerAuth: []
+  - cookieAuth: []
 tags:
   - name: health
   - name: topology
@@ -328,7 +331,9 @@ paths:
       description: |
         Phase 2: users are stored in the platform database (created at start-up from environment variables).
         The response shape is unchanged from v1.0; `token_type` is `bearer`.
-        Send the token as `Authorization: Bearer <access_token>` on every other operation.
+        The same token is also set as the cookie `pathlens_token` (HttpOnly, SameSite=Strict, Path=/api, for
+        `expires_in_s` seconds, Secure on https). A browser sends it by itself, so the UI does not keep the token.
+        Other clients send it as `Authorization: Bearer <access_token>` on every other operation.
       requestBody:
         required: true
         content:
@@ -337,12 +342,35 @@ paths:
       responses:
         '200':
           description: Logged in
+          headers:
+            Set-Cookie:
+              description: The token for the browser
+              schema: { type: string }
+              example: pathlens_token=eyJhbGciOi; max-age=28800; path=/api; samesite=strict; httponly
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LoginResponse' }
               example: { access_token: 'eyJhbGciOi…', token_type: bearer, expires_in_s: 28800, user: { username: demo, role: admin } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      security: []
+      summary: Delete the token cookie
+      description: |
+        JavaScript cannot delete the HttpOnly cookie that `login` sets, so the UI calls this. Needs no token.
+        The token itself stays valid until it expires (there is no revocation).
+      responses:
+        '204':
+          description: Logged out
+          headers:
+            Set-Cookie:
+              description: The token cookie, empty and expired
+              schema: { type: string }
+              example: pathlens_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/api; samesite=strict; httponly
 
   # ---------------- Phase 2 operations (v1.1)
   /api/incidents:
@@ -591,6 +619,10 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: pathlens_token
   parameters:
     From:
       name: from

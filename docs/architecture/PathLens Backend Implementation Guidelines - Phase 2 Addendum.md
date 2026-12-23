@@ -118,12 +118,13 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 - An AI answer that fails the checks is **not** an error: 200 with `valid: false` (P2 Baseline §5 case 23).
 
 ### 6.4 Authentication (replaces v1.1 §6.7 "Login stub")
-- Every route needs a token except `/healthz`, `/api/health`, `/api/auth/login`.
+- Every route needs a token except `/healthz`, `/api/health`, `/api/auth/login`, `/api/auth/logout`.
 - Roles from the token: viewer = GET; admin = GET + `POST /api/analysis` (P2 Baseline §4.8).
 - 401 and 403 bodies are ProblemDetails with the codes above, not the framework default. **Check** how to customise the challenge and forbidden responses.
 - Users are created at start-up from `Auth:InitialAdmin:*` and `Auth:InitialViewer:*` only when `app_user` is empty.
 - Never log passwords, tokens or the signing key.
-- CORS stays as v1.1; the UI sends the token in the `Authorization` header (no cookies) [Assumption].
+- The UI uses the HttpOnly cookie `pathlens_token` (D-078); scripts use the `Authorization` header, which wins if both are sent.
+- CORS stays as v1.1, without credentials: the UI calls `/api` on its own origin (nginx, or the Vite proxy).
 
 ---
 

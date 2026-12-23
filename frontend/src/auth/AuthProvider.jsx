@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { logout as deleteTokenCookie } from '../api/client.generated.js'
 import { AuthContext, clearSession, loadSession, saveSession, SESSION_EXPIRED } from './auth.js'
 import { onOtherTabChange } from './sessionCookie.js'
 
@@ -41,6 +42,9 @@ export default function AuthProvider({ children }) {
         clearSession()
         setExpired(false)
         setSession(null)
+        // Only the back-end can delete its HttpOnly cookie. If it does not answer, the cookie stays
+        // until the token ends, but this page is signed out. A demo sign-in has no such cookie.
+        if (!session?.demo) deleteTokenCookie({ live: true }).catch(() => {})
       },
     }),
     [session, expired],

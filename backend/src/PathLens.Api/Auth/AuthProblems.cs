@@ -7,6 +7,7 @@ namespace PathLens.Api.Auth;
 /// <summary>
 /// The 401 and 403 of the JWT check as ProblemDetails with the contract codes <c>unauthorized</c> and
 /// <c>forbidden</c>, instead of the framework's empty responses (Guidelines Phase 2 Addendum §6.4).
+/// Also where the token is read from: the header, or <see cref="TokenCookie"/>.
 /// </summary>
 public static class AuthProblems
 {
@@ -14,6 +15,7 @@ public static class AuthProblems
     {
         options.Events = new JwtBearerEvents
         {
+            OnMessageReceived = TokenCookie.ReadAsync,
             OnChallenge = async context =>
             {
                 context.HandleResponse();

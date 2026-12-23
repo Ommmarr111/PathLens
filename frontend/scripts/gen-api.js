@@ -58,7 +58,8 @@ function operationCode(path, method, op) {
   }
   if (body) doc.push(`@param {object} body ${refName(body) ?? 'request body'}`)
   doc.push(`@param {{ signal?: AbortSignal }} [options]`)
-  doc.push(fileType ? `@returns {Promise<string>} ${fileType}` : `@returns {Promise<object>} ${refName(ok) ?? 'response body'}`)
+  if (!op.responses['200']) doc.push('@returns {Promise<void>}')
+  else doc.push(fileType ? `@returns {Promise<string>} ${fileType}` : `@returns {Promise<object>} ${refName(ok) ?? 'response body'}`)
 
   const args = [params.length ? (anyRequired ? 'params' : 'params = {}') : null, body ? 'body' : null, 'options']
     .filter(Boolean)

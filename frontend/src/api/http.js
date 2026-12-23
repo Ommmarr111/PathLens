@@ -21,7 +21,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(method, pathTemplate, { path = {}, query = {}, body, accept } = {}, { signal } = {}) {
+export async function request(method, pathTemplate, { path = {}, query = {}, body, accept } = {}, { signal, live = false } = {}) {
   const url = pathTemplate.replace(/\{(\w+)\}/g, (_, name) => {
     if (path[name] === undefined || path[name] === null) throw new Error(`Missing path parameter "${name}"`)
     return encodeURIComponent(path[name])
@@ -36,12 +36,11 @@ export async function request(method, pathTemplate, { path = {}, query = {}, bod
   }
   const queryString = search.toString()
 
-  // The JSON Web Token from login (FE-9). A real token is plain ASCII; the contract's example token
-  // (served by the Prism mock) has a "…", which a browser refuses to put in a header.
-  const demo = isDemo()
-  const token = demo ? null : loadSession()?.access_token.replace(/[^\x21-\x7e]/g, '')
+  // No token here: the browser sends the back-end's HttpOnly cookie by itself (D-078).
+  // `live` goes to the back-end even in demo mode.
+  const demo = !live && isDemo()
+  const session = demo ? null : loadSession()
   const headers = {}
-  if (token) headers.Authorization = `Bearer ${token}`
   if (accept) headers.Accept = `${accept}, application/problem+json`
 
   try {
@@ -57,9 +56,9 @@ export async function request(method, pathTemplate, { path = {}, query = {}, bod
     return response.data
   } catch (error) {
     const apiError = toApiError(error)
-    // The back-end no longer accepts this token (expired, or signed with an old key): sign out.
+    // The back-end no longer accepts the token (expired, or signed with an old key): sign out.
     // A failed login is also a 401, but with `invalid_credentials`.
-    if (token && apiError.status === 401 && apiError.problem?.code !== 'invalid_credentials') expireSession(token)
+    if (session && apiError.status === 401 && apiError.problem?.code !== 'invalid_credentials') expireSession(session)
     throw apiError
   }
 }
