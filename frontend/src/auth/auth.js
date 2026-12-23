@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import { DEMO_TOKEN } from '../demo/demo.js'
 import { deleteSessionCookie, readSessionCookie, writeSessionCookie } from './sessionCookie.js'
 
 /* The signed-in session: { user, isAdmin, expired, signIn, logout }. `user` is LoginResponse.user in
@@ -15,13 +16,19 @@ localStorage.removeItem('pathlens.session') // where the token was kept before t
 
 export function loadSession() {
   const session = readSessionCookie()
-  if (!session?.user?.username || session.token_type !== 'bearer' || !session.access_token) return null
+  // A session with the token inside is from before D-078: the back-end has no cookie for it.
+  if (!session?.user?.username || session.access_token) return null
   return session.expiresAt > Date.now() ? session : null
 }
 
-// `loginResponse` is a LoginResponse: { access_token, token_type, expires_in_s, user }. Returns the stored session.
+// `loginResponse` is a LoginResponse: { access_token, token_type, expires_in_s, user }. The token is
+// not stored: the browser already has it in the back-end's HttpOnly cookie. Returns the stored session.
 export function saveSession(loginResponse) {
-  const session = { ...loginResponse, expiresAt: Date.now() + loginResponse.expires_in_s * 1000 }
+  const session = {
+    user: loginResponse.user,
+    expiresAt: Date.now() + loginResponse.expires_in_s * 1000,
+    demo: loginResponse.access_token === DEMO_TOKEN,
+  }
   writeSessionCookie(session, loginResponse.expires_in_s)
   return session
 }
@@ -29,11 +36,11 @@ export function saveSession(loginResponse) {
 export const clearSession = deleteSessionCookie
 
 // Called by api/http.js when the back-end refuses a token. Ignored if the user has signed in again
-// since that request was sent. AuthProvider listens for the event.
+// since that request was sent with `session`. AuthProvider listens for the event.
 export const SESSION_EXPIRED = 'pathlens:session-expired'
-export function expireSession(token) {
+export function expireSession(session) {
   const current = loadSession()
-  if (current && current.access_token !== token) return
+  if (current && current.expiresAt !== session.expiresAt) return
   clearSession()
   window.dispatchEvent(new Event(SESSION_EXPIRED))
 }

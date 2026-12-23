@@ -26,7 +26,7 @@ public class AuthEndpointTests(PathLensApiFactory factory) : IClassFixture<PathL
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal("bearer", body.GetProperty("token_type").GetString());
-        Assert.Equal(3600, body.GetProperty("expires_in_s").GetInt32());
+        Assert.Equal(28800, body.GetProperty("expires_in_s").GetInt32());
         Assert.Equal(3, body.GetProperty("access_token").GetString()!.Split('.').Length);
         Assert.Equal(PathLensApiFactory.AdminUsername, body.GetProperty("user").GetProperty("username").GetString());
         Assert.Equal("admin", body.GetProperty("user").GetProperty("role").GetString());
@@ -110,6 +110,62 @@ public class AuthEndpointTests(PathLensApiFactory factory) : IClassFixture<PathL
     }
 
     [Fact]
+    public async Task Login_SetsHttpOnlyCookie_ThatIsEnoughForAProtectedEndpoint()
+    {
+        using var login = await PostLoginAsync(PathLensApiFactory.AdminUsername, PathLensApiFactory.AdminPassword);
+
+        var parts = login.Headers.GetValues("Set-Cookie").Single().Split("; ");
+        Assert.StartsWith("pathlens_token=", parts[0]);
+        Assert.Equal(["httponly", "max-age=28800", "path=/api", "samesite=strict"], parts[1..].Order());
+
+        var (status, body, _) = await GetAsync("/test/auth/admin", token: null, cookie: parts[0]);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(PathLensApiFactory.AdminUsername, body.GetProperty("user").GetString());
+    }
+
+    [Fact]
+    public async Task Login_WrongPassword_SetsNoCookie()
+    {
+        using var login = await PostLoginAsync(PathLensApiFactory.AdminUsername, "wrong");
+
+        Assert.False(login.Headers.Contains("Set-Cookie"));
+    }
+
+    [Theory]
+    [InlineData("expired")]
+    [InlineData("garbage")]
+    public async Task ProtectedEndpoint_BadCookie_Returns401Unauthorized(string kind)
+    {
+        var (status, body, _) = await GetAsync("/test/auth/any-role", token: null, cookie: $"pathlens_token={BadToken(kind)}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, status);
+        Assert.Equal("unauthorized", body.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task ProtectedEndpoint_BadHeaderAndGoodCookie_HeaderWins()
+    {
+        var cookie = $"pathlens_token={await TokenAsync(PathLensApiFactory.AdminUsername, PathLensApiFactory.AdminPassword)}";
+
+        var (status, _, _) = await GetAsync("/test/auth/any-role", BadToken("garbage"), cookie);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, status);
+    }
+
+    [Fact]
+    public async Task Logout_WithoutToken_Returns204AndDeletesTheCookie()
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.PostAsync("/api/auth/logout", content: null, Ct);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var parts = response.Headers.GetValues("Set-Cookie").Single().Split("; ");
+        Assert.Equal("pathlens_token=", parts[0]);
+        Assert.Contains("expires=Thu, 01 Jan 1970 00:00:00 GMT", parts);
+        Assert.Contains("path=/api", parts);
+    }
+
+    [Fact]
     public async Task Phase1Endpoint_NoToken_StillAnswers()
     {
         // Phase 1 endpoints need no token until the UI sends one (FE-9, D-058).
@@ -148,22 +204,32 @@ public class AuthEndpointTests(PathLensApiFactory factory) : IClassFixture<PathL
 
     private async Task<(HttpStatusCode Status, JsonElement Body)> LoginAsync(string username, string password)
     {
-        // The initial users are created by a background service at start-up: make sure it ran.
-        await factory.Services.CreateScope().ServiceProvider.GetRequiredService<UserSeeder>().SeedIfEmptyAsync(Ct);
-
-        using var client = factory.CreateClient();
-        using var response = await client.PostAsJsonAsync("/api/auth/login", new { username, password }, Ct);
+        using var response = await PostLoginAsync(username, password);
         var text = await response.Content.ReadAsStringAsync(Ct);
         return (response.StatusCode, JsonDocument.Parse(text).RootElement.Clone());
     }
 
-    private async Task<(HttpStatusCode Status, JsonElement Body, HttpResponseMessage Response)> GetAsync(string path, string? token)
+    private async Task<HttpResponseMessage> PostLoginAsync(string username, string password)
+    {
+        // The initial users are created by a background service at start-up: make sure it ran.
+        await factory.Services.CreateScope().ServiceProvider.GetRequiredService<UserSeeder>().SeedIfEmptyAsync(Ct);
+
+        using var client = factory.CreateClient();
+        return await client.PostAsJsonAsync("/api/auth/login", new { username, password }, Ct);
+    }
+
+    private async Task<(HttpStatusCode Status, JsonElement Body, HttpResponseMessage Response)> GetAsync(string path, string? token, string? cookie = null)
     {
         using var client = factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         if (token is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        if (cookie is not null)
+        {
+            request.Headers.Add("Cookie", cookie);
         }
 
         var response = await client.SendAsync(request, Ct);

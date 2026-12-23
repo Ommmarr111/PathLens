@@ -10,7 +10,7 @@ const KEY = 'pathlens.demo'
 // The token of a demo sign-in. The back-end does not know it, so it always means demo mode.
 export const DEMO_TOKEN = 'demo-token'
 
-const isDemoSession = () => readSessionCookie()?.access_token === DEMO_TOKEN
+const isDemoSession = () => readSessionCookie()?.demo === true
 
 if (new URLSearchParams(window.location.search).get('demo') === '1') sessionStorage.setItem(KEY, '1')
 

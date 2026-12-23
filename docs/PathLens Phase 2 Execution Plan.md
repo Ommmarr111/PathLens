@@ -253,4 +253,4 @@ New for Phase 2 [Assumption]:
 |11|`quiet_before_s` vs baseline length: decided, 420 s (D-069)|
 |12|HTTP uptime probe in the 1 s scrape set|
 |13|Rule-engine weights and thresholds (Technical Baseline §4.5)|
-|14|JWT lifetime and the JWT package for .NET 10|
+|14|JWT lifetime (decided: 8 hours, D-077) and the JWT package for .NET 10|
