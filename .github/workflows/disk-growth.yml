@@ -1,0 +1,42 @@
+# NW-8b (D-043): disk growth per day of the lab and platform under the demo load, against the 7-day
+# Prometheus retention. A measurement, not a gate: it runs when its own files change, or by hand.
+name: Disk growth (NW-8b)
+
+on:
+  push:
+    branches: [omar]
+    paths:
+      - .github/scripts/disk-growth.sh
+      - .github/workflows/disk-growth.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  growth:
+    name: Disk growth per day under the demo load
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      COMPOSE: docker compose --env-file .env.example --profile lab
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Passwords for this run only
+        run: |
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
+
+      - name: Start everything and check it (e2e.sh --quick)
+        run: bash scripts/e2e/e2e.sh --quick
+
+      - name: Measure for 20 minutes
+        run: bash .github/scripts/disk-growth.sh
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v

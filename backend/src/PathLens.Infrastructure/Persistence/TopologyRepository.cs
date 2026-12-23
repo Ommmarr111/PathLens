@@ -63,6 +63,28 @@ public sealed class TopologyRepository(PlatformDbContext db) : ITopologyReposito
                 .ToDictionaryAsync(a => a.Alias1, a => a.NodeId, StringComparer.Ordinal, cancellationToken);
         });
 
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetAliasesAsync(
+        IReadOnlyCollection<string> nodeIds, CancellationToken cancellationToken) =>
+        PlatformDb.CallAsync<IReadOnlyDictionary<string, IReadOnlyList<string>>>(async () =>
+        {
+            if (nodeIds.Count == 0)
+            {
+                return new Dictionary<string, IReadOnlyList<string>>();
+            }
+
+            var ids = nodeIds.Distinct(StringComparer.Ordinal).ToList();
+            var rows = await db.Alias.AsNoTracking()
+                .Where(a => ids.Contains(a.NodeId))
+                .Select(a => new { a.NodeId, a.Alias1 })
+                .ToListAsync(cancellationToken);
+            return rows
+                .GroupBy(r => r.NodeId, StringComparer.Ordinal)
+                .ToDictionary(
+                    g => g.Key,
+                    g => (IReadOnlyList<string>)g.Select(r => r.Alias1).Order(StringComparer.Ordinal).ToList(),
+                    StringComparer.Ordinal);
+        });
+
     private static DomainNode ToDomain(Scaffolded.Node node) => new(
         node.Id,
         node.Type == "router" ? NodeType.Router : NodeType.Host,

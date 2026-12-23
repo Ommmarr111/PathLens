@@ -1,0 +1,76 @@
+# BE-9 calibration (P2 Technical Baseline §4.2): the HTTP uptime probe on the lab under the normal 5 req/s load
+# with no fault, then the weaker faults through the same window. The numbers behind Detection:SlowMs and
+# Detection:ErrorsPct (D-070). A measurement, not a gate: by hand only,
+# because it takes over an hour. Repeat it when the lab changes (CPU limits, load, probe).
+name: Detection calibration (BE-9)
+
+on:
+  workflow_dispatch:
+    inputs:
+      quiet_minutes:
+        description: Minutes without a fault
+        default: "30"
+      scenarios:
+        description: Scenario IDs, separated by spaces
+        default: f1-loss-l2 f1-loss-l3 f3-congestion-l2 f3-congestion-l3 f6-db-overload
+
+permissions:
+  contents: read
+
+jobs:
+  calibration:
+    name: Uptime probe without and with faults
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      COMPOSE: docker compose --env-file .env.example --profile lab
+      QUIET_MINUTES: ${{ inputs.quiet_minutes || '30' }}
+      SCENARIOS: ${{ inputs.scenarios || 'f1-loss-l2 f1-loss-l3 f3-congestion-l2 f3-congestion-l3 f6-db-overload' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install what the runner needs (scripts/README.md)
+        run: pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4
+
+      - name: Passwords for this run only
+        run: |
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
+
+      - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
+
+      - name: Start everything (lab, platform, demo load)
+        run: $COMPOSE up -d --build
+
+      - name: Quiet period (after 3 minutes of warm-up)
+        run: |
+          sleep 180
+          echo "QUIET_START=$(date +%s)" >> "$GITHUB_ENV"
+          sleep $((QUIET_MINUTES * 60))
+          echo "QUIET_END=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: The probe without a fault
+        run: python3 -I .github/scripts/detection-calibration.py "$QUIET_START" "$QUIET_END"
+
+      - name: Inject the scenarios
+        run: python3 scripts/faults/fault_runner.py --log "$RUNNER_TEMP/fault_log.json" $SCENARIOS
+
+      - name: The probe without and with faults
+        if: always()
+        run: |
+          sleep 35
+          python3 -I .github/scripts/detection-calibration.py "$QUIET_START" "$QUIET_END" "$RUNNER_TEMP/fault_log.json"
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v

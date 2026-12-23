@@ -41,6 +41,9 @@ public class EstimatedServerTimeSourceTests
         public Task<IReadOnlyDictionary<string, string>> ResolveAliasesAsync(IReadOnlyCollection<string> aliases, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetAliasesAsync(
+            IReadOnlyCollection<string> nodeIds, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<PathHop>> FindPathAsync(string fromNode, string toNode, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<PathHop>>(fromNode == "checkout" && toNode == "database"
                 ?

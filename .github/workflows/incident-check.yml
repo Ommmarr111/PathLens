@@ -1,0 +1,98 @@
+# BE-12 "Done when": on the real lab, each injected fault opens one incident and it closes after the undo.
+# Faults come from the fault runner (NW-13), then incident-check.py compares its log with GET /api/incidents.
+# Runs when the detector or these files change, or by hand with other scenarios (about 9 minutes per scenario).
+name: Incident check (BE-12)
+
+on:
+  push:
+    branches: [omar]
+    paths:
+      - backend/src/PathLens.Domain/Incidents/**
+      - backend/src/PathLens.Application/Incidents/**
+      - backend/src/PathLens.Application/Options/DetectionOptions.cs
+      - backend/src/PathLens.Domain/Engine/**
+      - backend/config/rules.json
+      - .github/scripts/incident-check.py
+      - .github/workflows/incident-check.yml
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Scenario IDs, separated by spaces, or "all" (4 jobs, about 45 minutes)
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  incidents:
+    name: One incident per fault (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # On push: one slow fault and one that cuts the service off. By hand: the chosen ones, or all 14.
+        include: ${{ fromJSON((github.event_name == 'push' && '[{"group":"delay, down","scenarios":"f2-delay-l3 f4-down-l2"}]') || (inputs.scenarios != 'all' && format('[{{"group":"chosen","scenarios":{0}}}]', toJSON(inputs.scenarios))) || '[{"group":"loss, delay","scenarios":"f1-loss-l2 f1-loss-l3 f2-delay-l2 f2-delay-l3"},{"group":"congestion, microburst","scenarios":"f3-congestion-l2 f3-congestion-l3 f8-microburst-l2 f8-microburst-l3"},{"group":"down, DNS stop","scenarios":"f4-down-l2 f4-down-l3 f5-dns-stop"},{"group":"DNS delay, CPU, database","scenarios":"f5-dns-delay f6-db-overload f7-cpu-checkout"}]') }}
+    env:
+      COMPOSE: docker compose --env-file .env.example --profile lab
+      SCENARIOS: ${{ matrix.scenarios }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install what the runner needs (scripts/README.md)
+        run: pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4
+
+      - name: Passwords for this run only
+        run: |
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
+
+      - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
+
+      - name: Start everything (lab, platform, demo load)
+        run: $COMPOSE up -d --build
+
+      - name: Inject the scenarios
+        run: python3 scripts/faults/fault_runner.py --log "$RUNNER_TEMP/fault-log/fault_log.json" $SCENARIOS
+
+      - name: One incident per fault, closed after the undo
+        if: always()
+        run: |
+          sleep 90
+          AUTH_VIEWER_USERNAME="$(sed -n 's/^AUTH_VIEWER_USERNAME=//p' .env.example)" \
+            python3 -I .github/scripts/incident-check.py "$RUNNER_TEMP/fault-log/fault_log.json" "$RUNNER_TEMP/fault-log"
+
+      # Real bundles and results of known faults: input for the rule engine's calibration (BE-18).
+      - name: ai_contracts.py accepts every bundle and result
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/fault-log"
+          for bundle in *.bundle.json; do
+            python3 "$GITHUB_WORKSPACE/scripts/ai_contracts.py" bundle "$bundle"
+            python3 "$GITHUB_WORKSPACE/scripts/ai_contracts.py" result "${bundle%.bundle.json}.result.json" "$bundle"
+          done
+
+      - name: Keep the fault log, the bundles and the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: incidents-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/fault-log
+
+      - name: What the detector logged
+        if: always()
+        run: $COMPOSE logs --no-color backend | grep -E "Incident|Evidence bundle|Analys|Cycle failed" | tail -60 || true
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v

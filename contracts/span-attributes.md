@@ -2,7 +2,7 @@
 
 What the checkout app sends to Tempo, and what the PathLens back-end reads from it (Guidelines §9.3, §14). The back-end takes the attribute names from configuration (`Tempo:Attributes:*`), not from code.
 
-**Status:** written from the checkout code and confirmed on real checkout traces in Tempo 2.10.1 (V10, CI job "Trace flow", Dec 3). On the lab, recheck that `server.address` is `10.0.6.10`.
+**Status:** written from the checkout code and confirmed on real checkout traces in Tempo 2.10.1 (V10, CI job "Trace flow", Dec 3). On the lab `server.address` was `10.0.6.10` until NW-11 (Dec 22) and is `database` since then (D-064); both are aliases of the node `database`.
 
 ## Resource
 
@@ -29,7 +29,7 @@ One span per SQL statement. `GET /products` makes one, `POST /checkout` makes tw
 | `db.namespace` | `checkout` | Database name | None |
 | `db.operation.name` | `SELECT`, `INSERT` | First keyword of the statement | None |
 | `db.query.text` | `SELECT p.id, … FROM products …` | The statement, without the trace comment and without parameter values | None |
-| `server.address` | `10.0.6.10` | Database host from the connection string | Peer (`to`), resolved through the alias table to `database` |
+| `server.address` | `database` | Database host from the connection string | Peer (`to`), resolved through the alias table to `database` |
 | `server.port` | `5432` | Database port | None |
 | `error.type` | `Npgsql.PostgresException` | Only when the statement failed | None |
 

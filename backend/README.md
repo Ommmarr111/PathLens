@@ -53,9 +53,12 @@ All keys and defaults are in Guidelines §10. Defaults live in the option classe
 | `Prometheus:BaseUrl` | yes | `Prometheus__BaseUrl` |
 | `Tempo:BaseUrl` | yes | `Tempo__BaseUrl` |
 | `Cors:AllowedOrigins` | no (none allowed if empty) | `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`, … |
-| `Auth:Stub:Username` / `Password` / `Role` | no (every login is rejected until set; never put them in the repo) | `Auth__Stub__Username`, `Auth__Stub__Password`, `Auth__Stub__Role` (`admin` or `viewer`, default `admin`) |
+| `Auth:Jwt:SigningKey` | yes (at least 32 bytes; never put it in the repo) | `Auth__Jwt__SigningKey` |
+| `Auth:Jwt:Issuer` / `Audience` / `LifetimeMinutes` | no (`pathlens` / `pathlens` / `60`) | `Auth__Jwt__Issuer`, … |
+| `Auth:InitialAdmin:Username` / `Password` | yes (created only when `app_user` is empty) | `Auth__InitialAdmin__Username`, `Auth__InitialAdmin__Password` |
+| `Auth:InitialViewer:Username` / `Password` | yes (same) | `Auth__InitialViewer__Username`, `Auth__InitialViewer__Password` |
 
-`Properties/launchSettings.json` sets local placeholder values for the three required keys so the API starts from Visual Studio.
+`Properties/launchSettings.json` sets local placeholder values for the required keys so the API starts from Visual Studio.
 
 ## Metric catalogue
 

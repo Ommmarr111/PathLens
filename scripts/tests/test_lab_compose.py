@@ -12,6 +12,8 @@ TOPOLOGY = yaml.safe_load((ROOT / "lab" / "topology.yaml").read_text())
 SERVICES = COMPOSE["services"]
 NOLAB = yaml.safe_load((ROOT / "ops" / "tracing" / "compose.checkout.yaml").read_text())["services"]
 PROMETHEUS = yaml.safe_load((ROOT / "lab" / "prometheus.yml").read_text())
+BLACKBOX = yaml.safe_load((ROOT / "lab" / "blackbox.yml").read_text())
+DNSMASQ = (ROOT / "lab" / "dnsmasq.conf").read_text()
 
 
 def tbf_rates(node):
@@ -95,9 +97,27 @@ class LabCompose(unittest.TestCase):
             self.assertIn(SERVICES[app]["container_name"], aliases[node], app)
             self.assertEqual(SERVICES[app]["depends_on"][node]["condition"], "service_healthy", app)
 
-    def test_checkout_reaches_the_database_by_its_lab_ip(self):
-        connection = SERVICES["checkout-app"]["environment"]["ConnectionStrings__Demo"]
-        self.assertIn("Host=10.0.6.10;", connection)
+    def test_checkout_resolves_the_database_through_the_dns_node(self):
+        # NW-11 (D-064): by name, asked from the node dns, and never known to Docker's own resolver.
+        ips = {n["id"]: n["interfaces"][0]["ip"] for n in TOPOLOGY["nodes"]}
+        self.assertIn("Host=database;", SERVICES["checkout-app"]["environment"]["ConnectionStrings__Demo"])
+        self.assertEqual(SERVICES["checkout"]["dns"], [ips["dns"]])
+        self.assertEqual(SERVICES["dnsmasq"]["network_mode"], "service:dns")
+        self.assertIn(SERVICES["dnsmasq"]["container_name"], next(n for n in TOPOLOGY["nodes"] if n["id"] == "dns")["aliases"])
+        self.assertFalse(set(SERVICES["checkout"]["networks"]) & set(SERVICES["database"]["networks"]))
+        records = [line.split("=")[1] for line in DNSMASQ.splitlines() if line.startswith("host-record=")]
+        self.assertEqual(sorted(records), sorted(f"{n},{ips[n]}" for n in ("checkout", "database")))
+
+    def test_only_the_two_apps_have_a_cpu_limit(self):
+        # NW-12 (D-065): Faults 6 and 7 must slow their target, not the rest of the host.
+        limits = {name: s["cpus"] for name, s in SERVICES.items() if "cpus" in s}
+        self.assertEqual(limits, {"checkout-app": 0.5, "database-app": 0.5})
+
+    def test_dns_probe_asks_the_dns_node_for_the_database(self):
+        job = next(j for j in PROMETHEUS["scrape_configs"] if j["job_name"] == "dns_lookup")
+        self.assertEqual(job["static_configs"][0], {"targets": ["10.0.4.10:53"], "labels": {"src": "R1", "dst": "dns"}})
+        module = BLACKBOX["modules"][job["params"]["module"][0]]
+        self.assertEqual(module["dns"]["query_name"], "database")
 
     def test_lab_database_has_the_same_server_settings_as_database_nolab(self):
         self.assertEqual(SERVICES["database-app"]["command"], NOLAB["database-nolab"]["command"])
@@ -130,6 +150,20 @@ class LabCompose(unittest.TestCase):
         target = jobs["postgres-exporter"]["static_configs"][0]
         self.assertEqual(target["targets"], ["pathlens-r3:9187"])
         self.assertEqual(target["labels"], {"node": "database"})
+
+    def test_uptime_probe_runs_from_client_through_the_lab(self):
+        # NW-10 (D-063): the probe leaves from client's namespace and targets checkout's lab IP,
+        # never its management address, so uptime covers the lab links.
+        self.assertEqual(SERVICES["blackbox-client"]["network_mode"], "service:client")
+        self.assertIn("management", SERVICES["client"]["networks"])
+        job = next(j for j in PROMETHEUS["scrape_configs"] if j["job_name"] == "uptime_checkout")
+        checkout = next(n for n in TOPOLOGY["nodes"] if n["id"] == "checkout")
+        ip = checkout["interfaces"][0]["ip"]
+        self.assertEqual(job["static_configs"][0]["targets"], [f"http://{ip}:8080/products"])
+        self.assertEqual(job["static_configs"][0]["labels"], {"src": "client", "dst": "checkout"})
+        self.assertEqual(job["scrape_interval"], "1s")
+        self.assertEqual(job["params"]["module"], ["http_uptime"])
+        self.assertIn("http_uptime", BLACKBOX["modules"])
 
 
 if __name__ == "__main__":

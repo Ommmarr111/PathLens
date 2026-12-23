@@ -1,13 +1,20 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
+using PathLens.Api.Auth;
+using PathLens.Api.Background;
 using PathLens.Api.Errors;
 using PathLens.Api.Json;
 using PathLens.Application.Auth;
 using PathLens.Application.Health;
+using PathLens.Application.Incidents;
 using PathLens.Application.Links;
 using PathLens.Application.Traces;
 using PathLens.Application.Paths;
 using PathLens.Application.Topology;
+using PathLens.Application.Analysis;
+using PathLens.Application.Evidence;
 using PathLens.Application.Options;
+using PathLens.Application.Reports;
 using PathLens.Infrastructure;
 using AspNetCoreCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
 
@@ -24,13 +31,27 @@ if (string.Equals(builder.Configuration["DOTNET_RUNNING_IN_CONTAINER"], "true", 
 builder.Services.AddInfrastructure(builder.Configuration);
 
 // Application services.
-builder.Services.AddScoped<LoginService>();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<UserSeeder>();
+builder.Services.AddHostedService<UserSeedingService>();
 builder.Services.AddScoped<TopologyQueryService>();
 builder.Services.AddScoped<PathService>();
 builder.Services.AddScoped<HealthService>();
 builder.Services.AddScoped<LinkMetricsService>();
 builder.Services.AddScoped<TopologyHealthService>();
 builder.Services.AddScoped<TraceRecordService>();
+builder.Services.AddScoped<EvidenceBuilder>();
+builder.Services.AddScoped<AnalysisService>();
+builder.Services.AddScoped<DetectionService>();
+builder.Services.AddScoped<IncidentAnalysisService>();
+builder.Services.AddScoped<IncidentQueryService>();
+builder.Services.AddScoped<ReportedService>();
+builder.Services.AddScoped<ServiceReportService>();
+builder.Services.AddScoped<SlaReportService>();
+builder.Services.AddScoped<SlaDailyService>();
+builder.Services.AddHostedService<DetectorLoop>();
+builder.Services.AddHostedService<IncidentAnalysisLoop>();
+builder.Services.AddHostedService<SlaDailyLoop>();
 
 // JSON (Guidelines §6.3): the same settings for controllers and for ProblemDetails written by the exception handler.
 builder.Services
@@ -48,6 +69,10 @@ builder.Services
     .AddJsonOptions(options => JsonSetup.Apply(options.JsonSerializerOptions))
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ProblemFactory.FromInvalidModelState);
 builder.Services.ConfigureHttpJsonOptions(options => JsonSetup.Apply(options.SerializerOptions));
+
+// JWT (P2 Baseline §4.8): 401/403 as ProblemDetails. Phase 1 endpoints stay open until the UI sends
+// tokens (FE-9, D-058); only endpoints marked [Authorize] check the token.
+builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, AuthProblems.Apply);
 
 // Errors (Guidelines §6.5).
 builder.Services.AddProblemDetails();
@@ -69,6 +94,8 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/healthz");
 app.MapControllers();

@@ -5,14 +5,15 @@ namespace PathLens.IntegrationTests.Platform;
 
 /// <summary>
 /// One PostgreSQL container with the real <c>/db/platform</c> scripts (schema, generated seed, path
-/// function) in the database <c>platform</c>, and the schema only in <c>unseeded</c>
+/// function, Phase 2 tables) in the database <c>platform</c>, and the schema only in <c>unseeded</c>
 /// (Guidelines §12; D-021). Skipped when Docker is not running; CI fails on any skip.
 /// </summary>
 public sealed class PlatformDatabaseFixture : IAsyncLifetime
 {
     private const string PostgresImage = "postgres:17-alpine";
 
-    private static readonly string[] Scripts = ["001_schema.sql", "002_seed.sql", "003_topology_path.sql"];
+    private static readonly string[] Scripts =
+        ["001_schema.sql", "002_seed.sql", "003_topology_path.sql", "004_users.sql", "005_incidents.sql", "006_sla.sql"];
 
     private PostgreSqlContainer? _container;
 

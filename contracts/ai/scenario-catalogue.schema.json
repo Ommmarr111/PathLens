@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pathlens.local/contracts/ai/scenario-catalogue.schema.json",
+  "title": "PathLens scenario catalogue v1.0",
+  "description": "The fault types of Proposal §8.4 and the concrete scenarios of the evaluation (AI-3). scripts/ai_contracts.py adds the checks a schema cannot express: targets exist in topology.yaml, scenario parameters match their variant, every placeholder can be filled.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["catalogue_version", "description", "topology_version", "containers", "evaluation", "fault_types", "scenarios"],
+  "properties": {
+    "catalogue_version": { "const": "1.0" },
+    "description": { "type": "string" },
+    "topology_version": { "type": "string", "examples": ["v6"] },
+    "containers": {
+      "type": "object",
+      "description": "Node ID -> the Docker container the commands run in (lab/compose.yaml). For checkout and database this is the app container, so cAdvisor counts the load for that node.",
+      "propertyNames": { "$ref": "#/$defs/NodeId" },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repeats_per_scenario", "min_runs", "quiet_before_s", "match_grace_s"],
+      "properties": {
+        "repeats_per_scenario": { "type": "integer", "minimum": 1, "description": "Runs of every scenario; repeats measure how consistent an analyzer is." },
+        "min_runs": { "type": "integer", "minimum": 1, "description": "Proposal §4: at least 20 injected faults." },
+        "quiet_before_s": { "type": "integer", "minimum": 0, "description": "No fault for this long before a run starts, so the evidence bundle's baseline window is clean." },
+        "match_grace_s": { "type": "integer", "minimum": 0, "description": "An incident belongs to a run if it opens between the run's start and its end plus this grace." }
+      }
+    },
+    "fault_types": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/FaultType" }
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/Scenario" }
+    }
+  },
+  "$defs": {
+    "NodeId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+    "InterfaceId": { "type": "string", "pattern": "^[A-Za-z0-9._-]+:[A-Za-z0-9._-]+$" },
+    "Layer": { "type": "string", "enum": ["application", "database", "dns", "network"] },
+    "FaultTypeName": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,40}$" },
+    "Parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "default", "min", "max", "unit"],
+      "properties": {
+        "type": { "const": "number" },
+        "default": { "type": "number" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "unit": { "type": "string" }
+      }
+    },
+    "Variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameters", "inject", "undo", "confirmed_on_lab", "notes"],
+      "properties": {
+        "parameters": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$", "not": { "enum": ["container", "ifname", "peer_container", "peer_ip", "duration_s"] } },
+          "additionalProperties": { "$ref": "#/$defs/Parameter" }
+        },
+        "inject": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Commands run on the lab host, in order, when the fault starts." },
+        "undo": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Commands run when the fault ends. Empty if the fault stops by itself after duration_s." },
+        "confirmed_on_lab": { "type": "boolean", "description": "true only if these commands have been run on the lab and gave the expected signals." },
+        "notes": { "type": "string" }
+      }
+    },
+    "FaultType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fault_no", "fault_type", "name", "layer", "target_kind", "allowed_targets", "max_link_capacity_mbps", "negative_case", "expected_symptom", "expected_signals", "variants"],
+      "properties": {
+        "fault_no": { "type": "integer", "minimum": 1, "description": "The number in Proposal §8.4." },
+        "fault_type": { "$ref": "#/$defs/FaultTypeName" },
+        "name": { "type": "string", "minLength": 1 },
+        "layer": { "$ref": "#/$defs/Layer", "description": "The layer the analyzers must name (Baseline §4.7)." },
+        "target_kind": { "type": "string", "enum": ["interface", "node"], "description": "interface for network faults (the link is derived), node otherwise." },
+        "allowed_targets": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "max_link_capacity_mbps": { "type": ["integer", "null"], "minimum": 1, "description": "If set, the target's link may have at most this capacity (congestion and microburst need the 10 Mbit links)." },
+        "negative_case": { "type": "boolean", "description": "true for faults that are not in the network (Faults 6 and 7): an analyzer must not blame the network." },
+        "expected_symptom": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["slow", "errors", "unavailable"] },
+          "description": "What the user of checkout is expected to see (incident.symptom.kind of the evidence bundle)."
+        },
+        "expected_signals": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Guidance for the rule engine and for reviewing explanations. Not scored." },
+        "variants": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": { "$ref": "#/$defs/Variant" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "layer": { "const": "network" } } },
+          "then": { "properties": { "target_kind": { "const": "interface" }, "allowed_targets": { "items": { "$ref": "#/$defs/InterfaceId" } } } },
+          "else": { "properties": { "target_kind": { "const": "node" }, "allowed_targets": { "items": { "$ref": "#/$defs/NodeId" } }, "max_link_capacity_mbps": { "type": "null" } } }
+        }
+      ]
+    },
+    "Scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scenario_id", "fault_type", "variant", "target", "parameters", "duration_s"],
+      "properties": {
+        "scenario_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$" },
+        "fault_type": { "$ref": "#/$defs/FaultTypeName" },
+        "variant": { "type": "string" },
+        "target": { "type": "string" },
+        "parameters": { "type": "object", "additionalProperties": { "type": "number" } },
+        "duration_s": { "type": "integer", "minimum": 1, "description": "How long the fault is active: from the first inject command to the first undo command." }
+      }
+    }
+  }
+}

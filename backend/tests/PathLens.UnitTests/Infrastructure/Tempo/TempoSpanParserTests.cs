@@ -115,4 +115,18 @@ public class TempoSpanParserTests
     {
         Assert.Throws<UpstreamErrorException>(() => TempoSpanParser.ParseSearch(json));
     }
+
+    [Theory]
+    [InlineData("\"status\":{\"code\":2}", true)]
+    [InlineData("\"status\":{\"code\":\"STATUS_CODE_ERROR\"}", true)]
+    [InlineData("\"status\":{\"code\":\"STATUS_CODE_OK\"}", false)]
+    [InlineData("\"status\":{}", false)]
+    [InlineData("\"x\":0", false)]
+    public void ParseTrace_SpanStatus_ErrorOnlyForCodeError(string status, bool isError)
+    {
+        var json = """{"trace":{"resourceSpans":[{"scopeSpans":[{"spans":[{"traceId":"0123456789abcdef0123456789abcdef","spanId":"0123456789abcdef","startTimeUnixNano":1,"endTimeUnixNano":2,"""
+                   + status + "}]}]}]}}";
+
+        Assert.Equal(isError, Assert.Single(TempoSpanParser.ParseTrace(json)).IsError);
+    }
 }

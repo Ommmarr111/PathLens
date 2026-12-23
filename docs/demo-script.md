@@ -14,7 +14,7 @@ bash scripts/e2e/e2e.sh --fresh
 ```
 
 `--fresh` removes this project's containers and volumes first, so the run starts like a clean machine.
-Leave it out to keep what is already running. The script prints PASS or FAIL for four steps and ends
+Leave it out to keep what is already running. The script prints PASS or FAIL for five steps and ends
 with `E2E OK` or `E2E NOT OK`:
 
 | Step | Phase 1 item (Execution Plan §1) | What is checked |
@@ -22,7 +22,8 @@ with `E2E OK` or `E2E NOT OK`:
 | 1 | 1 | `docker compose --profile lab up -d --build` starts everything; every service running, nothing unhealthy |
 | 2 | 2 | `lab/lab-check.sh`: interfaces, IPs, tbf, paths, iperf3 on every link (`LAB OK`) |
 | 3 | 4 | the demo load from `client`: about 5 `POST /checkout` per second (D-028, D-038) |
-| 4 | 3, 4, 5, 6, 7, 9 | in the `e2e-check` container: `/api/health`, the checkout → database path, metrics for every link, topology health, trace records with `server_ms` from `pg_log` (D-036); every Prometheus target up and the one-second metrics really arriving every second; the UI pages and `/api` through the UI; the login stub; Grafana with the `PathLens: links` dashboard |
+| 4 | 3, 4, 5, 6, 7, 9 | in the `e2e-check` container: `/api/health`, the checkout → database path, metrics for every link, topology health, trace records with `server_ms` from `pg_log` (D-036); every Prometheus target up and the one-second metrics really arriving every second; the UI pages and `/api` through the UI; the login; Grafana with the `PathLens: links` dashboard; the Phase 2 endpoints |
+| 5 | Phase 2 | one fault, one incident, one analysis: link L2 goes down for 60 s, then exactly one incident with its evidence and one rules analysis that names L2 (D-076) |
 
 Items 8 and 10 are not about the running machine. Check them on GitHub before the demo:
 

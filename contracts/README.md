@@ -1,6 +1,7 @@
 # Contracts
 
 - `openapi.yaml`: PathLens API contract, version 1.0.
+- `openapi-v1.1-draft.yaml`: Phase 2 contract draft (v1.1, BE-10). Not used by CI or the mock until it replaces `openapi.yaml`.
 - `span-attributes.md`: span kinds, attributes and the SQL comment format (written in T-08).
 - `ai/`: Phase 2 AI contracts (AI-1, AI-3).
 

@@ -4,8 +4,12 @@
 |---|---|
 | `PathLens Proposal.md` | Project proposal (v2.1) |
 | `PathLens Phase 1 Execution Plan.md` | Phase 1 plan, owners, timeline (v1.1) |
+| `PathLens Phase 2 Execution Plan.md` | Phase 2 plan, owners, stages, manual baseline (v1.0) |
+| `PathLens Phase 2 Status.md` | Phase 2 weekly snapshot and choices to confirm |
 | `Metrics.md` | Network team answers: metrics, probes, trace placement |
 | `architecture/PathLens Phase 1 Technical Baseline.md` | Technical decisions for Phase 1 |
 | `architecture/PathLens Backend Implementation Guidelines.md` | Back-end coding rules and task checklists |
+| `architecture/PathLens Phase 2 Technical Baseline.md` | Technical decisions for Phase 2 (adds to Phase 1) |
+| `architecture/PathLens Backend Implementation Guidelines - Phase 2 Addendum.md` | Phase 2 back-end rules and the AI service rules |
 | `decisions.md` | Decision log |
 | `verification.md` | Lab-check results (V1-V20) |

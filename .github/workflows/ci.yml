@@ -55,7 +55,37 @@ jobs:
 
       - name: Test
         # Live tests need a running Tempo or Prometheus: they run in the "Trace flow" and "Prometheus client" jobs.
+        # PATHLENS_BUNDLE_OUT: the evidence builder tests write their bundles there (checked below).
+        env:
+          PATHLENS_BUNDLE_OUT: ${{ runner.temp }}/evidence-bundles
         run: dotnet test ${{ matrix.solution }} -c Release --no-build --filter "Category!=LiveTempo&Category!=LivePrometheus" --logger trx --results-directory "$RUNNER_TEMP/test-results"
+
+      - uses: actions/setup-python@v5
+        if: matrix.name == 'backend'
+        with:
+          python-version: '3.12'
+
+      # rfc3339-validator: without it, jsonschema skips format date-time silently.
+      # Bundles (*.bundle.json) from the evidence builder tests; results (*.result.json) from the rule engine tests,
+      # each checked against the bundle with the same name.
+      - name: Built bundles and rule engine results pass the AI-1 checker
+        if: matrix.name == 'backend'
+        working-directory: .
+        run: |
+          pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4
+          shopt -s nullglob
+          dir="$RUNNER_TEMP/evidence-bundles"
+          bundles=("$dir"/*.bundle.json)
+          results=("$dir"/*.result.json)
+          if [ "${#bundles[@]}" -eq 0 ] || [ "${#results[@]}" -eq 0 ]; then echo "No bundles or results were written"; exit 1; fi
+          for f in "${bundles[@]}"; do
+            echo "== $(basename "$f")"
+            python3 scripts/ai_contracts.py bundle "$f"
+          done
+          for f in "${results[@]}"; do
+            echo "== $(basename "$f")"
+            python3 scripts/ai_contracts.py result "$f" "${f%.result.json}.bundle.json"
+          done
 
       - name: No skipped tests
         run: python3 -I "$GITHUB_WORKSPACE/.github/scripts/fail-on-skipped-tests.py" "$RUNNER_TEMP/test-results"
@@ -78,6 +108,11 @@ jobs:
           -e "ConnectionStrings__Platform=Host=platform-db.invalid;Database=pathlens;Username=ci"
           -e "Prometheus__BaseUrl=http://prometheus.invalid"
           -e "Tempo__BaseUrl=http://tempo.invalid"
+          -e "Auth__Jwt__SigningKey=ci-smoke-test-only-signing-key-0123456789"
+          -e "Auth__InitialAdmin__Username=admin@pathlens.ci"
+          -e "Auth__InitialAdmin__Password=ci-smoke-admin"
+          -e "Auth__InitialViewer__Username=viewer@pathlens.ci"
+          -e "Auth__InitialViewer__Password=ci-smoke-viewer"
 
       - name: Build front-end image
         run: docker build -t pathlens-frontend:ci frontend
@@ -109,7 +144,7 @@ jobs:
 
       - name: Database passwords for this run only
         run: |
-          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
             password="$(openssl rand -hex 16)"
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
@@ -318,7 +353,7 @@ jobs:
       # Only the variables /compose.yaml requires; no platform service is started here.
       - name: Placeholder passwords for this run only
         run: |
-          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
             password="$(openssl rand -hex 16)"
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
@@ -368,7 +403,7 @@ jobs:
       - name: Paths cross the expected routers
         run: |
           path() { docker exec "pathlens-$1" traceroute -n -q 1 -w 2 "$2" | awk 'NR > 1 { printf "%s ", $2 }'; }
-          got="$(path checkout 10.0.6.10)"; echo "checkout -> database: $got"
+          got="$(path checkout database)"; echo "checkout -> database: $got"
           [ "$got" = "10.0.5.1 10.0.2.1 10.0.3.2 10.0.6.10 " ]
           got="$(path client 10.0.5.10)"; echo "client -> checkout: $got"
           [ "$got" = "10.0.7.1 10.0.2.2 10.0.5.10 " ]
@@ -402,9 +437,9 @@ jobs:
 
       # NW-7 / BE-2 "Done when": checkout runs in the lab and its spans reach Tempo. V10 on the lab:
       # server.address is the database's lab IP, which the back-end maps to "database" (alias table).
-      - name: checkout in the lab sends DB CLIENT spans to Tempo, server.address 10.0.6.10
+      - name: checkout in the lab sends DB CLIENT spans to Tempo, server.address database
         env:
-          EXPECTED_SERVER_ADDRESS: 10.0.6.10
+          EXPECTED_SERVER_ADDRESS: database
         run: python3 -I .github/scripts/trace-flow-check.py "$RUNNER_TEMP/lab-tempo-replies"
 
       # NW-7 "Done when" and V6: traffic counters on L2, L3 and L6 rise under load. The requests come
@@ -450,7 +485,7 @@ jobs:
 
       - name: Passwords for this run only
         run: |
-          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
             password="$(openssl rand -hex 16)"
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
@@ -464,7 +499,8 @@ jobs:
       # BE-7 (D-039): the end-to-end script people run on their own machine, with the same demo command.
       # Starts everything, lab-check with iperf3, the 5 req/s demo load, then the e2e-check container:
       # the back-end on real lab data (items 4 to 6), Prometheus one-second metrics (item 3), the UI and
-      # login stub (item 7), Grafana (item 9). Everything stays up for the steps below.
+      # login (item 7), Grafana (item 9); then L2 down for 60 s: one incident, one analysis (BE-20).
+      # Everything stays up for the steps below.
       - name: End-to-end test (scripts/e2e/e2e.sh)
         run: bash scripts/e2e/e2e.sh
 
@@ -493,6 +529,11 @@ jobs:
       # T-17b "Done when" (Baseline §10): a delay on L3 shows up in outside_db_ms, not in server_ms (B, D-036).
       - name: netem on L3 raises outside_db_ms, server_ms stays flat
         run: python3 -I .github/scripts/netem-outside-db-check.py
+
+      # NW-10 and NW-11 "Done when" (V21 to V23): what the uptime and DNS probes show under link delay,
+      # database stopped, L2 down, DNS delayed and DNS stopped, and that they recover each time.
+      - name: HTTP uptime probe and DNS probe under faults
+        run: python3 -I .github/scripts/service-probes-check.py
 
       # FE-8 part 2 (D-041), after the netem check, so its load does not shift that check's medians: Schemathesis against the real back-end on real lab data. Every operation
       # of the contract except the x-phase2 placeholders (checked by e2e.sh) and getLinkMetricsRange

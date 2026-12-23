@@ -1,29 +1,52 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using PathLens.Application.Auth;
 using PathLens.IntegrationTests.Support;
 
 namespace PathLens.IntegrationTests.Api;
 
-/// <summary><c>POST /api/auth/login</c> against the OpenAPI contract (LoginResponse, 400, 401).</summary>
+/// <summary>
+/// <c>POST /api/auth/login</c> (OpenAPI v1.1 LoginResponse, 400, 401) and the token check on endpoints
+/// that need one (P2 Baseline §5 cases 18, 19; Guidelines Phase 2 Addendum §6.4).
+/// </summary>
 public class AuthEndpointTests(PathLensApiFactory factory) : IClassFixture<PathLensApiFactory>
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     [Fact]
-    public async Task Login_RightCredentials_Returns200WithContractShape()
+    public async Task Login_Admin_Returns200WithBearerJwt()
     {
-        var (status, body) = await PostAsync(new { username = PathLensApiFactory.StubUsername, password = PathLensApiFactory.StubPassword });
+        var (status, body) = await LoginAsync(PathLensApiFactory.AdminUsername, PathLensApiFactory.AdminPassword);
 
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Matches("^[0-9a-f]{64}$", body.GetProperty("access_token").GetString());
-        Assert.Equal("stub", body.GetProperty("token_type").GetString());
-        Assert.Equal(PathLensApiFactory.StubUsername, body.GetProperty("user").GetProperty("username").GetString());
+        Assert.Equal("bearer", body.GetProperty("token_type").GetString());
+        Assert.Equal(3600, body.GetProperty("expires_in_s").GetInt32());
+        Assert.Equal(3, body.GetProperty("access_token").GetString()!.Split('.').Length);
+        Assert.Equal(PathLensApiFactory.AdminUsername, body.GetProperty("user").GetProperty("username").GetString());
         Assert.Equal("admin", body.GetProperty("user").GetProperty("role").GetString());
     }
 
     [Fact]
-    public async Task Login_WrongPassword_Returns401InvalidCredentials()
+    public async Task Login_Viewer_ReturnsViewerRole()
     {
-        var (status, body) = await PostAsync(new { username = PathLensApiFactory.StubUsername, password = "wrong" });
+        var (status, body) = await LoginAsync(PathLensApiFactory.ViewerUsername, PathLensApiFactory.ViewerPassword);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("viewer", body.GetProperty("user").GetProperty("role").GetString());
+    }
+
+    [Theory]
+    [InlineData(PathLensApiFactory.AdminUsername, "wrong")]
+    [InlineData("nobody@pathlens.test", PathLensApiFactory.AdminPassword)]
+    public async Task Login_WrongCredentials_Returns401InvalidCredentials(string username, string password)
+    {
+        var (status, body) = await LoginAsync(username, password);
 
         Assert.Equal(HttpStatusCode.Unauthorized, status);
         Assert.Equal("invalid_credentials", body.GetProperty("code").GetString());
@@ -32,18 +55,119 @@ public class AuthEndpointTests(PathLensApiFactory factory) : IClassFixture<PathL
     [Fact]
     public async Task Login_EmptyPassword_Returns400ValidationFailed()
     {
-        var (status, body) = await PostAsync(new { username = PathLensApiFactory.StubUsername, password = "" });
+        var (status, body) = await LoginAsync(PathLensApiFactory.AdminUsername, "");
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Equal("validation_failed", body.GetProperty("code").GetString());
         Assert.True(body.GetProperty("errors").TryGetProperty("password", out _));
     }
 
-    private async Task<(HttpStatusCode Status, JsonElement Body)> PostAsync(object request)
+    [Theory]
+    [InlineData("/test/auth/any-role")]
+    [InlineData("/test/auth/admin")]
+    public async Task ProtectedEndpoint_NoToken_Returns401Unauthorized(string path)
+    {
+        var (status, body, response) = await GetAsync(path, token: null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, status);
+        Assert.Equal("unauthorized", body.GetProperty("code").GetString());
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("Bearer", response.Headers.WwwAuthenticate.Single().Scheme);
+    }
+
+    [Fact]
+    public async Task AdminEndpoint_ViewerToken_Returns403Forbidden()
+    {
+        var (status, body, _) = await GetAsync("/test/auth/admin", await TokenAsync(PathLensApiFactory.ViewerUsername, PathLensApiFactory.ViewerPassword));
+
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+        Assert.Equal("forbidden", body.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task ProtectedEndpoints_RightRole_Return200WithUserName()
+    {
+        var viewer = await TokenAsync(PathLensApiFactory.ViewerUsername, PathLensApiFactory.ViewerPassword);
+        var admin = await TokenAsync(PathLensApiFactory.AdminUsername, PathLensApiFactory.AdminPassword);
+
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync("/test/auth/any-role", viewer)).Status);
+        var (status, body, _) = await GetAsync("/test/auth/admin", admin);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(PathLensApiFactory.AdminUsername, body.GetProperty("user").GetString());
+    }
+
+    [Theory]
+    [InlineData("expired")]
+    [InlineData("wrong-key")]
+    [InlineData("wrong-audience")]
+    [InlineData("garbage")]
+    public async Task ProtectedEndpoint_BadToken_Returns401Unauthorized(string kind)
+    {
+        var (status, body, _) = await GetAsync("/test/auth/any-role", BadToken(kind));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, status);
+        Assert.Equal("unauthorized", body.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Phase1Endpoint_NoToken_StillAnswers()
+    {
+        // Phase 1 endpoints need no token until the UI sends one (FE-9, D-058).
+        var (status, _, _) = await GetAsync("/test/sample", token: null);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+    }
+
+    private static string BadToken(string kind)
+    {
+        if (kind == "garbage")
+        {
+            return "not.a.jwt";
+        }
+
+        var key = kind == "wrong-key" ? "another-signing-key-0123456789abcdef" : PathLensApiFactory.SigningKey;
+        var now = DateTime.UtcNow;
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = "pathlens",
+            Audience = kind == "wrong-audience" ? "someone-else" : "pathlens",
+            Claims = new Dictionary<string, object> { ["sub"] = PathLensApiFactory.AdminUsername, ["role"] = Roles.Admin },
+            IssuedAt = now.AddHours(-2),
+            NotBefore = now.AddHours(-2),
+            Expires = kind == "expired" ? now.AddMinutes(-1) : now.AddHours(1),
+            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256),
+        });
+    }
+
+    private async Task<string> TokenAsync(string username, string password)
+    {
+        var (status, body) = await LoginAsync(username, password);
+        Assert.Equal(HttpStatusCode.OK, status);
+        return body.GetProperty("access_token").GetString()!;
+    }
+
+    private async Task<(HttpStatusCode Status, JsonElement Body)> LoginAsync(string username, string password)
+    {
+        // The initial users are created by a background service at start-up: make sure it ran.
+        await factory.Services.CreateScope().ServiceProvider.GetRequiredService<UserSeeder>().SeedIfEmptyAsync(Ct);
+
+        using var client = factory.CreateClient();
+        using var response = await client.PostAsJsonAsync("/api/auth/login", new { username, password }, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        return (response.StatusCode, JsonDocument.Parse(text).RootElement.Clone());
+    }
+
+    private async Task<(HttpStatusCode Status, JsonElement Body, HttpResponseMessage Response)> GetAsync(string path, string? token)
     {
         using var client = factory.CreateClient();
-        using var response = await client.PostAsJsonAsync("/api/auth/login", request, TestContext.Current.CancellationToken);
-        var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        return (response.StatusCode, JsonDocument.Parse(text).RootElement.Clone());
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        if (token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        var response = await client.SendAsync(request, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        return (response.StatusCode, text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone(), response);
     }
 }

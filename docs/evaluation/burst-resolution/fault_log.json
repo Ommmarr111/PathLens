@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "catalogue_version": "1.0",
+  "runs": [
+    {
+      "run_id": "run-0001",
+      "scenario_id": "f8-microburst-l2",
+      "repeat": 1,
+      "fault_no": 8,
+      "fault_type": "microburst",
+      "variant": "iperf3_bursts",
+      "layer": "network",
+      "target": "R1:eth0",
+      "target_link": "L2",
+      "parameters": {
+        "bursts": 5,
+        "burst_s": 2,
+        "gap_s": 13
+      },
+      "start": "2026-12-22T16:48:26.087Z",
+      "end": "2026-12-22T16:49:42.420Z",
+      "status": "completed",
+      "commands": {
+        "inject": [
+          "docker exec -d pathlens-r2 iperf3 -s",
+          "sleep 1",
+          "docker exec -d pathlens-r1 sh -c 'for i in $(seq 5); do iperf3 -c 10.0.2.2 -t 2; sleep 13; done'"
+        ],
+        "undo": [
+          "docker exec pathlens-r2 pkill iperf3"
+        ]
+      }
+    },
+    {
+      "run_id": "run-0002",
+      "scenario_id": "f8-microburst-l3",
+      "repeat": 1,
+      "fault_no": 8,
+      "fault_type": "microburst",
+      "variant": "iperf3_bursts",
+      "layer": "network",
+      "target": "R1:eth1",
+      "target_link": "L3",
+      "parameters": {
+        "bursts": 5,
+        "burst_s": 2,
+        "gap_s": 13
+      },
+      "start": "2026-12-22T16:50:13.647Z",
+      "end": "2026-12-22T16:51:29.981Z",
+      "status": "completed",
+      "commands": {
+        "inject": [
+          "docker exec -d pathlens-r3 iperf3 -s",
+          "sleep 1",
+          "docker exec -d pathlens-r1 sh -c 'for i in $(seq 5); do iperf3 -c 10.0.3.2 -t 2; sleep 13; done'"
+        ],
+        "undo": [
+          "docker exec pathlens-r3 pkill iperf3"
+        ]
+      }
+    }
+  ]
+}

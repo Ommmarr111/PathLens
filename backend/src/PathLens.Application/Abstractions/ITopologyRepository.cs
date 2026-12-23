@@ -21,4 +21,8 @@ public interface ITopologyRepository
     /// </summary>
     Task<IReadOnlyDictionary<string, string>> ResolveAliasesAsync(
         IReadOnlyCollection<string> aliases, CancellationToken cancellationToken);
+
+    /// <summary>Node IDs → their aliases (for example container names), sorted. Unknown nodes are left out.</summary>
+    Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetAliasesAsync(
+        IReadOnlyCollection<string> nodeIds, CancellationToken cancellationToken);
 }

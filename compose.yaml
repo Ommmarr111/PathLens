@@ -27,15 +27,23 @@ include:
 
     project_directory: .
 
+# Docker's json logs of every service rotate at 10 MB, 3 files: at most 30 MB per container (D-044, NW-8b).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   platform-db:
+    logging: *default-logging
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: platform
       POSTGRES_USER: platform
       POSTGRES_PASSWORD: ${PLATFORM_DB_PASSWORD:?set PLATFORM_DB_PASSWORD in .env}
     volumes:
-      # DB init (DO-9): 001_schema.sql, 002_seed.sql, 003_topology_path.sql run in name order on an
+      # DB init (DO-9): every db/platform/0*.sql script (001 to 006) runs in name order on an
       # empty volume only. After a script change: docker compose down -v, then up again.
       - ./db/platform:/docker-entrypoint-initdb.d:ro
       - platform-db-data:/var/lib/postgresql/data
@@ -48,18 +56,24 @@ services:
     restart: unless-stopped
 
   backend:
+    logging: *default-logging
     build: ./backend
     environment:
       ConnectionStrings__Platform: Host=platform-db;Port=5432;Database=platform;Username=platform;Password=${PLATFORM_DB_PASSWORD:?set PLATFORM_DB_PASSWORD in .env}
       Prometheus__BaseUrl: ${PROMETHEUS_URL:?set PROMETHEUS_URL in .env}
       Tempo__BaseUrl: http://tempo:3200
       Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:?set CORS_ALLOWED_ORIGIN in .env}
-      Auth__Stub__Username: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
-      Auth__Stub__Password: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
+      Auth__Jwt__SigningKey: ${AUTH_JWT_SIGNING_KEY:?set AUTH_JWT_SIGNING_KEY in .env}
+      Auth__InitialAdmin__Username: ${AUTH_ADMIN_USERNAME:?set AUTH_ADMIN_USERNAME in .env}
+      Auth__InitialAdmin__Password: ${AUTH_ADMIN_PASSWORD:?set AUTH_ADMIN_PASSWORD in .env}
+      Auth__InitialViewer__Username: ${AUTH_VIEWER_USERNAME:?set AUTH_VIEWER_USERNAME in .env}
+      Auth__InitialViewer__Password: ${AUTH_VIEWER_PASSWORD:?set AUTH_VIEWER_PASSWORD in .env}
       # server_ms from the demo database's JSON log: B (pg_log), D-036. "estimated" switches to C.
       # B needs statement logging on in the demo database (DEMO_DB_LOG_MIN_DURATION_MS=0).
       ServerTime__Source: ${SERVER_TIME_SOURCE:-pg_log}
       ServerTime__PgLog__Directory: /pg-log
+      # SLA target in percent of uptime (BE-19). Empty: no target, reports say neither met nor missed.
+      Sla__TargetPct: ${SLA_TARGET_PCT:-}
     volumes:
       # DO-6: read-only. Filled by the demo database (database-nolab, or database-app on the lab).
       - demo-db-log:/pg-log:ro
@@ -76,6 +90,7 @@ services:
   # The UI (FE, DO-9): the Vite build behind nginx, which forwards /api to the back-end (same origin).
   # Open http://localhost:${FRONTEND_PORT:-4173}.
   frontend:
+    logging: *default-logging
     build: ./frontend
     depends_on:
       - backend
@@ -87,6 +102,7 @@ services:
   # Grafana as code (DO-8a, D-029): the Prometheus data source and the links dashboard load at start.
   # Open http://localhost:${GRAFANA_PORT:-3000}, user admin, password GRAFANA_ADMIN_PASSWORD.
   grafana:
+    logging: *default-logging
     image: grafana/grafana:13.3.1
     environment:
       PROMETHEUS_URL: ${PROMETHEUS_URL:?set PROMETHEUS_URL in .env}
@@ -105,6 +121,7 @@ services:
   # BE-7 (D-039): the HTTP part of scripts/e2e/e2e.sh, on the management network, so the host needs no
   # Python. Only with profile "e2e" and only through `run`: docker compose --profile lab --profile e2e run --rm e2e-check
   e2e-check:
+    logging: *default-logging
     profiles: ["e2e"]
     image: python:3.13-alpine
     environment:
@@ -113,11 +130,15 @@ services:
       PROMETHEUS_URL: http://prometheus:9090
       GRAFANA_URL: http://grafana:3000
       GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
-      AUTH_STUB_USERNAME: ${AUTH_STUB_USERNAME:?set AUTH_STUB_USERNAME in .env}
-      AUTH_STUB_PASSWORD: ${AUTH_STUB_PASSWORD:?set AUTH_STUB_PASSWORD in .env}
+      AUTH_ADMIN_USERNAME: ${AUTH_ADMIN_USERNAME:?set AUTH_ADMIN_USERNAME in .env}
+      AUTH_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:?set AUTH_ADMIN_PASSWORD in .env}
+      AUTH_VIEWER_USERNAME: ${AUTH_VIEWER_USERNAME:?set AUTH_VIEWER_USERNAME in .env}
+      AUTH_VIEWER_PASSWORD: ${AUTH_VIEWER_PASSWORD:?set AUTH_VIEWER_PASSWORD in .env}
     volumes:
       - ./.github/scripts/lab-backend-check.py:/e2e/lab-backend-check.py:ro
       - ./scripts/e2e/phase1_check.py:/e2e/phase1_check.py:ro
+      # BE-20: e2e.sh runs this one after its fault.
+      - ./.github/scripts/incident-check.py:/e2e/incident-check.py:ro
     command: ["sh", "-c", "python -I /e2e/lab-backend-check.py && python -I /e2e/phase1_check.py"]
     networks: [management]
 

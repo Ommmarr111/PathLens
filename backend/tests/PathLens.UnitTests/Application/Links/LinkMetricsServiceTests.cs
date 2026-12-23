@@ -41,6 +41,9 @@ public class LinkMetricsServiceTests
         public Task<IReadOnlyDictionary<string, string>> ResolveAliasesAsync(
             IReadOnlyCollection<string> aliases, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+
+        public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetAliasesAsync(
+            IReadOnlyCollection<string> nodeIds, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     /// <summary>Answers each metric from a function of the target; records the targets it was asked for.</summary>
@@ -160,6 +163,7 @@ public class LinkMetricsServiceTests
     [Theory]
     [InlineData("L22", ErrorCodes.UnknownLink)]
     [InlineData("l2", ErrorCodes.ValidationFailed)]
+    [InlineData("", ErrorCodes.ValidationFailed)] // link_ids=L2, or link_ids=, (the contract's LinkId pattern)
     public async Task GetLinkMetricsAsync_BadLinkIds_ReturnErrors(string linkId, string code)
     {
         var result = await Service(AllFresh()).GetLinkMetricsAsync([linkId], CancellationToken.None);

@@ -45,11 +45,21 @@ x-blackbox: &blackbox
     - NET_RAW
   volumes:
     - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
-  command: ["--config.file=/etc/blackbox/blackbox.yml"]
+  # blackbox subtracts the offset (default 0.5 s) from Prometheus's scrape timeout. With 1 s scrapes the
+  # default cuts every probe at 0.4 to 0.5 s, below the delays the fault runs inject (D-063, D-064).
+  command: ["--config.file=/etc/blackbox/blackbox.yml", "--timeout-offset=0.1"]
+
+# Docker's json logs of every service rotate at 10 MB, 3 files: at most 30 MB per container (D-044, NW-8b).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   # One-shot: lets routed lab traffic cross the Docker bridges (see the script). Exits when done.
   lab-firewall:
+    logging: *default-logging
     profiles: ["lab"]
     image: nicolaka/netshoot:v0.17
     network_mode: host
@@ -63,6 +73,7 @@ services:
 
   # ---------------------------------------------------------------- routers
   R1:
+    logging: *default-logging
     <<: *router
     container_name: pathlens-r1
     hostname: R1
@@ -77,6 +88,7 @@ services:
       management: {interface_name: eth4}
 
   R2:
+    logging: *default-logging
     <<: *router
     container_name: pathlens-r2
     hostname: R2
@@ -88,6 +100,7 @@ services:
       management: {interface_name: eth2}
 
   R3:
+    logging: *default-logging
     <<: *router
     container_name: pathlens-r3
     hostname: R3
@@ -104,6 +117,7 @@ services:
   # (network_mode) and starts once the routes are in place. The app containers are named after the
   # node, so cAdvisor's `name` label is the node alias in topology.yaml (Metrics.md R2, cpu_pct).
   checkout:
+    logging: *default-logging
     <<: *lab-node
     container_name: pathlens-checkout
     hostname: checkout
@@ -113,18 +127,26 @@ services:
       L5: {interface_name: eth0, ipv4_address: 10.0.5.10}
       # Spans to otel-collector:4317 (V9). Monitoring only, not in the topology graph.
       management: {interface_name: eth1}
+    # The lab's resolver, over L5, L2, L4 (NW-11, D-064). Docker's own resolver (127.0.0.11) still
+    # answers the names it knows (otel-collector) and asks 10.0.4.10 for the rest (database, which
+    # shares no Docker network with checkout).
+    dns: ["10.0.4.10"]
     # The app's port (same host port as checkout-nolab).
     ports:
       - "8081:8080"
 
   checkout-app:
+    logging: *default-logging
     profiles: ["lab"]
     build: ./demo/checkout
     container_name: checkout
     network_mode: "service:checkout"
+    # CPU limit (NW-12, D-065): a CPU fault (Faults 6 and 7) slows this container instead of taking the
+    # host's free cores.
+    cpus: 0.5
     environment:
-      # By IP, not name: the connection must cross R2, R1 and R3 (L5, L2, L3, L6).
-      ConnectionStrings__Demo: Host=10.0.6.10;Port=5432;Database=checkout;Username=checkout;Password=${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
+      # By name: dnsmasq answers 10.0.6.10, so the connection crosses R2, R1 and R3 (L5, L2, L3, L6).
+      ConnectionStrings__Demo: Host=database;Port=5432;Database=checkout;Username=checkout;Password=${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     depends_on:
@@ -132,11 +154,14 @@ services:
         condition: service_healthy
       database-app:
         condition: service_healthy
+      dnsmasq:
+        condition: service_started
       otel-collector:
         condition: service_started
     restart: unless-stopped
 
   database:
+    logging: *default-logging
     <<: *lab-node
     container_name: pathlens-database
     hostname: database
@@ -149,10 +174,14 @@ services:
   # Same server settings as database-nolab (ops/tracing/compose.checkout.yaml, DO-6, D-026);
   # scripts/tests/test_lab_compose.py checks that the two commands stay equal.
   database-app:
+    logging: *default-logging
     profiles: ["lab"]
     image: postgres:17-alpine
     container_name: database
     network_mode: "service:database"
+    # CPU limit (NW-12, D-065): a CPU fault (Faults 6 and 7) slows this container instead of taking the
+    # host's free cores.
+    cpus: 0.5
     command:
       - postgres
       - -c
@@ -199,6 +228,7 @@ services:
     restart: unless-stopped
 
   client:
+    logging: *default-logging
     <<: *lab-node
     container_name: pathlens-client
     hostname: client
@@ -206,6 +236,8 @@ services:
       TBF: "eth0:100"
     networks:
       L7: {interface_name: eth0, ipv4_address: 10.0.7.10}
+      # Monitoring only (Prometheus scrapes blackbox-client in this namespace); not in the topology graph.
+      management: {interface_name: eth1}
 
   # Demo load (NW-7 part 2, D-028, D-038): about 5 POST /checkout per second from client to checkout
   # (10.0.5.10), started with the lab. Runs in client's network namespace, so the requests cross
@@ -214,6 +246,7 @@ services:
   # the rate stays 5 per second even when checkout slows down (a waiting loop measured 4.2 in CI).
   # Stop it with `docker compose stop client-load` (the BE-3 spike does).
   client-load:
+    logging: *default-logging
     profiles: ["lab"]
     image: nicolaka/netshoot:v0.17
     container_name: pathlens-client-load
@@ -237,6 +270,7 @@ services:
         condition: service_healthy
 
   dns:
+    logging: *default-logging
     <<: *lab-node
     container_name: pathlens-dns
     hostname: dns
@@ -245,8 +279,27 @@ services:
     networks:
       L4: {interface_name: eth0, ipv4_address: 10.0.4.10}
 
+  # The resolver (NW-11, D-064), in the namespace of the node `dns`, as the apps of checkout and
+  # database are. The container name is the node's alias in topology.yaml. Stopping it is a DNS fault
+  # and nothing else: the node and L4 stay up.
+  dnsmasq:
+    logging: *default-logging
+    profiles: ["lab"]
+    image: dockurr/dnsmasq:2.91
+    container_name: dnsmasq
+    network_mode: "service:dns"
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./lab/dnsmasq.conf:/etc/dnsmasq.conf:ro
+    depends_on:
+      dns:
+        condition: service_healthy
+
   # ------------------------------------------------------------- monitoring
   prometheus:
+    logging: *default-logging
     profiles: ["lab"]
     image: prom/prometheus:v3.13.5
     container_name: pathlens-prometheus
@@ -262,6 +315,7 @@ services:
     networks: [management]
 
   cadvisor:
+    logging: *default-logging
     profiles: ["lab"]
     image: gcr.io/cadvisor/cadvisor:v0.55.1
     container_name: pathlens-cadvisor
@@ -292,40 +346,54 @@ services:
     networks: [management]
 
   node-exporter-r1:
+    logging: *default-logging
     <<: *node-exporter
     container_name: pathlens-node-exporter-r1
     network_mode: "service:R1"
 
   node-exporter-r2:
+    logging: *default-logging
     <<: *node-exporter
     container_name: pathlens-node-exporter-r2
     network_mode: "service:R2"
 
   node-exporter-r3:
+    logging: *default-logging
     <<: *node-exporter
     container_name: pathlens-node-exporter-r3
     network_mode: "service:R3"
 
   blackbox-r1:
+    logging: *default-logging
     <<: *blackbox
     container_name: pathlens-blackbox-r1
     network_mode: "service:R1"
 
   blackbox-r2:
+    logging: *default-logging
     <<: *blackbox
     container_name: pathlens-blackbox-r2
     network_mode: "service:R2"
 
   blackbox-r3:
+    logging: *default-logging
     <<: *blackbox
     container_name: pathlens-blackbox-r3
     network_mode: "service:R3"
+
+  # HTTP uptime probe (NW-10, D-063): GET /products on checkout from client's namespace, every second.
+  blackbox-client:
+    logging: *default-logging
+    <<: *blackbox
+    container_name: pathlens-blackbox-client
+    network_mode: "service:client"
 
   # Database metrics (DO-6, V7, V15; D-037). Runs in R3's network namespace, like node-exporter-r3
   # and blackbox-r3: R3 is on L6 next to the database (10.0.6.10) and on management, where Prometheus
   # scrapes it (pathlens-r3:9187). No extra host on a lab link. The database is not on management,
   # so the exporter cannot live in its namespace. Logs in as checkout, the image's superuser (lab only).
   postgres-exporter:
+    logging: *default-logging
     profiles: ["lab"]
     image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
     container_name: pathlens-postgres-exporter

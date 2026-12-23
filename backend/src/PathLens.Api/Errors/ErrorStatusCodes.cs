@@ -8,8 +8,10 @@ public static class ErrorStatusCodes
     public static int For(string code) => code switch
     {
         ErrorCodes.ValidationFailed or ErrorCodes.InvalidTimeRange => StatusCodes.Status400BadRequest,
-        ErrorCodes.InvalidCredentials => StatusCodes.Status401Unauthorized,
-        ErrorCodes.UnknownNode or ErrorCodes.UnknownLink or ErrorCodes.UnknownTrace => StatusCodes.Status404NotFound,
+        ErrorCodes.InvalidCredentials or ErrorCodes.Unauthorized => StatusCodes.Status401Unauthorized,
+        ErrorCodes.Forbidden => StatusCodes.Status403Forbidden,
+        ErrorCodes.UnknownNode or ErrorCodes.UnknownLink or ErrorCodes.UnknownTrace or ErrorCodes.UnknownIncident => StatusCodes.Status404NotFound,
+        ErrorCodes.EvidenceNotReady => StatusCodes.Status409Conflict,
         ErrorCodes.NoPath => StatusCodes.Status422UnprocessableEntity,
         ErrorCodes.TopologyNotLoaded or ErrorCodes.InternalError => StatusCodes.Status500InternalServerError,
         ErrorCodes.UpstreamError => StatusCodes.Status502BadGateway,

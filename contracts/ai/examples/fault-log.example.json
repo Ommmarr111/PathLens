@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0",
+  "catalogue_version": "1.0",
+  "runs": [
+    {
+      "run_id": "run-0001",
+      "scenario_id": "f3-congestion-l2",
+      "repeat": 1,
+      "fault_no": 3,
+      "fault_type": "link_congestion",
+      "variant": "iperf3",
+      "layer": "network",
+      "target": "R1:eth0",
+      "target_link": "L2",
+      "parameters": {},
+      "start": "2027-02-10T13:40:00.000Z",
+      "end": "2027-02-10T13:41:01.214Z",
+      "status": "completed",
+      "commands": {
+        "inject": [
+          "docker exec -d pathlens-r2 iperf3 -s -1",
+          "sleep 1",
+          "docker exec -d pathlens-r1 iperf3 -c 10.0.2.2 -t 60"
+        ],
+        "undo": []
+      }
+    },
+    {
+      "run_id": "run-0002",
+      "scenario_id": "f1-loss-l3",
+      "repeat": 1,
+      "fault_no": 1,
+      "fault_type": "link_loss",
+      "variant": "netem",
+      "layer": "network",
+      "target": "R1:eth1",
+      "target_link": "L3",
+      "parameters": {
+        "loss_pct": 5
+      },
+      "start": "2027-02-10T13:48:30.000Z",
+      "end": "2027-02-10T13:50:00.862Z",
+      "status": "completed",
+      "commands": {
+        "inject": [
+          "docker exec pathlens-r1 tc qdisc replace dev eth1 root netem loss 5%"
+        ],
+        "undo": [
+          "docker exec pathlens-r1 sh /lab/apply-tbf.sh"
+        ]
+      }
+    },
+    {
+      "run_id": "run-0003",
+      "scenario_id": "f2-delay-l3",
+      "repeat": 1,
+      "fault_no": 2,
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "layer": "network",
+      "target": "R1:eth1",
+      "target_link": "L3",
+      "parameters": {
+        "delay_ms": 200
+      },
+      "start": "2027-02-10T14:05:35.000Z",
+      "end": "2027-02-10T14:07:05.917Z",
+      "status": "completed",
+      "commands": {
+        "inject": [
+          "docker exec pathlens-r1 tc qdisc replace dev eth1 root netem delay 200ms"
+        ],
+        "undo": [
+          "docker exec pathlens-r1 sh /lab/apply-tbf.sh"
+        ]
+      }
+    },
+    {
+      "run_id": "run-0004",
+      "scenario_id": "f7-cpu-checkout",
+      "repeat": 1,
+      "fault_no": 7,
+      "fault_type": "cpu_saturation",
+      "variant": "busy_loops",
+      "layer": "application",
+      "target": "checkout",
+      "target_link": null,
+      "parameters": {
+        "workers": 8
+      },
+      "start": "2027-02-10T14:14:30.000Z",
+      "end": "2027-02-10T14:16:00.402Z",
+      "status": "completed",
+      "commands": {
+        "inject": [
+          "docker exec -d checkout sh -c 'for i in $(seq 8); do timeout 90 sh -c \"while :; do :; done\" & done; wait'"
+        ],
+        "undo": []
+      }
+    },
+    {
+      "run_id": "run-0005",
+      "scenario_id": "f4-down-l3",
+      "repeat": 1,
+      "fault_no": 4,
+      "fault_type": "link_down",
+      "variant": "ip_link",
+      "layer": "network",
+      "target": "R1:eth1",
+      "target_link": "L3",
+      "parameters": {},
+      "start": "2027-02-10T14:23:30.000Z",
+      "end": "2027-02-10T14:24:42.550Z",
+      "status": "aborted",
+      "commands": {
+        "inject": [
+          "docker exec pathlens-r1 ip link set eth1 down"
+        ],
+        "undo": [
+          "docker exec pathlens-r1 ip link set eth1 up",
+          "docker exec pathlens-r1 sh /lab/apply-routes.sh",
+          "docker exec pathlens-r3 sh /lab/apply-routes.sh"
+        ]
+      },
+      "notes": "Illustrative: apply-routes.sh on R3 failed during undo; the lab was restarted. Kept in the log, not scored."
+    }
+  ]
+}

@@ -35,7 +35,7 @@ public sealed class LinkMetricsService(
     public async Task<Result<(TopologySnapshot Topology, LinkMetricsSnapshot Snapshot)>> ReadAsync(
         IReadOnlyList<string>? linkIds, CancellationToken cancellationToken)
     {
-        var requested = linkIds?.Where(id => id.Length > 0).Distinct(StringComparer.Ordinal).ToList() ?? [];
+        var requested = linkIds?.Distinct(StringComparer.Ordinal).ToList() ?? [];
         var badIds = requested.Where(id => !LinkId.IsValid(id)).ToList();
         if (badIds.Count > 0)
         {

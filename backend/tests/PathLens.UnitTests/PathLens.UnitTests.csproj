@@ -27,6 +27,8 @@
     <None Include="..\fixtures\tempo\*.json" Link="Fixtures\tempo\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\fixtures\prometheus\*.json" Link="Fixtures\prometheus\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\config\metric-catalog.json" Link="Fixtures\config\metric-catalog.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\config\rules.json" Link="Fixtures\config\rules.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\ai\examples\evidence-bundle.*.json" Link="Fixtures\contracts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

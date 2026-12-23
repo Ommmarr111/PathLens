@@ -37,7 +37,7 @@ jobs:
 
       - name: Passwords for this run only
         run: |
-          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_STUB_PASSWORD; do
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY; do
             password="$(openssl rand -hex 16)"
             echo "::add-mask::$password"
             echo "$name=$password" >> "$GITHUB_ENV"
@@ -62,7 +62,7 @@ jobs:
 
       # The spike sends its own calls, one at a time: the demo load must not run beside it (D-038).
       - name: Stop the demo load
-        run: $COMPOSE stop client-load
+        run: $COMPOSE stop client-load blackbox-client
 
       - name: The DB call crosses the routers (checkout to database)
         run: docker exec pathlens-checkout traceroute -n -w 1 -q 1 10.0.6.10

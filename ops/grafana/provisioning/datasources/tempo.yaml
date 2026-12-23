@@ -1,0 +1,11 @@
+# Tempo data source (DO-10), for the manual baseline: the operator finds slow requests in Explore.
+# Same address as the back-end's Tempo__BaseUrl. Tempo keeps 24 h of traces (D-044).
+apiVersion: 1
+
+datasources:
+  - name: Tempo
+    type: tempo
+    uid: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: false
