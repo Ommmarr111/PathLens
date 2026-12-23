@@ -54,7 +54,7 @@ All keys and defaults are in Guidelines §10. Defaults live in the option classe
 | `Tempo:BaseUrl` | yes | `Tempo__BaseUrl` |
 | `Cors:AllowedOrigins` | no (none allowed if empty) | `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`, … |
 | `Auth:Jwt:SigningKey` | yes (at least 32 bytes; never put it in the repo) | `Auth__Jwt__SigningKey` |
-| `Auth:Jwt:Issuer` / `Audience` / `LifetimeMinutes` | no (`pathlens` / `pathlens` / `60`) | `Auth__Jwt__Issuer`, … |
+| `Auth:Jwt:Issuer` / `Audience` / `LifetimeMinutes` | no (`pathlens` / `pathlens` / `480`) | `Auth__Jwt__Issuer`, … |
 | `Auth:InitialAdmin:Username` / `Password` | yes (created only when `app_user` is empty) | `Auth__InitialAdmin__Username`, `Auth__InitialAdmin__Password` |
 | `Auth:InitialViewer:Username` / `Password` | yes (same) | `Auth__InitialViewer__Username`, `Auth__InitialViewer__Password` |
 

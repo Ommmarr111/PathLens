@@ -236,7 +236,7 @@ A pure Domain function: bundle in, result out. No I/O. Weights and thresholds in
 | Login | `POST /api/auth/login`, same response shape as Phase 1; `token_type` becomes `bearer` | [Confirmed] OpenAPI v1.0 login description |
 | Users | Created at start-up from environment variables when `app_user` is empty (one admin, one viewer). No user-management endpoints in Phase 2 | [Assumption], keeps scope small |
 | Passwords | Stored hashed with a standard ASP.NET Core password hasher | **General knowledge, Check** which class in .NET 10 |
-| Signing | Symmetric key from environment; issuer, audience and lifetime from config | [Assumption]; lifetime [Pending], proposal 60 min |
+| Signing | Symmetric key from environment; issuer, audience and lifetime from config | [Assumption]; lifetime 8 hours [Confirmed] Omar, Dec 23 (D-077) |
 | Access | Anonymous: `/healthz`, `/api/health`, `/api/auth/login`. Viewer: every GET. Admin: every GET and `POST /api/analysis` | [Assumption] |
 | Errors | 401 `unauthorized` (no or bad token), 403 `forbidden` (wrong role); login failure stays 401 `invalid_credentials` | New codes [Assumption], contract change |
 | Library | ASP.NET Core JWT bearer authentication | **General knowledge, Check** the package for .NET 10; needs a Guidelines §5 decision |
@@ -332,5 +332,5 @@ Results go in `/docs/verification.md`, as in Phase 1.
 5. SLA target value (§4.7); export formats after CSV.
 6. HTTP probe in the 1 s set (§2 row 7).
 7. EF Core writes on Phase 2 tables (§2 row 2).
-8. JWT lifetime (§4.8).
+8. JWT lifetime (§4.8): decided, 8 hours (D-077).
 9. How checkout resolves the database by name without changing the path (§2 row 6).

@@ -26,7 +26,7 @@ public class AuthEndpointTests(PathLensApiFactory factory) : IClassFixture<PathL
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal("bearer", body.GetProperty("token_type").GetString());
-        Assert.Equal(3600, body.GetProperty("expires_in_s").GetInt32());
+        Assert.Equal(28800, body.GetProperty("expires_in_s").GetInt32());
         Assert.Equal(3, body.GetProperty("access_token").GetString()!.Split('.').Length);
         Assert.Equal(PathLensApiFactory.AdminUsername, body.GetProperty("user").GetProperty("username").GetString());
         Assert.Equal("admin", body.GetProperty("user").GetProperty("role").GetString());

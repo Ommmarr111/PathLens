@@ -162,7 +162,7 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 | `AiService:TimeoutSeconds` | — | [Pending] (start 60) |
 | `Auth:Jwt:Issuer` / `Audience` | — | |
 | `Auth:Jwt:SigningKey` | — (env) | Secret; never in the repo |
-| `Auth:Jwt:LifetimeMinutes` | — | [Pending] (start 60) |
+| `Auth:Jwt:LifetimeMinutes` | 480 | 8 hours (D-077) |
 | `Auth:InitialAdmin:Username` / `Password` | — (env) | Replaces `Auth:Stub:*` |
 | `Auth:InitialViewer:Username` / `Password` | — (env) | |
 | `Uptime:MaxRangeDays` | 7 | Prometheus retention |

@@ -340,7 +340,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LoginResponse' }
-              example: { access_token: 'eyJhbGciOi…', token_type: bearer, expires_in_s: 3600, user: { username: demo, role: admin } }
+              example: { access_token: 'eyJhbGciOi…', token_type: bearer, expires_in_s: 28800, user: { username: demo, role: admin } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
