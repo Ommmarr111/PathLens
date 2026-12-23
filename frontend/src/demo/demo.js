@@ -4,6 +4,9 @@
 // turns it on.
 const KEY = 'pathlens.demo'
 
+// The token of a demo sign-in. It only works in a tab in demo mode (auth/auth.js).
+export const DEMO_TOKEN = 'demo-token'
+
 if (new URLSearchParams(window.location.search).get('demo') === '1') sessionStorage.setItem(KEY, '1')
 
 export const isDemo = () => sessionStorage.getItem(KEY) === '1'

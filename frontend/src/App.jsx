@@ -4,19 +4,29 @@ import { MotionConfig } from 'motion/react'
 import { useAuth } from './auth/auth.js'
 import AuthProvider from './auth/AuthProvider.jsx'
 import { PublicOnly, RequireAuth } from './auth/guards.jsx'
-import EmptyState from './components/EmptyState.jsx'
 import Layout from './components/Layout.jsx'
 import { NAV } from './nav.js'
 import LoginPage from './pages/auth/LoginPage.jsx'
-import RegisterPage from './pages/auth/RegisterPage.jsx'
+import IncidentsPage from './pages/IncidentsPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import OverviewPage from './pages/OverviewPage.jsx'
+import SlaPage from './pages/SlaPage.jsx'
 import TracesPage from './pages/TracesPage.jsx'
+import UptimePage from './pages/UptimePage.jsx'
 
-// Cytoscape (the map) is the largest library: it loads only when Topology opens.
+// Cytoscape (the map) is the largest library: it loads only with the pages that show it.
 const TopologyPage = lazy(() => import('./pages/TopologyPage.jsx'))
+const IncidentPage = lazy(() => import('./pages/IncidentPage.jsx'))
 
-const PHASE1_PAGES = { overview: <OverviewPage />, topology: <TopologyPage />, traces: <TracesPage /> }
+// One element per page of nav.js.
+const PAGES = {
+  overview: <OverviewPage />,
+  topology: <TopologyPage />,
+  traces: <TracesPage />,
+  incidents: <IncidentsPage />,
+  uptime: <UptimePage />,
+  sla: <SlaPage />,
+}
 
 // Unknown addresses: inside the dashboard when signed in, on their own page when signed out
 // (instead of sending a signed-out visitor to Login for a page that does not exist).
@@ -36,7 +46,6 @@ function NotFound() {
 const router = createBrowserRouter([
   // Public: only when signed out.
   { path: '/login', element: <PublicOnly><LoginPage /></PublicOnly> },
-  { path: '/register', element: <PublicOnly><RegisterPage /></PublicOnly> },
   // The dashboard pages need a signed-in user.
   {
     path: '/',
@@ -46,8 +55,9 @@ const router = createBrowserRouter([
       ...NAV.map((page) => ({
         path: page.path,
         handle: { title: page.label },
-        element: PHASE1_PAGES[page.path] ?? <EmptyState title="Coming in Phase 2" text={page.phase2} />,
+        element: PAGES[page.path],
       })),
+      { path: 'incidents/:incidentId', handle: { title: 'Incident' }, element: <IncidentPage /> },
     ],
   },
   // Any other address.

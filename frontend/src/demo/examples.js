@@ -1,6 +1,9 @@
-// DEMO DATA (FE-7): the example responses from /contracts/openapi.yaml, copied as they are.
+// DEMO DATA (FE-7): the example responses from the API contract, copied as they are. The Phase 2
+// endpoints are in demo/phase2.js.
 // The contract says: "All example values are illustrative, not lab results."
 // Served by demo/demoAdapter.js only in demo mode, with a "Demo mode" banner on every page.
+
+import { DEMO_TOKEN } from './demo.js'
 
 // GET /api/health
 export const health = {
@@ -41,7 +44,13 @@ export const linkMetrics = {
 }
 
 // POST /api/auth/login (200). In demo mode the user is the one who typed, role from the example.
-export const loginResponse = { access_token: 'stub-token', token_type: 'stub', user: { username: 'demo', role: 'admin' } }
+// It lasts 2 days, not the example's hour, so a presentation is never interrupted by a sign-out.
+export const loginResponse = {
+  access_token: DEMO_TOKEN,
+  token_type: 'bearer',
+  expires_in_s: 2 * 24 * 3600,
+  user: { username: 'demo', role: 'admin' },
+}
 
 // GET /api/topology
 export const topology = {
@@ -126,7 +135,17 @@ export const topologyHealth = {
   ],
 }
 
-// GET /api/paths?from=checkout&to=database
+// GET /api/paths. The contract's example is checkout → database; client → checkout is from the
+// example evidence bundle (contracts/ai/examples), and checkout → dns follows the same topology.
+const hop = (hop_no, link_id, egress_interface, ingress_interface, capacity_mbps) => ({
+  hop_no,
+  link_id,
+  from_node: egress_interface.split(':')[0],
+  egress_interface,
+  ingress_interface,
+  to_node: ingress_interface.split(':')[0],
+  capacity_mbps,
+})
 export const path = {
   from: 'checkout',
   to: 'database',
@@ -139,6 +158,24 @@ export const path = {
     { hop_no: 4, link_id: 'L6', from_node: 'R3', egress_interface: 'R3:eth1', ingress_interface: 'database:eth0', to_node: 'database', capacity_mbps: 100 },
   ],
 }
+
+export const paths = [
+  path,
+  {
+    from: 'client',
+    to: 'checkout',
+    links: ['L7', 'L2', 'L5'],
+    routers: ['R1', 'R2'],
+    hops: [hop(1, 'L7', 'client:eth0', 'R1:eth3', 100), hop(2, 'L2', 'R1:eth0', 'R2:eth0', 10), hop(3, 'L5', 'R2:eth1', 'checkout:eth0', 100)],
+  },
+  {
+    from: 'checkout',
+    to: 'dns',
+    links: ['L5', 'L2', 'L4'],
+    routers: ['R2', 'R1'],
+    hops: [hop(1, 'L5', 'checkout:eth0', 'R2:eth1', 100), hop(2, 'L2', 'R2:eth0', 'R1:eth0', 10), hop(3, 'L4', 'R1:eth2', 'dns:eth0', 100)],
+  },
+]
 
 // GET /api/trace-records
 export const traceRecords = {

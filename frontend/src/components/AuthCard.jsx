@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { motion } from 'motion/react'
-import { Network, Route, ScrollText } from 'lucide-react'
+import { Network, Route, ScrollText, Siren } from 'lucide-react'
 import BackgroundToggle from './BackgroundToggle.jsx'
 import Logo from './Logo.jsx'
 
@@ -11,6 +11,7 @@ const FEATURES = [
   { icon: ScrollText, text: 'Every checkout → database call, traced end to end' },
   { icon: Route, text: 'The exact links each call crossed, hop by hop' },
   { icon: Network, text: 'Live link health from the lab, every 5 seconds' },
+  { icon: Siren, text: 'Incidents with ranked suspects and the evidence behind them' },
 ]
 
 const rise = (delay) => ({
@@ -19,7 +20,7 @@ const rise = (delay) => ({
   transition: { duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] },
 })
 
-// Frame for the login and register pages: brand story on the left (wide screens), form on the right.
+// Frame for the login page: brand story on the left (wide screens), form on the right.
 export default function AuthCard({ title, subtitle, children, footer }) {
   return (
     <main className="relative grid min-h-screen place-items-center p-4 lg:grid-cols-2 lg:gap-10 lg:px-12">
@@ -66,7 +67,7 @@ export default function AuthCard({ title, subtitle, children, footer }) {
         {subtitle && <p className="mt-1 mb-5 text-sm text-muted">{subtitle}</p>}
         {!subtitle && <div className="mb-5" />}
         {children}
-        <p className="mt-5 text-sm text-muted">{footer}</p>
+        {footer && <p className="mt-5 text-sm text-muted">{footer}</p>}
       </motion.div>
     </main>
   )

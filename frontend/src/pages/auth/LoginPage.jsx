@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { login } from '../../api/client.generated.js'
 import { FlaskConical } from 'lucide-react'
 import { useAuth } from '../../auth/auth.js'
@@ -10,7 +9,7 @@ import TextField from '../../components/TextField.jsx'
 import { fieldErrors, loginSchema } from '../../schemas/auth.js'
 
 export default function LoginPage() {
-  const { signIn } = useAuth()
+  const { signIn, expired } = useAuth()
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
@@ -47,15 +46,13 @@ export default function LoginPage() {
     <AuthCard
       title="Welcome back"
       subtitle="Sign in with your PathLens account email."
-      footer={
-        <>
-          No account?{' '}
-          <Link to="/register" className="text-accent-light hover:underline">
-            Register
-          </Link>
-        </>
-      }
+      footer="Accounts are created by whoever runs PathLens (.env)."
     >
+      {expired && (
+        <p role="status" className="mb-4 rounded-lg border border-status-warning/50 bg-status-warning/10 px-3 py-2 text-sm">
+          Your session has ended. Sign in again.
+        </p>
+      )}
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField label="Email" name="email" type="email" autoComplete="email" value={form.email} onChange={onChange} error={errors.email} />
         <TextField label="Password" name="password" type="password" autoComplete="current-password" value={form.password} onChange={onChange} error={errors.password} />

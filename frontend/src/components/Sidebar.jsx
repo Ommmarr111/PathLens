@@ -14,14 +14,12 @@ function Item({ page, collapsed }) {
     <li>
       <NavLink
         to={`/${page.path}`}
-        // Pages have no sub-pages: an unknown address like /overview/x highlights nothing.
-        end
+        // Only Incidents has sub-pages: an unknown address like /overview/x highlights nothing.
+        end={!page.subPages}
         // When collapsed, the label is still read by screen readers and shown as a tooltip.
         title={collapsed ? page.label : undefined}
         className={({ isActive }) =>
-          `relative flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-card/60 ${isActive ? 'text-text' : ''} ${
-            page.phase2 && !isActive ? 'text-muted' : ''
-          } ${collapsed ? 'md:justify-center md:px-0' : ''}`
+          `relative flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-card/60 ${isActive ? 'text-text' : ''} ${collapsed ? 'md:justify-center md:px-0' : ''}`
         }
       >
         {({ isActive }) => (
@@ -81,7 +79,7 @@ export default function Sidebar() {
       </div>
       <nav aria-label="Pages">
         <ul className="flex flex-wrap gap-1 md:flex-col">
-          {NAV.filter((p) => !p.phase2).map((p) => (
+          {NAV.filter((p) => p.group === 'live').map((p) => (
             <Item key={p.path} page={p} collapsed={collapsed} />
           ))}
         </ul>
@@ -90,11 +88,11 @@ export default function Sidebar() {
             collapsed ? 'md:sr-only' : ''
           }`}
         >
-          Phase 2
+          Reliability
         </p>
         {collapsed && <hr className="my-3 hidden border-card md:block" aria-hidden="true" />}
         <ul className="flex flex-wrap gap-1 md:flex-col">
-          {NAV.filter((p) => p.phase2).map((p) => (
+          {NAV.filter((p) => p.group === 'reliability').map((p) => (
             <Item key={p.path} page={p} collapsed={collapsed} />
           ))}
         </ul>

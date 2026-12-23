@@ -535,12 +535,17 @@ jobs:
       - name: HTTP uptime probe and DNS probe under faults
         run: python3 -I .github/scripts/service-probes-check.py
 
-      # FE-8 part 2 (D-041), after the netem check, so its load does not shift that check's medians: Schemathesis against the real back-end on real lab data. Every operation
-      # of the contract except the x-phase2 placeholders (checked by e2e.sh) and getLinkMetricsRange
-      # (FE-5, nice-to-have, not built): valid and invalid requests, every check except
-      # positive_data_acceptance, because the contract's rules across parameters (from differs from
-      # to, end after start) cannot be written in OpenAPI 3.0, so a request can match the schema and
-      # still be a documented 400.
+      # FE-8 part 2 (D-041) and FE-10, after the netem check, so its load does not shift that check's
+      # medians: Schemathesis against the real back-end on real lab data, with the admin's token and
+      # the v1.1 contract (still the draft, D-055). Every operation except getLinkMetricsRange (FE-5,
+      # nice-to-have, not built): valid and invalid requests, every check except
+      # - positive_data_acceptance: the contract's rules across parameters (from differs from to, end
+      #   after start) cannot be written in OpenAPI 3.0, so a request can match the schema and still
+      #   be a documented 400;
+      # - ignored_auth and missing_required_header, for the Phase 1 operations only: they stay open until the back-end turns the
+      #   token check on for every /api route (D-058). Then drop both and use one run for all;
+      # - not_a_server_error, for runAnalysis only: `analyzer: ai` is a documented 503 until the AI
+      #   Analysis Service exists (D-062).
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -548,10 +553,26 @@ jobs:
       - name: Contract tests against the real back-end (FE-8 part 2, Schemathesis)
         run: |
           pip install schemathesis==4.35.3
-          schemathesis run contracts/openapi.yaml --url http://localhost:8080 \
-            --checks all --exclude-checks positive_data_acceptance \
-            --exclude-tag phase2 --exclude-operation-id getLinkMetricsRange \
-            --max-examples 20 --workers 1 --request-timeout 30
+          # The username is the one of .env.example; the password was made for this run.
+          username="$(sed -n 's/^AUTH_ADMIN_USERNAME=//p' .env.example | tr -d '\r')"
+          token="$(jq -n --arg u "$username" --arg p "$AUTH_ADMIN_PASSWORD" '{username: $u, password: $p}' \
+            | curl -sf -H 'Content-Type: application/json' -d @- http://localhost:8080/api/auth/login | jq -r .access_token)"
+          [ -n "$token" ] || { echo "::error::No token from the login"; exit 1; }
+          echo "::add-mask::$token"
+          run() {
+            schemathesis run contracts/openapi-v1.1-draft.yaml --url http://localhost:8080 \
+              -H "Authorization: Bearer $token" --max-examples 20 --workers 1 --request-timeout 30 --checks all "$@"
+          }
+          failed=0
+          echo "--- Phase 1 operations"
+          run --exclude-checks positive_data_acceptance,ignored_auth,missing_required_header \
+            --exclude-tag incidents --exclude-tag analysis --exclude-tag reports \
+            --exclude-operation-id getLinkMetricsRange || failed=1
+          echo "--- Phase 2: incidents and reports"
+          run --exclude-checks positive_data_acceptance --include-tag incidents --include-tag reports || failed=1
+          echo "--- Phase 2: analysis"
+          run --exclude-checks positive_data_acceptance,not_a_server_error --include-tag analysis || failed=1
+          exit "$failed"
 
       - name: Prometheus targets
         if: always()
@@ -565,7 +586,8 @@ jobs:
         if: always()
         run: $COMPOSE down -v
 
-  # FE-8 part 1 (D-041): Schemathesis against the Prism mock of contracts/openapi.yaml. Prism answers
+  # FE-8 part 1 (D-041): Schemathesis against the Prism mock of the v1.1 contract
+  # (contracts/openapi-v1.1-draft.yaml until it replaces openapi.yaml, D-055; FE-10). Prism answers
   # with the contract's own examples, so this catches examples that do not match their schema and
   # responses the contract does not declare. Only positive requests: the mock does not validate input
   # the way the back-end does (part 2 in "Full stack on the lab" covers that).
@@ -598,10 +620,10 @@ jobs:
 
       - name: Schemathesis against the mock
         run: |
-          schemathesis run contracts/openapi.yaml --url http://127.0.0.1:4600 \
+          schemathesis run contracts/openapi-v1.1-draft.yaml --url http://127.0.0.1:4600 \
+            -H 'Authorization: Bearer mock' \
             --phases examples,coverage,fuzzing --mode positive --max-examples 30 --workers 1 \
-            --checks response_schema_conformance,content_type_conformance,status_code_conformance,response_headers_conformance \
-            --exclude-tag phase2
+            --checks response_schema_conformance,content_type_conformance,status_code_conformance,response_headers_conformance
 
   compose:
     name: docker compose config

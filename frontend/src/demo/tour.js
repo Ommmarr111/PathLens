@@ -54,6 +54,31 @@ const STEPS = [
     },
   },
   {
+    page: '/incidents',
+    element: '#tour-incidents',
+    popover: {
+      title: 'Problems become incidents',
+      description:
+        'PathLens opens and closes incidents by itself. Open one to see the ranked suspects, the measured values behind them, and what they affect.',
+    },
+  },
+  {
+    page: '/uptime',
+    element: '#tour-uptime',
+    popover: {
+      title: 'Uptime and time to resolve',
+      description: 'Uptime from an HTTP probe every second, and the mean time from opened to resolved, with their trend.',
+    },
+  },
+  {
+    page: '/sla',
+    element: '#tour-sla',
+    popover: {
+      title: 'The SLA report',
+      description: 'One row per day, the total against the target, and a CSV file to share.',
+    },
+  },
+  {
     page: null,
     element: '#tour-demo',
     popover: {

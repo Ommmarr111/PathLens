@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:mock": "vite --mode mock",
-    "mock": "prism mock ../contracts/openapi.yaml --port 4600 --host 127.0.0.1",
+    "mock": "prism mock ../contracts/openapi-v1.1-draft.yaml --port 4600 --host 127.0.0.1",
     "build": "vite build",
     "lint": "eslint . && node scripts/gen-api.js --check",
     "preview": "vite preview",

@@ -12,6 +12,7 @@ import Stagger from '../components/Stagger.jsx'
 import StatusDot from '../components/StatusDot.jsx'
 import TraceTable from '../components/TraceTable.jsx'
 import UtilisationBars from '../components/UtilisationBars.jsx'
+import OpenIncidentBanner from '../incidents/OpenIncidentBanner.jsx'
 import { panelVariants } from '../lib/motion.js'
 import { countBy, LINK_STATUSES, linkRows, NODE_STATUSES, nodeRows } from '../lib/health.js'
 
@@ -69,6 +70,7 @@ export default function OverviewPage() {
         <LiveBadge updatedAt={health.updatedAt} loading={health.loading} />
       </motion.header>
 
+      <OpenIncidentBanner />
       <ErrorNote error={topology.error} prefix="Topology:" />
       <ErrorNote error={health.error} prefix="Health:" />
 

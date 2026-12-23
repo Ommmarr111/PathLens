@@ -57,6 +57,8 @@ const STYLE = [
   { selector: 'edge.path', style: { width: 6 } },
   { selector: 'node.path', style: { 'underlay-padding': 6, 'underlay-shape': 'ellipse' } },
   { selector: 'node[type = "router"].path', style: { 'underlay-shape': 'round-rectangle' } },
+  // The suspect of an incident (impact view, FE-15). Pink is decoration, not a status.
+  { selector: '.suspect', style: { 'underlay-color': HEX.glowFuchsia, 'underlay-opacity': 0.75, 'underlay-padding': 11 } },
   {
     selector: 'edge:selected',
     style: { 'underlay-color': HEX.glowCyan, 'underlay-opacity': 0.55, 'underlay-padding': 9, color: HEX.text },
@@ -64,8 +66,17 @@ const STYLE = [
 ]
 
 // links and nodes: rows from lib/health.js (each with its status). pathLinks: link ids on the path.
-// onSelect(linkId | null) when a link (or the empty background) is clicked.
-export default function TopologyMap({ links, nodes, pathLinks = [], selected, onSelect }) {
+// onSelect(linkId | null) when a link (or the empty background) is clicked; without it the map is
+// only a picture. suspect: id of the link or node to mark (impact view).
+export default function TopologyMap({
+  links,
+  nodes,
+  pathLinks = [],
+  selected,
+  onSelect,
+  suspect,
+  label = 'Topology map. Select a link for its metrics.',
+}) {
   const container = useRef(null)
   const cyRef = useRef(null)
   const onSelectRef = useRef(onSelect)
@@ -96,9 +107,10 @@ export default function TopologyMap({ links, nodes, pathLinks = [], selected, on
       wheelSensitivity: 0.2,
     })
     cy.nodes().unselectify()
+    if (!onSelectRef.current) cy.edges().unselectify()
     cy.on('tap', 'edge', (e) => onSelectRef.current?.(e.target.id()))
     cy.on('tap', (e) => e.target === cy && onSelectRef.current?.(null))
-    cy.on('mouseover', 'edge', () => (container.current.style.cursor = 'pointer'))
+    cy.on('mouseover', 'edge', () => onSelectRef.current && (container.current.style.cursor = 'pointer'))
     cy.on('mouseout', 'edge', () => (container.current.style.cursor = ''))
 
     // Gentle pulse of the path glow (decoration). None with reduced motion.
@@ -106,7 +118,7 @@ export default function TopologyMap({ links, nodes, pathLinks = [], selected, on
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       let up = true
       pulse = setInterval(() => {
-        cy.elements('.path').not(':selected').animate({ style: { 'underlay-opacity': up ? 0.5 : 0.2 } }, { duration: 1100 })
+        cy.elements('.path').not(':selected, .suspect').animate({ style: { 'underlay-opacity': up ? 0.5 : 0.2 } }, { duration: 1100 })
         up = !up
       }, 1200)
     }
@@ -143,15 +155,17 @@ export default function TopologyMap({ links, nodes, pathLinks = [], selected, on
     const cy = cyRef.current
     if (!cy) return
     cy.batch(() => {
-      cy.elements().removeClass('path')
+      // Drop what the pulse left on them, or an element that is off the path keeps its glow.
+      cy.elements().stop(true).removeStyle('underlay-opacity').removeClass('path suspect')
       for (const id of pathLinks) {
         const edge = cy.getElementById(id)
         edge.addClass('path')
         edge.connectedNodes().addClass('path')
       }
+      if (suspect) cy.getElementById(suspect).addClass('suspect')
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pathKey stands for pathLinks
-  }, [pathKey, shape])
+  }, [pathKey, suspect, shape])
 
   // Selection from the page (for example the links table).
   useEffect(() => {
@@ -161,5 +175,5 @@ export default function TopologyMap({ links, nodes, pathLinks = [], selected, on
     if (selected) cy.getElementById(selected).select()
   }, [selected, shape])
 
-  return <div ref={container} className="h-[460px] w-full" role="img" aria-label="Topology map. Select a link for its metrics." />
+  return <div ref={container} className="h-[460px] w-full" role="img" aria-label={label} />
 }

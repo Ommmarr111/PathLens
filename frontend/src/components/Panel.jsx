@@ -7,7 +7,7 @@ export default function Panel({ title, icon: Icon, action, children, className =
     <motion.section
       id={id}
       variants={panelVariants}
-      className={`glass glow-border rounded-xl border border-card/70 p-5 shadow-lg shadow-black/20 ${className}`}
+      className={`glass glow-border min-w-0 rounded-xl border border-card/70 p-5 shadow-lg shadow-black/20 ${className}`}
     >
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

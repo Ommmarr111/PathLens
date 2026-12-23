@@ -11,6 +11,15 @@ function reply(config, status, data, type = 'application/json') {
 const problem = (config, status, code, title) =>
   reply(config, status, { title, status, code }, 'application/problem+json')
 
+// Phase 2 answers are loaded with the first request that needs them (the evidence bundle is large).
+async function phase2Reply(config, url, route) {
+  const demo = await import('./phase2.js')
+  const answer = demo.answer(route, url, config.data)
+  if (!answer) return problem(config, 404, 'internal_error', 'Not available in demo mode')
+  if (answer.csv) return reply(config, 200, answer.csv, 'text/csv')
+  return answer.code ? problem(config, answer.status, answer.code, answer.title) : reply(config, 200, answer.body)
+}
+
 export async function demoAdapter(config) {
   await delay(120) // a small wait, so loading states are visible as with a real server
   const url = new URL(config.url, window.location.origin)
@@ -34,10 +43,8 @@ export async function demoAdapter(config) {
       break
     case 'GET /api/paths': {
       const { from, to } = Object.fromEntries(url.searchParams)
-      result =
-        from === ex.path.from && to === ex.path.to
-          ? reply(config, 200, ex.path)
-          : problem(config, 422, 'no_path', 'No path (demo data has only checkout → database)')
+      const path = ex.paths.find((p) => p.from === from && p.to === to)
+      result = path ? reply(config, 200, path) : problem(config, 422, 'no_path', 'No path (not in the demo data)')
       break
     }
     case 'POST /api/auth/login': {
@@ -46,7 +53,7 @@ export async function demoAdapter(config) {
       break
     }
     default:
-      result = problem(config, 404, 'internal_error', 'Not available in demo mode')
+      result = await phase2Reply(config, url, route)
   }
   // Same as axios' default: anything outside 2xx rejects.
   if (result.status >= 300) {

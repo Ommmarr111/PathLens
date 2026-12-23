@@ -1,17 +1,27 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AuthContext, clearSession, loadSession, saveSession } from './auth.js'
+import { AuthContext, clearSession, loadSession, saveSession, SESSION_EXPIRED } from './auth.js'
 
 export default function AuthProvider({ children }) {
   const [session, setSession] = useState(loadSession)
+  const [expired, setExpired] = useState(false)
 
-  // Sign out when the session expires, even if the tab stays open the whole time.
+  // Sign out when the token expires, even if the tab stays open the whole time, or as soon as the
+  // back-end refuses it (api/http.js).
   useEffect(() => {
-    if (!session?.expiresAt) return
+    if (!session) return undefined
+    const end = () => {
+      setExpired(true)
+      setSession(null)
+    }
     const id = setTimeout(() => {
       clearSession()
-      setSession(null)
+      end()
     }, Math.max(0, session.expiresAt - Date.now()))
-    return () => clearTimeout(id)
+    window.addEventListener(SESSION_EXPIRED, end)
+    return () => {
+      clearTimeout(id)
+      window.removeEventListener(SESSION_EXPIRED, end)
+    }
   }, [session])
 
   // Keep open tabs in step: signing in or out in one tab applies to the others.
@@ -24,15 +34,19 @@ export default function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
       user: session?.user ?? null,
+      isAdmin: session?.user.role === 'admin',
+      expired,
       signIn(loginResponse) {
+        setExpired(false)
         setSession(saveSession(loginResponse))
       },
       logout() {
         clearSession()
+        setExpired(false)
         setSession(null)
       },
     }),
-    [session],
+    [session, expired],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
