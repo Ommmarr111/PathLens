@@ -2,7 +2,7 @@
 
 Takes one evidence bundle and returns one analysis result. Python, its own container, owner Raghad (AI-4, AI-5). Design: Phase 2 Technical Baseline §4.6 and Guidelines Phase 2 Addendum §10.
 
-**State:** connected to Gemini Hydrogen (why: `docs/ai-model-shortlist.md`). Tested with a fake provider only: no real answer has been seen yet, because that needs a key. The back-end calls it for every new incident, and for `POST /api/analysis` with `analyzer: ai`.
+**State:** connected to Gemini Hydrogen (why: `docs/ai-model-shortlist.md`). First real run on 2026-12-24, with the example bundle: `gemini-3.5-flash-lite` gave a valid answer with the right first suspect (L3) in 13.5 s. `gemini-4-hydrogen` answered 503 "high demand" every time, so it has not given an answer yet. The back-end calls it for every new incident, and for `POST /api/analysis` with `analyzer: ai`.
 
 ## Settings
 
