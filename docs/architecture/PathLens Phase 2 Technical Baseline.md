@@ -5,7 +5,7 @@
 This is the technical reference for Phase 2. It says how the Phase 2 parts are built and why. It **adds to** the Phase 1 Technical Baseline v1.2; everything there stays true unless §2 of this document names a change.
 
 - **Tasks and owners:** PathLens Phase 2 Execution Plan.
-- **API contract:** `/contracts/openapi.yaml` v1.0 until BE-10 merges v1.1; the draft is `/contracts/openapi-v1.1-draft.yaml`.
+- **API contract:** `/contracts/openapi.yaml`, version 1.1 (D-085).
 - **AI contracts:** `/contracts/ai/` (AI-1, AI-3).
 - **Implementation rules:** Backend Implementation Guidelines, Phase 2 addendum.
 

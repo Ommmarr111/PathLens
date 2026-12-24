@@ -1,6 +1,4 @@
 // Generates src/api/client.generated.js from the API contract, the source of truth.
-// Phase 2 is built against the v1.1 draft (D-055). When Omar replaces /contracts/openapi.yaml with it,
-// change CONTRACT here, "mock" in package.json and the two Schemathesis steps in .github/workflows/ci.yml.
 //   node scripts/gen-api.js           write the file
 //   node scripts/gen-api.js --check   exit 1 if the committed file differs from the contract
 // One function per operation, named by its operationId.
@@ -8,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 
-const CONTRACT_NAME = 'contracts/openapi-v1.1-draft.yaml'
+const CONTRACT_NAME = 'contracts/openapi.yaml'
 const CONTRACT = fileURLToPath(new URL(`../../${CONTRACT_NAME}`, import.meta.url))
 const OUTPUT = fileURLToPath(new URL('../src/api/client.generated.js', import.meta.url))
 const METHODS = ['get', 'put', 'post', 'delete', 'patch']

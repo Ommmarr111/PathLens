@@ -91,7 +91,7 @@ Still not used: MediatR, AutoMapper, FluentValidation, Polly, Swashbuckle, Moq/N
 ## 6. API layer: additions
 
 ### 6.1 Routes
-Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/openapi-v1.1-draft.yaml` into it (v1.1 §6.1). `Phase2PlaceholdersController` is deleted in the same PR that adds the real controllers.
+Copied exactly from `/contracts/openapi.yaml` (v1.1 §6.1). `Phase2PlaceholdersController` is deleted in the same PR that adds the real controllers.
 
 ### 6.2 Validation
 
@@ -228,9 +228,9 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 - [x] Decision row in `docs/decisions.md`
 
 ### BE-10 · Contract v1.1
-- [ ] `/contracts/openapi-v1.1-draft.yaml` reviewed by Abdaltwab (UI) and Raghad (AI)
-- [ ] `analyzer.kind: manual` added to `contracts/ai/analysis-result.schema.json` with Raghad
-- [ ] The draft replaces `/contracts/openapi.yaml` only when JWT and the Phase 2 endpoints exist (D-055); then Prism mock serves v1.1 and contract tests are updated
+- [x] v1.1 draft reviewed by Abdaltwab (UI) and Raghad (AI) (D-085)
+- [x] `analyzer.kind: manual` added to `contracts/ai/analysis-result.schema.json` with Raghad
+- [x] The draft replaces `/contracts/openapi.yaml` only when JWT and the Phase 2 endpoints exist (D-055); then Prism mock serves v1.1 and contract tests are updated
 - [ ] PR with the `contract-change` label
 
 ### BE-11 · Phase 2 tables

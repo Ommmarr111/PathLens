@@ -565,13 +565,13 @@ jobs:
 
       # FE-8 part 2 (D-041) and FE-10, after the netem check, so its load does not shift that check's
       # medians: Schemathesis against the real back-end on real lab data, with the admin's token and
-      # the v1.1 contract (still the draft, D-055). Every operation except getLinkMetricsRange (FE-5,
+      # the v1.1 contract (D-085). Every operation except getLinkMetricsRange (FE-5,
       # nice-to-have, not built): valid and invalid requests, every check except
       # - positive_data_acceptance: the contract's rules across parameters (from differs from to, end
       #   after start) cannot be written in OpenAPI 3.0, so a request can match the schema and still
       #   be a documented 400;
-      # - not_a_server_error, for runAnalysis only: `analyzer: ai` is a documented 503 until the AI
-      #   Analysis Service exists (D-062).
+      # - not_a_server_error, for runAnalysis only: `analyzer: ai` is a documented 503 here, because CI
+      #   has no key for the AI model (D-080).
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -584,7 +584,7 @@ jobs:
           [ -n "$token" ] || { echo "::error::No token from the login"; exit 1; }
           echo "::add-mask::$token"
           run() {
-            schemathesis run contracts/openapi-v1.1-draft.yaml --url http://localhost:8080 \
+            schemathesis run contracts/openapi.yaml --url http://localhost:8080 \
               -H "Authorization: Bearer $token" --max-examples 20 --workers 1 --request-timeout 30 --checks all "$@"
           }
           failed=0
@@ -607,7 +607,7 @@ jobs:
         run: $COMPOSE down -v
 
   # FE-8 part 1 (D-041): Schemathesis against the Prism mock of the v1.1 contract
-  # (contracts/openapi-v1.1-draft.yaml until it replaces openapi.yaml, D-055; FE-10). Prism answers
+  # (contracts/openapi.yaml, D-085; FE-10). Prism answers
   # with the contract's own examples, so this catches examples that do not match their schema and
   # responses the contract does not declare. Only positive requests: the mock does not validate input
   # the way the back-end does (part 2 in "Full stack on the lab" covers that).
@@ -640,7 +640,7 @@ jobs:
 
       - name: Schemathesis against the mock
         run: |
-          schemathesis run contracts/openapi-v1.1-draft.yaml --url http://127.0.0.1:4600 \
+          schemathesis run contracts/openapi.yaml --url http://127.0.0.1:4600 \
             -H 'Authorization: Bearer mock' \
             --phases examples,coverage,fuzzing --mode positive --max-examples 30 --workers 1 \
             --checks response_schema_conformance,content_type_conformance,status_code_conformance,response_headers_conformance

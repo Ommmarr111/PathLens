@@ -2,7 +2,7 @@
 
 **Version 1.0, Dec 15, 2026. Owner: Omar. Approved by Omar on Dec 15; items marked [Pending] are still open.**
 
-**Companion documents:** `architecture/PathLens Phase 2 Technical Baseline.md` (how it is built), `architecture/PathLens Backend Implementation Guidelines - Phase 2 Addendum.md`, `/contracts/openapi-v1.1-draft.yaml` (contract draft, BE-10), `decisions.md` (D-045 to D-050), `PathLens Phase 2 Status.md`.
+**Companion documents:** `architecture/PathLens Phase 2 Technical Baseline.md` (how it is built), `architecture/PathLens Backend Implementation Guidelines - Phase 2 Addendum.md`, `/contracts/openapi.yaml` (contract v1.1, BE-10), `decisions.md` (D-045 to D-050), `PathLens Phase 2 Status.md`.
 
 **Team:** Omar (Back-end lead, rule-based RCA engine, integration) · Raghad (AI Analysis Service, AI evaluation) · Abdaltwab (Front-end) · George and Ali (Network, lab)
 
