@@ -90,6 +90,7 @@ Each folder has its own README with the commands for day-to-day work.
 | UI (React, Vite) | [`frontend`](frontend/README.md) | `npm ci`, then `npm run dev` (http://localhost:5173) | Abdaltwab |
 | Network lab and `topology.yaml` | [`lab`](lab/README.md) | `bash lab/lab-check.sh` (prints `LAB OK`) | George, Ali |
 | Helper scripts (Python) | [`scripts`](scripts/README.md) | Seed, Grafana dashboard, end-to-end test | George, Raghad |
+| AI service (Python) | [`ai-service`](ai-service/README.md) | `python3 -m unittest discover -s ai-service/tests` | Raghad |
 | AI contracts | [`contracts/ai`](contracts/ai) | Evidence bundle and analysis result schemas | Raghad |
 
 Other folders: `contracts` (the API contract, `openapi.yaml`), `db` (database scripts), `demo/checkout`

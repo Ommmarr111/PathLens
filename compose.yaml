@@ -87,6 +87,16 @@ services:
     networks: [management]
     restart: unless-stopped
 
+  # AI Analysis Service (AI-4): evidence bundle in, checked result out. Only the back-end calls it, so no
+  # published port, and never on a lab network. Built from the repository root: see ai-service/Dockerfile.
+  ai-service:
+    logging: *default-logging
+    build:
+      context: .
+      dockerfile: ai-service/Dockerfile
+    networks: [management]
+    restart: unless-stopped
+
   # The UI (FE, DO-9): the Vite build behind nginx, which forwards /api to the back-end (same origin).
   # Open http://localhost:${FRONTEND_PORT:-4173}.
   frontend:

@@ -1,0 +1,3 @@
+-r requirements.txt
+# fastapi.testclient needs it.
+httpx==0.29.0
