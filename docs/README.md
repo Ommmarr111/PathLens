@@ -4,7 +4,7 @@
 |---|---|
 | `PathLens Proposal.md` | Project proposal (v2.1) |
 | `PathLens Phase 1 Execution Plan.md` | Phase 1 plan, owners, timeline (v1.1) |
-| `PathLens Phase 2 Execution Plan.md` | Phase 2 plan, owners, stages, manual baseline (v1.0) |
+| `PathLens Phase 2 Execution Plan.md` | Phase 2 plan, owners, stages, simple comparison (v1.0) |
 | `PathLens Phase 2 Status.md` | Phase 2 weekly snapshot and choices to confirm |
 | `ai-model-shortlist.md` | AI model candidates and the first choice (AI-2) |
 | `ai-model-switch.md` | AI model in use, plan B, and how to switch (D-081) |

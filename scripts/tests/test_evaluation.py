@@ -115,6 +115,10 @@ class Evaluation(unittest.TestCase):
             self.assertEqual([row[k] for k in ("answers", "top1", "top3", "layer_correct", "refused", "invalid")], [26, 26, 26, 26, 0, 0], kind)
             self.assertEqual([row[k] for k in ("consistent", "repeated", "network_blamed", "negative_answers")], [13, 13, 0, 4], kind)
         self.assertEqual(results["summary"]["ai"]["median_ms"], 9000)
+        # Every made-up bundle is the 200 ms delay on L3, so the simple comparison says L3 26 times: right in the runs on L3.
+        on_l3 = sum(run["target_link"] == "L3" and run["scenario_id"] != UNDETECTED for run in self.log["runs"])
+        simple = results["summary"]["simple"]
+        self.assertEqual([simple[k] for k in ("answers", "top1", "invalid")], [26, on_l3, 0])
         self.assertEqual(results["false_positives"], [])
         self.assertIn("| 28 | 26/28 (93 %) | 10.0 s | 10.0 s | 0 | 0 |", self.report)
         self.assertIn(f"run-0014 ({UNDETECTED})", self.report)

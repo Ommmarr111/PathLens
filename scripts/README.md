@@ -8,8 +8,8 @@ Python helper scripts only, never a runtime service (Execution Plan §3).
 | `faults/fault_runner.py` | Fault runner (NW-13, D-067): injects catalogue scenarios on the running lab and appends each run to a `fault_log.json` | George, Ali |
 | `faults/burst_resolution.py` | 1 s against 5 min (NW-15): numbers and chart of the microburst runs of a `fault_log.json`, read at both resolutions | George, Ali |
 | `evaluation/collect.py` | Saves the incidents of a batch with their bundles and rules results from the running back-end (AI-6) | Raghad |
-| `evaluation/evaluate.py` | Scores a whole batch: rules, AI and manual, detection, false positives, consistency (AI-6, AI-7) | Raghad |
-| `evaluation/manual.py`, `evaluation/manual/` | The operator's list, questions and Grafana for the manual baseline (MB-1); how to: `evaluation/manual/README.md` | George, Ali |
+| `evaluation/evaluate.py` | Scores a whole batch: rules, AI and the simple comparison, detection, false positives, consistency (AI-6, AI-7) | Raghad |
+| `evaluation/biggest_change.py` | The simple comparison in the evaluation: blame whatever changed most (D-086). `evaluate.py` runs it | Omar |
 | topology loader | Loads `topology.yaml` for the lab | George |
 | synthetic span generator | Test spans for Tempo (not needed so far: CI uses real checkout spans) | — |
 | `e2e/e2e.sh` | The end-to-end test (BE-7, D-039): starts the lab and the platform, then checks every Phase 1 item it can, takes link L2 down for a minute to check one incident and its analysis (BE-20), and prints `E2E OK`. Bash and Docker only; its Python part runs in the `e2e-check` container. See `docs/demo-script.md` | Omar |
@@ -30,7 +30,7 @@ python3 scripts/evaluation/collect.py <fault_log.json> <batch folder>       # in
 python3 scripts/evaluation/evaluate.py <fault_log.json> <batch folder>      # results.md and results.json
 ```
 
-A manual diagnosis is an analysis result with `analyzer.kind` `manual`, saved in the same folder as `<incident>.manual.json`. `evaluation/manual.py` writes these files. How everything is counted is in the first lines of `evaluate.py`. After a new prompt or model, copy the bundles and rules results to a new folder, so both results are kept.
+`evaluate.py` answers every bundle itself with the simple comparison, so that column needs no file. How everything is counted is in the first lines of `evaluate.py`. After a new prompt or model, copy the bundles and rules results to a new folder, so both results are kept.
 
 ## grafana_dashboard.py
 

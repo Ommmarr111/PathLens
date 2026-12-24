@@ -1,4 +1,4 @@
-"""Score a whole batch: rules, AI and manual on the same fault runs (AI-6, AI-7).
+"""Score a whole batch: rules, AI and a simple comparison on the same fault runs (AI-6, AI-7).
 
 Usage, from the repository root:
     python3 scripts/evaluation/evaluate.py <fault_log.json> <folder> [<output folder>]
@@ -7,9 +7,11 @@ The folder holds, for each incident <name>:
     <name>.bundle.json                      the evidence bundle
     <name>.rules.json or <name>.result.json the rule engine's result (collect.py, or .github/scripts/incident-check.py)
     <name>.ai.json                          the AI's answer (python -m pathlens_ai.batch)
-    <name>.manual.json                      the operator's result, analyzer.kind manual (Execution Plan §4)
+    <name>.manual.json                      a person's result, analyzer.kind manual (not planned any more, D-086)
 and, from collect.py, incidents.json: all incidents of the batch. Without it the bundles are the incidents, and an
 incident that has no bundle is not counted.
+
+The column simple needs no file: biggest_change.py answers every bundle here (D-086).
 
 Writes results.json (every score) and results.md (the tables) to the output folder, default <folder>.
 Exit code 0 when the batch was scored, 1 when the input is wrong, 2 for wrong arguments.
@@ -27,10 +29,13 @@ import statistics
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ai_contracts  # noqa: E402
+import biggest_change  # noqa: E402
 from ai_contracts import parse_time  # noqa: E402
 
 SUFFIXES = {"rules": (".rules.json", ".result.json"), "ai": (".ai.json",), "manual": (".manual.json",)}
+KINDS = ("rules", "ai", "simple", "manual")
 
 
 def read(path):
@@ -46,6 +51,8 @@ def load_folder(folder):
         if incident_id in bundles:
             raise ValueError(f"{path.name}: incident {incident_id} has two bundles")
         bundles[incident_id], answers[incident_id] = bundle, {}
+        simple = biggest_change.analyze(bundle)
+        answers[incident_id]["simple"] = {"result": simple, "valid": not ai_contracts.result_errors(simple, bundle)}
         for kind, suffixes in SUFFIXES.items():
             found = next((folder / (name + s) for s in suffixes if (folder / (name + s)).exists()), None)
             document = read(found) if found else None
@@ -164,6 +171,7 @@ def report(lines, false, kinds, versions):
     seconds = [line["detection_s"] for line in detected]
     out = ["# Evaluation results", "", "Written by `scripts/evaluation/evaluate.py`; how it counts is in its first lines.", ""]
     out += [f"- **{kind}:** {', '.join(versions[kind]) or 'no readable answer'}" for kind in kinds]
+    out += ["", "`simple` blames whatever changed most (`biggest_change.py`). It replaces the diagnosis by a person (D-086) and is not one."]
     out += ["", "## Detection", ""]
     out += table(["Completed runs", "Detected", "Median time to detect", "Longest", "False positives", "Extra incidents"],
                  [[len(lines), share(len(detected), len(lines)), f"{statistics.median(seconds):.1f} s" if seconds else "—",
@@ -223,7 +231,7 @@ def main(argv):
         print("\n".join(errors), file=sys.stderr)
         return 1
     lines, false = score_batch(log, catalogue, incidents, bundles, answers)
-    kinds = [kind for kind in SUFFIXES if any(kind in line["analyzers"] for line in lines)]
+    kinds = [kind for kind in KINDS if any(kind in line["analyzers"] for line in lines)]
     versions = {kind: sorted({" ".join(filter(None, (a["result"]["analyzer"]["version"], a["result"]["analyzer"]["model"])))
                               for by_kind in answers.values() for k, a in by_kind.items() if k == kind and a["valid"]}) for kind in kinds}
     text = report(lines, false, kinds, versions)

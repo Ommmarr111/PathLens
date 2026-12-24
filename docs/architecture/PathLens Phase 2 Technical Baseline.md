@@ -17,7 +17,7 @@ To change a decision, open an issue. The back-end lead decides and records it in
 
 ## 1. Phase 2 in one page
 
-**Goal** [Confirmed, Proposal §4, §5]. Every problem the lab produces becomes an incident. PathLens attributes it to a layer, ranks the top-3 suspect components with evidence, and an AI service answers the same question from the same evidence. Both are scored against ground truth on ≥ 20 injected faults, and against a manual baseline. Uptime, MTTR and SLA reports come from the same data.
+**Goal** [Confirmed, Proposal §4, §5]. Every problem the lab produces becomes an incident. PathLens attributes it to a layer, ranks the top-3 suspect components with evidence, and an AI service answers the same question from the same evidence. Both are scored against ground truth on ≥ 20 injected faults, and against a simple comparison (D-086). Uptime, MTTR and SLA reports come from the same data.
 
 **What the demo shows** [Assumption, built from Proposal §4 Objectives]
 1. The lab runs under load. The fault runner injects 200 ms delay on L3.
@@ -25,7 +25,7 @@ To change a decision, open an issue. The back-end lead decides and records it in
 3. The rule engine answers: layer `network`, rank 1 `L3`, with the evidence: L3 probe RTT up, `outside_db_ms` up, `server_ms` flat.
 4. The AI service answers from the same bundle; both answers are shown side by side.
 5. The fault is undone; the incident closes; MTTR and the SLA report update.
-6. The evaluation table: top-1 / top-3 / layer accuracy, detection time, false positives, for rules, AI and manual.
+6. The evaluation table: top-1 / top-3 / layer accuracy, detection time, false positives, for rules, AI and a simple comparison (D-086).
 7. The microburst run: visible at 1 s, invisible at 5 min.
 
 **Architecture (Phase 2 parts in bold)** [Confirmed shape, Proposal §6; AI direction Omar, Dec 15]
