@@ -1,32 +1,61 @@
 using System.Diagnostics;
 using System.Net;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using PathLens.Infrastructure.Errors;
 
 namespace PathLens.Infrastructure.Http;
 
 /// <summary>
-/// The error rules shared by the Prometheus and Tempo clients (Guidelines §9.2, §9.3):
+/// The error rules shared by the Prometheus, Tempo and AI service clients (Guidelines §9.2, §9.3):
 /// one retry on connection failure only, never after a timeout; unreachable → 503
 /// <c>upstream_unavailable</c>, timeout → 504 <c>upstream_timeout</c>, error reply → 502 <c>upstream_error</c>.
 /// </summary>
 internal static class UpstreamHttp
 {
-    public static async Task<(HttpStatusCode Status, string Body)> GetAsync(
+    public static Task<(HttpStatusCode Status, string Body)> GetAsync(
         HttpClient httpClient,
         string upstream,
         string call,
         string url,
         ILogger logger,
         CancellationToken cancellationToken,
-        params HttpStatusCode[] acceptedErrorStatuses)
+        params HttpStatusCode[] acceptedErrorStatuses) =>
+        SendAsync(() => httpClient.GetAsync(url, cancellationToken), upstream, call, url, logger, cancellationToken, acceptedErrorStatuses);
+
+    /// <summary>A POST with a JSON body. The one retry is safe: without a connection the server never got the request.</summary>
+    public static Task<(HttpStatusCode Status, string Body)> PostJsonAsync(
+        HttpClient httpClient,
+        string upstream,
+        string call,
+        string url,
+        string json,
+        ILogger logger,
+        CancellationToken cancellationToken,
+        params HttpStatusCode[] acceptedErrorStatuses) =>
+        SendAsync(
+            async () =>
+            {
+                using var content = new StringContent(json, Encoding.UTF8, "application/json");
+                return await httpClient.PostAsync(url, content, cancellationToken);
+            },
+            upstream, call, url, logger, cancellationToken, acceptedErrorStatuses);
+
+    private static async Task<(HttpStatusCode Status, string Body)> SendAsync(
+        Func<Task<HttpResponseMessage>> send,
+        string upstream,
+        string call,
+        string url,
+        ILogger logger,
+        CancellationToken cancellationToken,
+        HttpStatusCode[] acceptedErrorStatuses)
     {
         for (var attempt = 1; ; attempt++)
         {
             var stopwatch = Stopwatch.StartNew();
             try
             {
-                using var response = await httpClient.GetAsync(url, cancellationToken);
+                using var response = await send();
                 var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
                 logger.LogInformation(

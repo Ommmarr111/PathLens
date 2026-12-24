@@ -1,6 +1,6 @@
 namespace PathLens.Infrastructure.Errors;
 
-/// <summary>Prometheus or Tempo answered with an error. Mapped to 502 <c>upstream_error</c>.</summary>
+/// <summary>Prometheus, Tempo or the AI Analysis Service answered with an error. Mapped to 502 <c>upstream_error</c>.</summary>
 public sealed class UpstreamErrorException(string upstream, string message, Exception? innerException = null)
     : Exception(message, innerException)
 {

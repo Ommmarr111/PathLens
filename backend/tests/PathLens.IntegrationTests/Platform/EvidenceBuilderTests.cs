@@ -281,6 +281,7 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         var service = new AnalysisService(
             new EvidenceRepository(context),
             new AnalysisRepository(context, new FixedTime()),
+            new FakeAi(),
             RulesFile.LoadFile(Path.Combine(AppContext.BaseDirectory, "config", "rules.json")),
             new FixedTime());
         var first = (await service.RunAsync("inc-be15-l3", "rules", Ct)).Value;
@@ -295,6 +296,30 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         Assert.Equal(("rules", "pathlens-rules", "0.2.0", true, "ok", "network"), (row.AnalyzerKind, row.AnalyzerName, row.AnalyzerVersion, row.Valid, row.Status, row.Layer));
         Assert.Null(row.Model);
         Assert.Equal("inc-be15-l3-b1", row.BundleId);
+
+        // An AI answer of any shape can be stored (P2 Baseline §4.6: every answer is kept).
+        var text = (await service.RunAsync("inc-be15-l3", "ai", Ct)).Value;
+        var wrong = (await service.RunAsync("inc-be15-l3", "ai", Ct)).Value;
+        Assert.Equal(("inc-be15-l3-ai-1", "inc-be15-l3-ai-2"), (text.AnalysisId, wrong.AnalysisId));
+        var listed = await new AnalysisRepository(context, new FixedTime()).ListAsync("inc-be15-l3", Ct);
+        Assert.Equal(["I think it is L3", null], listed.Where(a => a.AnalyzerKind == PathLens.Domain.Analysis.AnalyzerKind.Ai).Select(a => a.RawOutput));
+        Assert.All(listed.Where(a => a.AnalyzerKind == PathLens.Domain.Analysis.AnalyzerKind.Ai), a => Assert.Equal((false, "wrong"), (a.Valid, a.Errors.Single())));
+        Assert.Equal("fake-model-1", (await context.Analysis.AsNoTracking().SingleAsync(a => a.AnalysisId == "inc-be15-l3-ai-2", Ct)).Model);
+    }
+
+    /// <summary>First an answer that is no JSON, then a result that breaks the schema.</summary>
+    private sealed class FakeAi : IAiAnalyzer
+    {
+        private readonly Queue<AiAnswer> _answers = new(
+        [
+            new AiAnswer(false, ["wrong"], null, "I think it is L3"),
+            new AiAnswer(false, ["wrong"], """
+                {"status":"sure","layer":"L3","analyzer":{"kind":"ai","name":"pathlens-ai","version":"prompt-v1","model":"fake-model-1"},
+                 "produced_at":"2027-02-10T14:07:09.123Z","duration_ms":12.5}
+                """, null),
+        ]);
+
+        public Task<AiAnswer> AnalyzeAsync(PathLens.Domain.Evidence.EvidenceBundle bundle, CancellationToken cancellationToken) => Task.FromResult(_answers.Dequeue());
     }
 
     private static async Task WriteResultAsync(string name, string json)

@@ -1,7 +1,7 @@
 namespace PathLens.Infrastructure.Errors;
 
 /// <summary>
-/// Prometheus or Tempo could not be reached (after the one retry). Mapped to 503 <c>upstream_unavailable</c>.
+/// Prometheus, Tempo or the AI Analysis Service could not be reached (after the one retry). Mapped to 503 <c>upstream_unavailable</c>.
 /// </summary>
 public sealed class UpstreamUnavailableException(string upstream, string message, Exception? innerException = null)
     : Exception(message, innerException)

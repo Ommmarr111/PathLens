@@ -9,11 +9,13 @@ namespace PathLens.Application.Analysis;
 /// <c>POST /api/analysis</c> (BE-17; Phase 2 Baseline §4.3; OpenAPI v1.1 <c>runAnalysis</c>): runs an analyzer on the
 /// stored bundle of an incident and stores the answer. Order of checks: the body (400), the incident (404
 /// <c>unknown_incident</c>), the bundle (409 <c>evidence_not_ready</c>). <c>rules</c> runs the engine in-process;
-/// <c>ai</c> answers 503 until the AI Analysis Service exists (AI-4).
+/// <c>ai</c> asks the AI Analysis Service and stores its answer also when it is invalid. When the service gives no answer
+/// (503, 504 or 502), nothing is stored.
 /// </summary>
 public sealed partial class AnalysisService(
     IEvidenceRepository evidence,
     IAnalysisRepository analyses,
+    IAiAnalyzer ai,
     RuleOptions rules,
     TimeProvider timeProvider)
 {
@@ -51,7 +53,7 @@ public sealed partial class AnalysisService(
 
         if (analyzer == Ai)
         {
-            return new Error(ErrorCodes.UpstreamUnavailable, "AI service not available", "The AI Analysis Service is not deployed yet (AI-4).");
+            return await analyses.AddAiAsync(incidentId!, bundle.BundleId, await ai.AnalyzeAsync(bundle, cancellationToken), cancellationToken);
         }
 
         // The engine is pure: the clock and the duration are measured here.

@@ -2,7 +2,7 @@
 
 Takes one evidence bundle and returns one analysis result. Python, its own container, owner Raghad (AI-4, AI-5). Design: Phase 2 Technical Baseline §4.6 and Guidelines Phase 2 Addendum §10.
 
-**State:** connected to Gemini Hydrogen (why: `docs/ai-model-shortlist.md`). Tested with a fake provider only: no real answer has been seen yet, because that needs a key. The back-end does not call this service yet (BE-17 part 2).
+**State:** connected to Gemini Hydrogen (why: `docs/ai-model-shortlist.md`). Tested with a fake provider only: no real answer has been seen yet, because that needs a key. The back-end calls it for every new incident, and for `POST /api/analysis` with `analyzer: ai`.
 
 ## Settings
 
@@ -10,7 +10,7 @@ Takes one evidence bundle and returns one analysis result. Python, its own conta
 |---|---|---|
 | `AI_MODEL_API_KEY` | empty | From https://aistudio.google.com/api-keys, in `.env` only. Empty: `POST /v1/analyze` answers 503 `model_not_configured` |
 | `AI_MODEL` | `gemini-4-hydrogen` | Any Gemini text model with structured outputs, for example `gemini-3.5-flash-lite` |
-| `AI_MODEL_TIMEOUT_S` | 55 | Below the 60 s planned for the back-end |
+| `AI_MODEL_TIMEOUT_S` | 55 | Below the 60 s that the back-end waits (`AiService:TimeoutSeconds`) |
 
 The thinking level is fixed in `gemini.py` (`high`). Changing it changes the answers, like a new prompt.
 
