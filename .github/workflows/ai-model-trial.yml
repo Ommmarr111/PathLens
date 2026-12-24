@@ -1,13 +1,14 @@
 # Try an AI model on real evidence bundles before the evaluation (docs/ai-model-switch.md): the bundles and rules
 # results of an "Incident check (BE-12)" run go to the model, and evaluate.py scores both. Started by hand only.
-# Needs the repository secret AI_MODEL_API_KEY. This is a trial, not the evaluation batch (NW-16).
+# Needs the repository secret AI_MODEL_API_KEY. With the ID of an "Evaluation batch (NW-16)" run it asks the AI about that
+# batch: this is then the AI part of the evaluation.
 name: AI model trial
 
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: ID of the "Incident check (BE-12)" run that has the bundles (kept for 90 days)
+        description: ID of the "Incident check (BE-12)" or "Evaluation batch (NW-16)" run that has the bundles
         default: '51132528009'
       model:
         description: Gemini model name; empty = the default of the AI service
@@ -38,7 +39,7 @@ jobs:
         with:
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
-          pattern: incidents-*
+          pattern: '{incidents-*,evaluation-batch}'
           path: ${{ runner.temp }}/trial
 
       - name: Ask the model

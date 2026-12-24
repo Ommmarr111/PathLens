@@ -1,0 +1,119 @@
+# The evaluation batch (NW-16): every scenario of the catalogue twice, 28 runs in shuffled order, on one runner that does
+# nothing else. About 4 hours; a GitHub job may take 6. The detector's values were calibrated on the same kind of machine
+# (D-070). Started by hand only. It keeps two artifacts:
+#   evaluation-batch: fault log, incidents, bundles, rules results. Next: the workflow "AI model trial" with this run's ID.
+#   operator:         the metrics, the traces and the list of incidents for the manual baseline (MB-1), without the answers.
+#                     An operator must not open evaluation-batch or this run's log: both name the faults.
+name: Evaluation batch (NW-16)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Empty = the whole batch. Scenario IDs separated by spaces = a short try-out
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  batch:
+    name: Fault runs on one host
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      COMPOSE: docker compose --env-file .env.example --profile lab
+      SCENARIOS: ${{ inputs.scenarios }}
+      # The AI is asked once, afterwards, about the stored bundles (D-081).
+      ANALYSIS_AUTO_ANALYZERS: rules
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install what the runner needs (scripts/README.md)
+        run: pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4
+
+      - name: The host (named in the results, Execution Plan §7)
+        run: |
+          BATCH="$RUNNER_TEMP/batch"; OPERATOR="$RUNNER_TEMP/operator"
+          printf 'BATCH=%s\nOPERATOR=%s\n' "$BATCH" "$OPERATOR" >> "$GITHUB_ENV"
+          mkdir -p "$BATCH" "$OPERATOR"
+          { echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_RUN_ID"; uname -srm; nproc; lscpu | grep 'Model name'; free -h | sed -n 2p; docker --version; } | tee "$BATCH/host.txt"
+
+      - name: Passwords for this run only
+        run: |
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
+
+      - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
+
+      - name: Start everything (lab, platform, demo load)
+        run: $COMPOSE up -d --build
+
+      # The steps after this one also run when a fault run was aborted, so that the batch is not lost.
+      - name: Inject the faults
+        run: |
+          if [ -n "$SCENARIOS" ]; then
+            python3 scripts/faults/fault_runner.py --log "$BATCH/fault_log.json" $SCENARIOS
+          else
+            python3 scripts/faults/fault_runner.py --log "$BATCH/fault_log.json" --all
+          fi
+
+      - name: Save the incidents, bundles and rules results
+        if: ${{ !cancelled() }}
+        run: |
+          sleep 90
+          python3 scripts/ai_contracts.py fault-log "$BATCH/fault_log.json"
+          AUTH_VIEWER_USERNAME="$(sed -n 's/^AUTH_VIEWER_USERNAME=//p' .env.example)" \
+            python3 scripts/evaluation/collect.py "$BATCH/fault_log.json" "$BATCH"
+
+      - name: Score the rules
+        if: ${{ !cancelled() }}
+        run: |
+          python3 scripts/evaluation/evaluate.py "$BATCH/fault_log.json" "$BATCH"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$BATCH/results.md"
+
+      - name: The operator's list, metrics and traces
+        if: ${{ !cancelled() }}
+        run: |
+          python3 scripts/evaluation/manual.py sheet "$BATCH" "$OPERATOR"
+          $COMPOSE stop prometheus tempo
+          docker cp pathlens-prometheus:/prometheus "$RUNNER_TEMP/prometheus-copy"
+          # The folder that holds the time series: /prometheus itself or its folder data.
+          mv "$(dirname "$(find "$RUNNER_TEMP/prometheus-copy" -type d -name chunks_head)")" "$OPERATOR/prometheus"
+          rm -f "$OPERATOR/prometheus/lock"
+          $COMPOSE cp tempo:/var/tempo "$OPERATOR/tempo"
+          sudo chmod -R a+rX "$OPERATOR"
+          du -sh "$OPERATOR"/*
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: evaluation-batch
+          path: ${{ env.BATCH }}
+          retention-days: 90
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: operator
+          path: ${{ env.OPERATOR }}
+          include-hidden-files: true
+          retention-days: 90
+
+      - name: What the back-end logged
+        if: always()
+        run: $COMPOSE logs --no-color backend | grep -E "Incident|Evidence bundle|Analys|Cycle failed" | tail -150 || true
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v

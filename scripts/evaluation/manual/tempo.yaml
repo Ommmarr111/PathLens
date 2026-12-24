@@ -1,0 +1,15 @@
+# Tempo for the manual baseline: ops/tracing/tempo.yaml, except that it never deletes the old traces of the batch.
+server:
+  http_listen_port: 3200
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+compactor:
+  compaction:
+    block_retention: 87600h
