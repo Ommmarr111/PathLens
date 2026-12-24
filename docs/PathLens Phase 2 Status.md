@@ -10,7 +10,7 @@ Live task tracking is on the GitHub Project board. Decisions are in `/docs/decis
 |---|---|
 | Phase 1 | Closed Dec 12: every goal met [Confirmed, decisions D-040 to D-044] |
 | Stage | Stage 0 to 2: back-end work that needs no lab change is done first |
-| Deadline | [Pending], weeks 7 to 16 (Proposal §5) |
+| Deadline | Jan 1, 2027 (D-084) |
 | Phase 2 documents | Approved by Omar Dec 15, merged to `main` (PR #40): Execution Plan v1.0, Technical Baseline v1.0, Guidelines addendum v1.0, `/contracts/openapi-v1.1-draft.yaml` (validated as OpenAPI 3.0.3), decisions D-045 to D-050; D-051 to D-054 added Dec 18 |
 | Code | On `omar`: BE-11 tables (D-057), BE-14 JWT login (D-058), BE-15 evidence builder (D-060), BE-16 rule engine v1 (D-061), BE-17 `POST /api/analysis` for `rules` (D-062; `ai` waits on AI-4), BE-9 detection values (D-070), BE-12 detector and `GET /api/incidents` (D-072), BE-13 uptime and MTTR (D-073), BE-18 rule engine v2 (D-074), BE-19 daily SLA job, report and CSV export (D-075), BE-20 end-to-end test with one fault (D-076). BE-10 waits on the review by Abdaltwab and Raghad. NW-10 HTTP uptime probe (D-063) and NW-11 DNS on the request path with its probe (D-064), NW-12 CPU limits (D-065), NW-13 fault runner (D-067), DO-10 Tempo in Grafana (D-068); NW-14 all 14 scenarios confirmed (D-071), NW-15 first result in `docs/evaluation/burst-resolution` (repeat on the NW-16 batch) |
 | Lab checks V21 to V30 | V21 to V24 passed on the CI lab, V25 on a local lab (Dec 22) |
@@ -32,7 +32,7 @@ Live task tracking is on the GitHub Project board. Decisions are in `/docs/decis
 |---|---|---|
 | Review and approve the Phase 2 documents | Omar | Done (Dec 15) |
 | Walk the team through the Phase 2 book | Omar | Not started |
-| Agree the deadline with the team | Omar, team | [Pending] |
+| Agree the deadline with the team | Omar, team | Jan 1, 2027 (Omar, Dec 24; D-084) |
 | Split NW tasks between George and Ali | George, Ali | [Pending] |
 | AI model shortlist (AI-2) | Raghad | Not started |
 | Merge branch `omar` into `main` | Omar | Done (PR #40, Dec 15) |

@@ -6,7 +6,7 @@
 
 **Team:** Omar (Back-end lead, rule-based RCA engine, integration) · Raghad (AI Analysis Service, AI evaluation) · Abdaltwab (Front-end) · George and Ali (Network, lab)
 
-**Deadline:** [Pending] to be agreed with the team. The Proposal places Phase 2 in weeks 7 to 16 (Proposal §5), so this plan uses week numbers, not dates.
+**Deadline:** Jan 1, 2027 (D-084). Written before that: the Proposal places Phase 2 in weeks 7 to 16 (Proposal §5), so this plan uses week numbers, not dates.
 
 **Labels.** [Confirmed] = in the Proposal, Topology.yaml, Metrics.md, the Phase 1 plan, the repository, or a decision Omar gave on Dec 15. [Assumption] = our working choice until the team checks it. [Pending] = waits for a decision. Each claim cites its source.
 
@@ -232,7 +232,7 @@ New for Phase 2 [Assumption]:
 |The bundle baseline reaches ~345 s back, so a short quiet time puts the previous run in it|Closed: `quiet_before_s` = 420 (D-069)|
 |Prometheus keeps 7 days, too short for a monthly SLA|`sla_daily` rows (Technical Baseline §4.1)|
 |netem replaces tbf on the target interface while it runs|Known and accepted for loss and delay (AI-3 open point 6)|
-|Deadline not set|[Pending] fix it at kickoff; stages use week numbers until then|
+|Deadline not set|Closed: Jan 1, 2027 (D-084)|
 
 ---
 
@@ -240,8 +240,8 @@ New for Phase 2 [Assumption]:
 
 |#|Item|
 |---|---|
-|1|Phase 2 deadline and gate dates|
-|2|SLA target (for example a percent over a period)|
+|1|Phase 2 deadline: decided, Jan 1, 2027 (D-084)|
+|2|SLA target: decided, 99.5 % (D-083)|
 |3|AI model (GPT, Gemini, Llama, other; hosted or local)|
 |4|Detection thresholds and hold time|
 |5|Shape of the AI service's internal API (path, timeout, retries)|

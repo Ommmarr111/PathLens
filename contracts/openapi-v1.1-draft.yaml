@@ -567,7 +567,7 @@ paths:
       description: |
         One row per UTC day, computed by the back-end after the day ends (`sla_daily`). Today is not included.
         A day without probe samples has `uptime_pct: null` and `uptime_status: no_data`.
-        `sla_target_pct` is null until the SLA target is agreed ([Pending]); then `met` is null too.
+        `sla_target_pct` is null when no target is set; then `met` is null too.
         Max 92 days.
       parameters:
         - $ref: '#/components/parameters/Service'

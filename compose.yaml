@@ -72,8 +72,8 @@ services:
       # B needs statement logging on in the demo database (DEMO_DB_LOG_MIN_DURATION_MS=0).
       ServerTime__Source: ${SERVER_TIME_SOURCE:-pg_log}
       ServerTime__PgLog__Directory: /pg-log
-      # SLA target in percent of uptime (BE-19). Empty: no target, reports say neither met nor missed.
-      Sla__TargetPct: ${SLA_TARGET_PCT:-}
+      # SLA target in percent of uptime (D-083). Empty in .env: no target, reports say neither met nor missed.
+      Sla__TargetPct: ${SLA_TARGET_PCT-99.5}
       # The AI Analysis Service. "rules" alone: the AI runs only when an admin asks for it (POST /api/analysis).
       AiService__BaseUrl: http://ai-service:8000
       Analysis__AutoAnalyzers: ${ANALYSIS_AUTO_ANALYZERS:-rules,ai}

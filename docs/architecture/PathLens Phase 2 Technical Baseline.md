@@ -220,7 +220,7 @@ A pure Domain function: bundle in, result out. No I/O. Weights and thresholds in
 |---|---|---|
 | Uptime | `avg_over_time(probe_success{job="uptime_checkout"}[range]) × 100` | [Confirmed] Metrics.md R2, Phase 1 Baseline §4.7 |
 | MTTR | Mean of `resolved_at − opened_at` over incidents resolved in the range | [Confirmed] Phase 1 Baseline §4.7 |
-| SLA target | A percent of uptime over the days of the report | [Pending] value; set with `SLA_TARGET_PCT` (D-075) |
+| SLA target | A percent of uptime over the days of the report | 99.5 % (D-083); set with `SLA_TARGET_PCT` (D-075) |
 | SLA report | Per day from `sla_daily`; a period report adds up its days (uptime weighted by probe samples) | [Assumption] |
 | Daily job | 5 minutes after each UTC day ends, compute that day's row; fill every day missed since the last row. Days outside the 7-day retention get `no_data` for uptime | [Confirmed] D-075 |
 | Export | CSV first; other formats [Pending] | D-075 |

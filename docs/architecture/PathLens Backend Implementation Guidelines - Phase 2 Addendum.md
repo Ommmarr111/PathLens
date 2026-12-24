@@ -168,7 +168,7 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 | `Auth:InitialAdmin:Username` / `Password` | — (env) | Replaces `Auth:Stub:*` |
 | `Auth:InitialViewer:Username` / `Password` | — (env) | |
 | `Uptime:MaxRangeDays` | 7 | Prometheus retention |
-| `Sla:TargetPct` | `null` | [Pending]; `SLA_TARGET_PCT` in `.env` (D-075) |
+| `Sla:TargetPct` | `null` | 99.5 in Compose, `SLA_TARGET_PCT` in `.env` (D-083) |
 | `Sla:MaxDays` | 92 | [Assumption] |
 | `Sla:DailyEnabled` | `true` | |
 
