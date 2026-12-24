@@ -19,8 +19,9 @@ The two microburst scenarios (Fault 8) ran on the lab: five TCP bursts of 2 s ea
 
 **Setup.** One run per link on Dec 22, 2026, on a cloud machine, not on the team's lab host; without cAdvisor,
 postgres_exporter and the platform. Quiet time before the runs was 300 s and 31 s instead of the catalogue's
-420 s, which does not matter here because each run uses another link. The final numbers come from the evaluation
-batch (NW-16), with the same command on its fault log:
+420 s, which does not matter here because each run uses another link. The four microburst runs of the evaluation
+batch (NW-16, Dec 24) gave the same picture: 100 % every second, about 4 % over five minutes
+([results](../phase2-results/README.md)). The command:
 
 ```bash
 python3 scripts/faults/burst_resolution.py <batch>/fault_log.json <output folder>

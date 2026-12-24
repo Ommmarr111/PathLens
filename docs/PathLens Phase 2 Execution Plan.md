@@ -199,7 +199,7 @@ Same as Phase 1, as practised and recorded in `docs/decisions.md` [Confirmed]: O
 
 New for Phase 2 [Assumption]:
 - A scenario is used in an evaluation batch only after NW-14 confirms it on the lab.
-- Evaluation batches run on one lab host with no other load, and the host is named in the results.
+- Evaluation batches run on one host with no other load, and the host is named in the results. The Dec 24 batch ran on one GitHub runner (D-088).
 - Any change to detection or the engine after a batch means the batch is scored again (replay) and both versions are kept.
 
 ---

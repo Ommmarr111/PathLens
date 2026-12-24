@@ -15,7 +15,7 @@ Follow `/docs/architecture/PathLens Backend Implementation Guidelines.md`. The s
 | `src/PathLens.Api` | Controllers, DTOs, error mapping, `Program` |
 | `tests/PathLens.UnitTests` | Domain and Application tests |
 | `tests/PathLens.IntegrationTests` | API and database tests |
-| `config/metric-catalog.json` | Metric catalogue (empty until DO-7) |
+| `config/metric-catalog.json` | Metric catalogue |
 | `global.json` | Pins the .NET 10 SDK |
 | `.config/dotnet-tools.json` | Local `dotnet-ef` tool (used from T-11) |
 
