@@ -5,7 +5,7 @@
 This is the technical reference for Phase 2. It says how the Phase 2 parts are built and why. It **adds to** the Phase 1 Technical Baseline v1.2; everything there stays true unless §2 of this document names a change.
 
 - **Tasks and owners:** PathLens Phase 2 Execution Plan.
-- **API contract:** `/contracts/openapi.yaml` v1.0 until BE-10 merges v1.1; the draft is `/contracts/openapi-v1.1-draft.yaml`.
+- **API contract:** `/contracts/openapi.yaml`, version 1.1 (D-085).
 - **AI contracts:** `/contracts/ai/` (AI-1, AI-3).
 - **Implementation rules:** Backend Implementation Guidelines, Phase 2 addendum.
 
@@ -17,7 +17,7 @@ To change a decision, open an issue. The back-end lead decides and records it in
 
 ## 1. Phase 2 in one page
 
-**Goal** [Confirmed, Proposal §4, §5]. Every problem the lab produces becomes an incident. PathLens attributes it to a layer, ranks the top-3 suspect components with evidence, and an AI service answers the same question from the same evidence. Both are scored against ground truth on ≥ 20 injected faults, and against a manual baseline. Uptime, MTTR and SLA reports come from the same data.
+**Goal** [Confirmed, Proposal §4, §5]. Every problem the lab produces becomes an incident. PathLens attributes it to a layer, ranks the top-3 suspect components with evidence, and an AI service answers the same question from the same evidence. Both are scored against ground truth on ≥ 20 injected faults, and against a simple comparison (D-086). Uptime, MTTR and SLA reports come from the same data.
 
 **What the demo shows** [Assumption, built from Proposal §4 Objectives]
 1. The lab runs under load. The fault runner injects 200 ms delay on L3.
@@ -25,7 +25,7 @@ To change a decision, open an issue. The back-end lead decides and records it in
 3. The rule engine answers: layer `network`, rank 1 `L3`, with the evidence: L3 probe RTT up, `outside_db_ms` up, `server_ms` flat.
 4. The AI service answers from the same bundle; both answers are shown side by side.
 5. The fault is undone; the incident closes; MTTR and the SLA report update.
-6. The evaluation table: top-1 / top-3 / layer accuracy, detection time, false positives, for rules, AI and manual.
+6. The evaluation table: top-1 / top-3 / layer accuracy, detection time, false positives, for rules, AI and a simple comparison (D-086).
 7. The microburst run: visible at 1 s, invisible at 5 min.
 
 **Architecture (Phase 2 parts in bold)** [Confirmed shape, Proposal §6; AI direction Omar, Dec 15]
@@ -220,7 +220,7 @@ A pure Domain function: bundle in, result out. No I/O. Weights and thresholds in
 |---|---|---|
 | Uptime | `avg_over_time(probe_success{job="uptime_checkout"}[range]) × 100` | [Confirmed] Metrics.md R2, Phase 1 Baseline §4.7 |
 | MTTR | Mean of `resolved_at − opened_at` over incidents resolved in the range | [Confirmed] Phase 1 Baseline §4.7 |
-| SLA target | A percent of uptime over the days of the report | [Pending] value; set with `SLA_TARGET_PCT` (D-075) |
+| SLA target | A percent of uptime over the days of the report | 99.5 % (D-083); set with `SLA_TARGET_PCT` (D-075) |
 | SLA report | Per day from `sla_daily`; a period report adds up its days (uptime weighted by probe samples) | [Assumption] |
 | Daily job | 5 minutes after each UTC day ends, compute that day's row; fill every day missed since the last row. Days outside the 7-day retention get `no_data` for uptime | [Confirmed] D-075 |
 | Export | CSV first; other formats [Pending] | D-075 |

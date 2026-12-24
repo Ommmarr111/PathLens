@@ -103,7 +103,7 @@ Other folders: `contracts` (the API contract, `openapi.yaml`), `db` (database sc
 | What we are building | [`docs/PathLens Proposal.md`](docs/PathLens%20Proposal.md) |
 | Phase 2 plan and tasks | [`docs/PathLens Phase 2 Execution Plan.md`](docs/PathLens%20Phase%202%20Execution%20Plan.md) |
 | Phase 2 technical design | [`docs/architecture/PathLens Phase 2 Technical Baseline.md`](docs/architecture/PathLens%20Phase%202%20Technical%20Baseline.md) |
-| API contract | [`contracts/openapi.yaml`](contracts/openapi.yaml) (v1.1 draft: [`contracts/openapi-v1.1-draft.yaml`](contracts/openapi-v1.1-draft.yaml)) |
+| API contract | [`contracts/openapi.yaml`](contracts/openapi.yaml) |
 | Decisions | [`docs/decisions.md`](docs/decisions.md) |
 | Everything else | [`docs/README.md`](docs/README.md) |
 

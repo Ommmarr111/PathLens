@@ -2,11 +2,11 @@
 
 **Version 1.0, Dec 15, 2026. Owner: Omar. Approved by Omar on Dec 15; items marked [Pending] are still open.**
 
-**Companion documents:** `architecture/PathLens Phase 2 Technical Baseline.md` (how it is built), `architecture/PathLens Backend Implementation Guidelines - Phase 2 Addendum.md`, `/contracts/openapi-v1.1-draft.yaml` (contract draft, BE-10), `decisions.md` (D-045 to D-050), `PathLens Phase 2 Status.md`.
+**Companion documents:** `architecture/PathLens Phase 2 Technical Baseline.md` (how it is built), `architecture/PathLens Backend Implementation Guidelines - Phase 2 Addendum.md`, `/contracts/openapi.yaml` (contract v1.1, BE-10), `decisions.md` (D-045 to D-050), `PathLens Phase 2 Status.md`.
 
 **Team:** Omar (Back-end lead, rule-based RCA engine, integration) · Raghad (AI Analysis Service, AI evaluation) · Abdaltwab (Front-end) · George and Ali (Network, lab)
 
-**Deadline:** [Pending] to be agreed with the team. The Proposal places Phase 2 in weeks 7 to 16 (Proposal §5), so this plan uses week numbers, not dates.
+**Deadline:** Jan 1, 2027 (D-084). Written before that: the Proposal places Phase 2 in weeks 7 to 16 (Proposal §5), so this plan uses week numbers, not dates.
 
 **Labels.** [Confirmed] = in the Proposal, Topology.yaml, Metrics.md, the Phase 1 plan, the repository, or a decision Omar gave on Dec 15. [Assumption] = our working choice until the team checks it. [Pending] = waits for a decision. Each claim cites its source.
 
@@ -25,7 +25,7 @@ Phase 2 is done when all of these are true. Omar's rule (Dec 15): the Proposal i
 5. **Fault runner and ground truth.** Automated runner injects the scenarios of `contracts/ai/scenario-catalogue.json` and appends each run to `fault_log.json` (`contracts/ai/fault-log.schema.json`). At least 20 runs (Proposal §5; the catalogue sets 2 repeats × 14 scenarios = 28).
 6. **Evaluation.** Top-1 and top-3 accuracy, layer accuracy, detection time, false positives (Proposal §4 Objectives; scoring in `contracts/ai/README.md` "Scoring").
 7. **AI Analysis Service** (separate container) receives the same bundle and returns the same result shape, and the rules-versus-AI comparison: accuracy, consistency across repeats, invalid answers, latency (Proposal §4, §5).
-8. **Manual baseline.** "A measured evaluation against a manual baseline" (Proposal §4 Expected contributions). Design in §4 of this plan.
+8. **Comparison baseline.** "A measured evaluation against a manual baseline" (Proposal §4 Expected contributions). Replaced by a simple automatic comparison (D-086), see §4 of this plan.
 9. **One-second telemetry experiment.** "Demonstrate why one-second telemetry catches short bursts that five-minute polling misses" (Proposal §4 Objectives). Uses Fault 8 (microburst).
 10. **Real JWT login** with admin and viewer roles (Proposal §5, §7 table "Security").
 11. **UI:** incident view, trend charts, report export (Proposal §5 Phase 2). Uptime/MTTR/SLA pages filled (they are placeholders since FE-3).
@@ -59,9 +59,9 @@ Owners from Omar, Dec 15. [Confirmed] Task split inside each area is [Assumption
 |Person|Owns|
 |---|---|
 |Omar|All C#: incidents, detection, evidence builder, rule-based engine, uptime/MTTR/SLA endpoints, JWT, contract changes, integration, end-to-end test. Also CI and Compose (done by Claude at Omar's request since Dec 3, project memory).|
-|Raghad|AI Analysis Service (Python), model choice and prompt, AI evaluation: evaluation script, rules vs AI vs manual comparison, results write-up.|
+|Raghad|AI Analysis Service (Python), model choice and prompt, AI evaluation: evaluation script, rules vs AI vs simple comparison, results write-up.|
 |Abdaltwab|Incident view, uptime/MTTR/SLA pages, trend charts, report export, real login, contract tests for the new endpoints. Additions A2 and A3 in the UI.|
-|George, Ali|Lab prerequisites (HTTP probe, DNS on the request path, CPU limits), fault runner, confirming every scenario on the lab, 1 s vs 5 min experiment, manual-baseline operators.|
+|George, Ali|Lab prerequisites (HTTP probe, DNS on the request path, CPU limits), fault runner, confirming every scenario on the lab, 1 s vs 5 min experiment.|
 
 **Backups** [Assumption]: George and Ali cover each other. Omar covers the evaluation script if Raghad is blocked on the AI service. Raghad pairs with Omar if the evidence builder is late, because both depend on the bundle schema she wrote.
 
@@ -90,19 +90,16 @@ Owners from Omar, Dec 15. [Confirmed] Task split inside each area is [Assumption
 
 ---
 
-## 4. Manual baseline: design
+## 4. Simple comparison instead of the manual baseline
 
-Omar's proposal (Dec 15): diagnose the same fault runs by hand with Grafana, metrics and traces only, without the engine or the AI, then compare accuracy and diagnosis time. This plan keeps that and adds the rules that make the comparison fair. [Assumption] unless marked.
+**Changed on Dec 24 (D-086).** The plan was that George, Ali and Abdaltwab diagnose the same fault runs by hand (D-049). The team does not know the whole system well enough for that, so the result would measure their experience, not PathLens. The Proposal promises "a measured evaluation against a manual baseline" (§4): the results must say that this part was replaced, and by what.
 
-1. **Same runs.** The operator diagnoses incidents from the scored fault runs, not separate runs.
-2. **Blind.** The operator never injected that run and does not see `fault_log.json`. Runs are given in shuffled order, so repeats do not give the answer away. The catalogue itself is public in the repository; this is noted as a limit of the study.
-3. **Same starting point as the analyzers.** The operator gets what the bundle's `incident` object holds: `opened_at`, affected service and symptom [Confirmed fields, `evidence-bundle.schema.json`]. Nothing else.
-4. **Same tools for everyone.** Grafana only, with Prometheus and Tempo data sources. Not the PathLens UI, because its health colours already come from the back-end. Both are provisioned as code (Tempo since DO-10, D-068).
-5. **Same answer format.** The operator fills an analysis result with `analyzer.kind: manual`: layer, up to 3 suspects from the bundle's `candidates` list, short explanation. It is checked and scored by `scripts/ai_contracts.py` like the others.
-6. **Time.** A stopwatch from the moment the operator opens the incident to the answer, saved as `duration_ms`; timebox 10 minutes [Assumption, value to agree]. Detection time is not compared for manual, because nobody watches the lab around the clock; the comparison is diagnosis time against the analyzers' `duration_ms`.
-7. **Within 24 hours.** Tempo keeps 24 hours of blocks (D-044) [Confirmed], so each manual session happens within 24 hours of its runs.
-8. **How many.** All scored runs if time allows; at least one repeat of each scenario (14 runs) [Assumption].
-9. **Who.** George, Ali and Abdaltwab in rotation [Assumption]. Not Omar or Raghad, who built the analyzers.
+The replacement is `scripts/evaluation/biggest_change.py`: it blames the component whose metric changed most against its own normal value. It uses no topology, no thresholds and no layers.
+
+1. **Same runs, same evidence.** It answers the stored evidence bundle, like the rules and the AI.
+2. **Same scoring.** Top-1, top-3 and layer accuracy, by `scripts/evaluation/evaluate.py`.
+3. **Fixed before the batch.** Its one number is not changed after the results are known.
+4. **What it cannot show.** How long a person needs, or how often a person is right. No result may claim that.
 
 ---
 
@@ -115,7 +112,7 @@ Every gate is a Thursday demo of what actually runs, as in Phase 1. Dates [Pendi
 |0. Kickoff|End of week 7|Plan agreed. Detection design note (BE-9) merged. Contract v1.1 draft. AI model shortlist. Lab prerequisites started (NW-10 to NW-12).|
 |1. Incidents|End of week 9|HTTP uptime probe live. Incidents open and close on a manual netem run. `users` and `incidents` tables. JWT login. `/api/incidents`, `/api/uptime`, `/api/mttr` real. Fault runner writes `fault_log.json` for loss and delay.|
 |2. Engine on network faults|End of week 11|Evidence builder valid against the schema. Rule engine returns top-3 for Faults 1 to 4. Evaluation script scores a fault-runner batch end to end. AI service returns schema-valid answers on stored bundles.|
-|3. All Must items|End of week 13|All 8 fault types confirmed on the lab and in the runner. Full evaluation (≥ 20 runs) for rules and AI. Manual baseline sessions done. SLA reports and export. Incident view and trend charts on real data. 1 s vs 5 min result.|
+|3. All Must items|End of week 13|All 8 fault types confirmed on the lab and in the runner. Full evaluation (≥ 20 runs) for rules and AI. Simple comparison scored (D-086). SLA reports and export. Incident view and trend charts on real data. 1 s vs 5 min result.|
 |4. Additions|End of week 15|A1 to A4 in this order, each only if the previous stage is green. Final evaluation run and results write-up.|
 |5. Freeze and demo|Week 16|Fixes only. Clean-machine start, end-to-end test, demo script.|
 
@@ -152,7 +149,7 @@ Every gate is a Thursday demo of what actually runs, as in Phase 1. Dates [Pendi
 |1|AI-4|AI Analysis Service skeleton: Python container, internal API, health check, joins Compose|Starts with the platform; health ok|
 |2|AI-5|Bundle in, result out with the chosen model; refuses with `insufficient_evidence` when key signals are missing|Answers on the example bundles pass `ai_contracts.py result`|
 |2|AI-6|Evaluation script: per-result scores (already in `ai_contracts.py score`) plus false positives and consistency across repeats over a whole batch|One batch scored end to end|
-|3|AI-7|Rules vs AI vs manual comparison: accuracy, consistency, invalid answers, latency, diagnosis time|Results table and charts written|
+|3|AI-7|Rules vs AI vs simple comparison (§4): accuracy, consistency, invalid answers, latency|Results table and charts written|
 |4|AI-8 (A4)|Auto postmortem from the bundle and the result|Report text added to the SLA export|
 
 ### Abdaltwab
@@ -181,7 +178,7 @@ Split between the two [Pending]; they agree it at kickoff.
 |3|NW-15|1 s vs 5 min: the same microburst runs read at 1 s and at 5 min resolution|Chart and numbers in the results|
 |3|NW-16|Full evaluation batch on one lab host (≥ 20 runs)|Batch logged and scored|
 |3|DO-10|Tempo data source in Grafana for the manual baseline|Traces visible in Grafana|
-|3|MB-1|Manual baseline sessions (§4), with Abdaltwab|Manual results scored|
+|3|MB-1|Replaced by the simple comparison (§4, D-086)|Its column is in the results|
 
 ### Key hand-offs
 
@@ -213,7 +210,6 @@ New for Phase 2 [Assumption]:
 
 **Smaller versions that still pass** [Assumption]:
 - Fault 5 (DNS): if NW-11 is late, evaluate it with the DNS probe only and say so in the results.
-- Manual baseline: one repeat of each scenario (14 runs) instead of all.
 - SLA export: one format first. Which format [Pending].
 - AI service: a hosted model first, a local model only if time allows (depends on AI-2).
 
@@ -228,11 +224,11 @@ New for Phase 2 [Assumption]:
 |Fault 7 also raises `outside_db_ms` (checkout driver work), so the engine may blame the network|Covered in BE-18; it is the hard negative case (AI-3 README)|
 |Microburst hides in window means|`max` in `Signal`; add p99 or a short series if not enough (AI-1 open point 3)|
 |AI model cost, rate limits or downtime during a batch|Store bundles; run the AI on stored bundles, not live (AI-2 decides the model)|
-|Tempo keeps 24 h|Save bundles with incidents; manual sessions within 24 h|
+|Tempo keeps 24 h|Save bundles with incidents|
 |The bundle baseline reaches ~345 s back, so a short quiet time puts the previous run in it|Closed: `quiet_before_s` = 420 (D-069)|
 |Prometheus keeps 7 days, too short for a monthly SLA|`sla_daily` rows (Technical Baseline §4.1)|
 |netem replaces tbf on the target interface while it runs|Known and accepted for loss and delay (AI-3 open point 6)|
-|Deadline not set|[Pending] fix it at kickoff; stages use week numbers until then|
+|Deadline not set|Closed: Jan 1, 2027 (D-084)|
 
 ---
 
@@ -240,13 +236,13 @@ New for Phase 2 [Assumption]:
 
 |#|Item|
 |---|---|
-|1|Phase 2 deadline and gate dates|
-|2|SLA target (for example a percent over a period)|
+|1|Phase 2 deadline: decided, Jan 1, 2027 (D-084)|
+|2|SLA target: decided, 99.5 % (D-083)|
 |3|AI model (GPT, Gemini, Llama, other; hosted or local)|
 |4|Detection thresholds and hold time|
 |5|Shape of the AI service's internal API (path, timeout, retries)|
 |6|Evaluation values in the catalogue (repeats, quiet time, grace)|
-|7|Manual baseline timebox and number of runs (§4)|
+|7|Manual baseline: closed, replaced by a simple comparison (D-086)|
 |8|Additions A1 to A4 approved|
 |9|Split of tasks between George and Ali|
 |10|SLA export format|
