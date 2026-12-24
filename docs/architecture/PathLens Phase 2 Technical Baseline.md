@@ -68,7 +68,7 @@ Lab (unchanged) ──► Prometheus (+ HTTP uptime probe, DNS probe)      Tempo
 |---|---|---|---|
 | 1 | Back-end writes nothing except the topology seed (Baseline §2, principle 1) | Back-end writes `users`, `incidents`, bundles, results, `sla_daily`. Topology tables stay read-only | [Confirmed] Proposal §7 ("users and incidents are added in Phase 2"); write scope [Assumption] |
 | 2 | EF Core database-first and **read-only** (Baseline §4.6) | Still database-first (scaffold from SQL scripts, no migrations); writes allowed only on the Phase 2 tables | [Assumption], decision needed |
-| 3 | No background jobs (Guidelines §7) | Two background loops: detector and daily SLA job | [Assumption] |
+| 3 | No background jobs (Guidelines §7) | Four background loops: detector, evidence with rules, AI (D-082), daily SLA job | [Assumption] |
 | 4 | Python is never a runtime service (Execution Plan Phase 1 §3) | The AI Analysis Service is a Python runtime service | [Confirmed] Omar, Dec 15. Record as a decision |
 | 5 | Login stub; no endpoint checks tokens (Baseline §4.4) | JWT; every `/api/*` route except health and login needs a token | [Confirmed] Proposal §7 table "Security" |
 | 6 | DNS not on the request path; checkout uses `10.0.6.10` (Baseline §4.5) | checkout resolves the database by name through `dns`, and DB traffic must still cross R2, R1, R3 | [Confirmed need] AI-3 open point 3; the method: D-064 (NW-11) |
@@ -132,7 +132,7 @@ Symptom-based, per service. The only monitored service in v6 is `checkout` [Conf
 
 1. An incident opens.
 2. After `Analysis:DelaySeconds` [Pending; proposal 60 s, inside the 60 to 90 s fault durations of the catalogue], or when the incident resolves if that is earlier, the evidence builder builds one bundle and stores it.
-3. The analyzers in `Analysis:AutoAnalyzers` run on it (default `rules` and `ai`) and every result is stored.
+3. The analyzers in `Analysis:AutoAnalyzers` run on it (default `rules` and `ai`) and every result is stored. The AI runs in its own loop, so it never delays the bundle of the next incident; without an answer it is asked again after 1, 2 and 4 minutes (D-082).
 4. `POST /api/analysis` (admin) re-runs an analyzer on the stored bundle of an incident.
 
 - AI failures never block the incident or the rule result.
@@ -208,7 +208,7 @@ A pure Domain function: bundle in, result out. No I/O. Weights and thresholds in
 | Internal API | `POST /v1/analyze` (bundle in, result out), `GET /health`. Only the back-end calls it, on the management network; not in the public contract | [Assumption]; shape [Pending] BE-10 / AI-4 |
 | Output check | The service validates its answer with the same rules as `scripts/ai_contracts.py result` (jsonschema 4.26.0) | [Confirmed] tool and version, AI-1 README; reuse [Assumption] |
 | Invalid answer | Returned as an invalid answer (raw text and errors), not retried and not repaired, so "invalid answers" is measured honestly. The back-end stores it with `valid = false` | [Assumption] |
-| Retries | One retry on connection failure to the model provider only (same rule as Phase 1 HTTP clients) | [Assumption], Phase 1 Baseline §4.3 |
+| Retries | Inside one call: one retry on connection failure to the model provider only (same rule as Phase 1 HTTP clients). Automatic runs: asked again after 1, 2 and 4 minutes when there was no answer | [Assumption], Phase 1 Baseline §4.3; D-082 |
 | Timeout | Back-end → AI service `AiService:TimeoutSeconds` | [Pending]; proposal 60 s |
 | Repeatability | Lowest-randomness setting the chosen model offers; prompt and model version stored in `analyzer.version` / `analyzer.model` | [Assumption]; **Check** the model's docs |
 | Secrets | API key from environment only; never in the repo | [Confirmed rule] Phase 1 Baseline §4.6 |

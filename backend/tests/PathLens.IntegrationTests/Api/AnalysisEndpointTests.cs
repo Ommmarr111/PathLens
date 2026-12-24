@@ -51,6 +51,9 @@ public class AnalysisEndpointTests(PathLensApiFactory factory) : IClassFixture<P
 
         public ConcurrentBag<AiAnswer> StoredAi { get; } = [];
 
+        public Task<IReadOnlyList<string>> ListWithoutAiAsync(DateTimeOffset builtSince, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<StoredAnalysis> AddAiAsync(string incidentId, string bundleId, AiAnswer answer, CancellationToken cancellationToken)
         {
             StoredAi.Add(answer);

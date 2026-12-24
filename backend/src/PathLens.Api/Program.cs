@@ -44,6 +44,8 @@ builder.Services.AddScoped<EvidenceBuilder>();
 builder.Services.AddScoped<AnalysisService>();
 builder.Services.AddScoped<DetectionService>();
 builder.Services.AddScoped<IncidentAnalysisService>();
+builder.Services.AddSingleton<AiRetries>();
+builder.Services.AddScoped<AiAnalysisService>();
 builder.Services.AddScoped<IncidentQueryService>();
 builder.Services.AddScoped<ReportedService>();
 builder.Services.AddScoped<ServiceReportService>();
@@ -51,6 +53,7 @@ builder.Services.AddScoped<SlaReportService>();
 builder.Services.AddScoped<SlaDailyService>();
 builder.Services.AddHostedService<DetectorLoop>();
 builder.Services.AddHostedService<IncidentAnalysisLoop>();
+builder.Services.AddHostedService<AiAnalysisLoop>();
 builder.Services.AddHostedService<SlaDailyLoop>();
 
 // JSON (Guidelines §6.3): the same settings for controllers and for ProblemDetails written by the exception handler.
