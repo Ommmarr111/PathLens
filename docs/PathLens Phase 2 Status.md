@@ -1,6 +1,6 @@
 # PathLens — Phase 2 Status
 
-**Updated: Tue Dec 22, 2026 · Updated at every Thursday gate**
+**Updated: Fri Dec 25, 2026**
 
 Live task tracking is on the GitHub Project board. Decisions are in `/docs/decisions.md`. This file is a short weekly snapshot.
 
@@ -9,10 +9,11 @@ Live task tracking is on the GitHub Project board. Decisions are in `/docs/decis
 | Item | State |
 |---|---|
 | Phase 1 | Closed Dec 12: every goal met [Confirmed, decisions D-040 to D-044] |
-| Stage | Stage 0 to 2: back-end work that needs no lab change is done first |
+| Stage | All Must items are built and evaluated. Left: rehearse the demo on the demo machine |
 | Deadline | Jan 1, 2027 (D-084) |
-| Phase 2 documents | Approved by Omar Dec 15, merged to `main` (PR #40): Execution Plan v1.0, Technical Baseline v1.0, Guidelines addendum v1.0, `/contracts/openapi-v1.1-draft.yaml` (validated as OpenAPI 3.0.3), decisions D-045 to D-050; D-051 to D-054 added Dec 18 |
-| Code | On `omar`: BE-11 tables (D-057), BE-14 JWT login (D-058), BE-15 evidence builder (D-060), BE-16 rule engine v1 (D-061), BE-17 `POST /api/analysis` for `rules` (D-062; `ai` waits on AI-4), BE-9 detection values (D-070), BE-12 detector and `GET /api/incidents` (D-072), BE-13 uptime and MTTR (D-073), BE-18 rule engine v2 (D-074), BE-19 daily SLA job, report and CSV export (D-075), BE-20 end-to-end test with one fault (D-076). BE-10 contract v1.1 (D-085). NW-10 HTTP uptime probe (D-063) and NW-11 DNS on the request path with its probe (D-064), NW-12 CPU limits (D-065), NW-13 fault runner (D-067), DO-10 Tempo in Grafana (D-068); NW-14 all 14 scenarios confirmed (D-071), NW-15 first result in `docs/evaluation/burst-resolution` (repeat on the NW-16 batch) |
+| Phase 2 documents | Approved by Omar Dec 15, merged to `main` (PR #40): Execution Plan v1.0, Technical Baseline v1.0, Guidelines addendum v1.0, contract v1.1 (official since Dec 24, D-085), decisions D-045 to D-050; D-051 to D-054 added Dec 18 |
+| Code | Everything of Execution Plan §1.1 is on `main` (Dec 24). The additions A1 to A4 are not built |
+| Evaluation | Done Dec 24: 26 of 28 faults detected; first suspect right: rules 26, AI 26, simple comparison 25 of 26 ([results](evaluation/phase2-results/README.md)) |
 | Lab checks V21 to V30 | V21 to V24 passed on the CI lab, V25 on a local lab (Dec 22) |
 
 ## Gates
@@ -20,11 +21,11 @@ Live task tracking is on the GitHub Project board. Decisions are in `/docs/decis
 | Stage | Gate | State |
 |---|---|---|
 | 0. Kickoff | End of week 7 | Documents approved by Omar; team walkthrough not done |
-| 1. Incidents | End of week 9 | — |
-| 2. Engine on network faults | End of week 11 | — |
-| 3. All Must items | End of week 13 | — |
-| 4. Additions | End of week 15 | — |
-| 5. Freeze and demo | Week 16 | — |
+| 1. Incidents | End of week 9 | Done Dec 22 |
+| 2. Engine on network faults | End of week 11 | Done Dec 22; AI answers Dec 24 |
+| 3. All Must items | End of week 13 | Done Dec 24; manual sessions replaced (D-086) |
+| 4. Additions | End of week 15 | Not started, not required |
+| 5. Freeze and demo | Jan 1, 2027 | Rehearsal on the demo machine open |
 
 ## Before kickoff
 
@@ -33,8 +34,8 @@ Live task tracking is on the GitHub Project board. Decisions are in `/docs/decis
 | Review and approve the Phase 2 documents | Omar | Done (Dec 15) |
 | Walk the team through the Phase 2 book | Omar | Not started |
 | Agree the deadline with the team | Omar, team | Jan 1, 2027 (Omar, Dec 24; D-084) |
-| Split NW tasks between George and Ali | George, Ali | [Pending] |
-| AI model shortlist (AI-2) | Raghad | Not started |
+| Network tasks (NW-10 to NW-16) | George, Ali | Done, by Claude for George and Ali |
+| AI model shortlist (AI-2) | Raghad | Done (Dec 24, D-081) |
 | Merge branch `omar` into `main` | Omar | Done (PR #40, Dec 15) |
 
 ## Working choices to confirm at kickoff
@@ -58,6 +59,7 @@ Used in the Phase 2 documents as [Assumption]. Each becomes a D-row when confirm
 | No HTTP uptime probe: uptime, SLA and detection depend on it | Closed: NW-10 done Dec 22 (D-063) |
 | Faults 6 and 7 without CPU limits | Closed: 0.5 CPU each, NW-12 done Dec 22 (D-065, approved by Omar) |
 | `quiet_before_s` shorter than the bundle baseline | Closed: 420 s (D-069) |
-| AI model not chosen | AI-2 in Stage 0 |
+| AI model not chosen | Closed: `gemini-3.5-flash-lite` (D-081) |
+| The detection values fit the GitHub machine, not the demo machine | Rehearse there; if incidents open without a fault, repeat the calibration (D-070) |
 
-*Next update: at the kickoff gate.*
+*Next update: after the rehearsal.*

@@ -5,7 +5,7 @@ PathLens puts application traces and network metrics on one topology map, so you
 request is the app, the database or the network. In Phase 2 it also finds the cause by itself and we
 measure how accurate it is with real faults.
 
-**Status:** Phase 1 is done. Phase 2 (weeks 7 to 16) has started: see
+**Status:** Phase 1 is done. Phase 2 is built and evaluated ([results](docs/evaluation/phase2-results/README.md)); the plan is in
 [`docs/PathLens Phase 2 Execution Plan.md`](docs/PathLens%20Phase%202%20Execution%20Plan.md).
 
 ## Run it

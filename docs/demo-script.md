@@ -1,15 +1,14 @@
-# PathLens Phase 1 demo script (BE-7, FE-7)
+# PathLens demo script (BE-7, FE-7)
 
-The end-to-end test and the walkthrough for the Phase 1 demo (Execution Plan BE-7 and FE-7, gate 5
-"Freeze and demo"; Baseline T-19 "Demo runs on a clean machine"; D-039). Part 1 is run before the
-audience arrives. Part 2 is what is shown, about 15 minutes.
+The end-to-end test and the walkthrough for the demo, Phase 1 first (steps 1 to 6), then Phase 2 (step 7). Part 1 is run before the
+audience arrives. Part 2 is what is shown, about 20 minutes.
 
 ## Part 1: before the demo (about 10 minutes, unattended)
 
 Needs Docker with Compose v2 and bash (Git Bash on Windows). From the repository root:
 
 ```bash
-cp .env.example .env     # first time only, then set the four passwords in .env
+cp .env.example .env     # first time only, then set the passwords, AUTH_JWT_SIGNING_KEY and AI_MODEL_API_KEY in .env
 bash scripts/e2e/e2e.sh --fresh
 ```
 
@@ -42,9 +41,9 @@ tabs. The demo load is already running.
 
 ### 1. Log in and take the tour (3 minutes)
 
-Log in with `AUTH_STUB_USERNAME` and `AUTH_STUB_PASSWORD` from `.env`. The field is an e-mail field,
-so the user name must look like an e-mail (`admin@pathlens.local` in `.env.example`). Say that this is
-the fixed-user stub of Phase 1; real login comes in Phase 2.
+Log in with `AUTH_ADMIN_USERNAME` and `AUTH_ADMIN_PASSWORD` from `.env`. The field is an e-mail field,
+so the user name must look like an e-mail (`admin@pathlens.local` in `.env.example`). There are two roles:
+`viewer` reads everything, `admin` can also run an analysis.
 
 Press **Tour** in the top bar. It walks through: dependency health, link and node health, the demo
 path, utilisation per direction, the topology map and the inside of each call.
@@ -103,14 +102,35 @@ data is never shown as green (V17, 0.7 s in CI). Start it again:
 docker start pathlens-node-exporter-r2
 ```
 
-### 7. Phase 2 (1 minute)
+### 7. Phase 2: an incident from start to end (6 minutes)
 
-The pages Incidents, Uptime / MTTR and SLA are placeholders for Phase 2, and so is the AI analysis.
+Steps 4 and 5 opened incidents too, so there is something to look at while the new one builds up. Wait about
+two minutes after step 6, so that everything is quiet again. Then start the congestion of step 4 once more:
+
+```bash
+docker exec -d pathlens-r2 iperf3 -s -1
+docker exec -d pathlens-r1 iperf3 -c 10.0.2.2 -t 60
+```
+
+| When | What to show |
+|---|---|
+| After 5 to 10 s | **Incidents:** a new open incident for `checkout`, symptom slow |
+| After about a minute | Open it: the evidence is collected, and the rule engine names L2 with the values behind it |
+| A few seconds later | The AI's answer on the same evidence, next to the rules. If Google is busy it can take some minutes: show the answer of an earlier incident, or press **Run** as admin |
+| About a minute after the end of the congestion | The incident is resolved |
+
+Then:
+
+- **Uptime / MTTR:** the uptime of checkout and the mean time to resolve, now with this incident.
+- **SLA:** the daily report and the CSV export. A day appears a few minutes after it ends (UTC), so a machine
+  that was started today has no day to show yet: start it the day before.
+- **Results:** the tables of `evaluation/phase2-results/README.md`. Say the limits as well: the faults are clear,
+  the AI was not more accurate than the rules, and no person was measured.
 
 ## If the lab cannot run on the day
 
 Open http://localhost:4173/?demo=1. Demo mode shows the contract's example responses with a banner on
-every page, so nobody mistakes them for lab results. Steps 4 to 6 cannot be shown in demo mode.
+every page, so nobody mistakes them for lab results. The live faults of steps 4 to 7 cannot be shown in demo mode.
 
 ## After the demo
 
