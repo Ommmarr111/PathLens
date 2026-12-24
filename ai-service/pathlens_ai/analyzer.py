@@ -10,8 +10,8 @@ from .contracts import result_errors
 from .model import Model
 
 ANALYZER_NAME = "pathlens-ai"
-PROMPT_VERSION = "prompt-v1"
-PROMPT = (pathlib.Path(__file__).resolve().parents[1] / "prompts" / "v1.md").read_text(encoding="utf-8")
+PROMPT_VERSION = "prompt-v2"
+PROMPT = (pathlib.Path(__file__).resolve().parents[1] / "prompts" / "v2.md").read_text(encoding="utf-8")
 
 # Text that UTF-8 or PostgreSQL cannot hold: NUL and half a surrogate pair.
 _NO_TEXT = re.compile("[\x00\ud800-\udfff]")

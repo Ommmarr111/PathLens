@@ -20,7 +20,7 @@ Internal: only the back-end calls it, on the management network. No port is publ
 
 | Call | Answer |
 |---|---|
-| `GET /health` | 200 `{"status": "ok", "model": "gemini-3.5-flash-lite", "prompt_version": "prompt-v1"}`. Also healthy without a key; then `model` is null |
+| `GET /health` | 200 `{"status": "ok", "model": "gemini-3.5-flash-lite", "prompt_version": "prompt-v2"}`. Also healthy without a key; then `model` is null |
 | `POST /v1/analyze`, body = evidence bundle | 200 `{"valid", "errors", "result", "raw_output"}`, the same four fields as `Analysis` in `contracts/openapi.yaml` |
 
 An answer that fails the checks is still a 200, with `valid: false` and the reasons in `errors`. It is never retried or repaired. `result` is null if the answer is not a JSON object, or holds something that JSON or the database cannot store (a NUL character, half a character, a number out of range); then `raw_output` holds the text (D-082).
@@ -38,7 +38,7 @@ The model writes `status`, `layer`, `suspects` and `summary`. The service adds w
 
 - The checks are `scripts/ai_contracts.py` itself, so the service and the evaluation agree on what is valid.
 - The model sees only the prompt and the bundle. The image has no scenario catalogue and no fault log.
-- The prompt is `prompts/v1.md`, and its version is `analyzer.version`. A changed prompt is a new file and a new version, and after a batch both results are kept.
+- The prompt is `prompts/v2.md` (D-087), and its version is `analyzer.version`. A changed prompt is a new file and a new version, and after a batch both results are kept.
 - Logs are JSON lines with bundle IDs, never bundles, answers or keys.
 
 ## Run it on stored bundles

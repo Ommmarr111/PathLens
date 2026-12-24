@@ -141,6 +141,12 @@ class PromptAndImage(unittest.TestCase):
         for word in names + ["fault_log", "netem", "iperf", "inject", "L2", "L3", "R1:"]:
             self.assertNotIn(word, PROMPT)
 
+    def test_the_prompt_knows_the_cpu_limit_of_the_lab(self):
+        # The bundle does not hold the limit. If it changes, the prompt needs a new version (D-065, D-087).
+        limits = [l.strip() for l in (ROOT / "lab" / "compose.yaml").read_text(encoding="utf-8").splitlines() if l.strip().startswith("cpus:")]
+        self.assertEqual(limits, ["cpus: 0.5", "cpus: 0.5"])
+        self.assertIn("at most half a core", PROMPT)
+
     def test_the_image_gets_no_ground_truth(self):
         copied = [l for l in (ROOT / "ai-service" / "Dockerfile").read_text().splitlines() if l.startswith("COPY")]
         self.assertEqual([l for l in copied if "contracts/" in l], ["COPY contracts/ai/*.schema.json contracts/ai/"])

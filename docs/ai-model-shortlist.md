@@ -46,7 +46,21 @@ All five can return JSON that follows a schema.
 
 `ai-service/prompts/v1.md`, version `prompt-v1`. It explains the bundle, how to reason and the answer format. For a fair comparison it names no scenario, fault command or threshold (a test checks the names and commands).
 
-It does say that a busy application host also raises `outside_db_ms`. That is what the field means (`contracts/ai/README.md`), and the rule engine knows it too, but it helps with Fault 7, so **the write-up should say so**. The prompt has not been tried on a model yet.
+It does say that a busy application host also raises `outside_db_ms`. That is what the field means (`contracts/ai/README.md`), and the rule engine knows it too, but it helps with Fault 7, so **the write-up should say so**. It was tried on the example bundle only.
+
+## Prompt v2 (D-087)
+
+`ai-service/prompts/v2.md` corrects what v1 said about the lab. v1 was compared with the measured values of the "Incident check" run 51132528009:
+
+| Fault | What v1 said or left out | What was measured |
+|---|---|---|
+| 6, database overload | `outside_db_ms` is the network and the application's own work | It went from 1 to 192 ms because of the database host; `server_ms` only from 0.4 to 1.1 ms |
+| 6 and 7, CPU | 100 % is one full core | The limit is half a core, so a saturated host reads 40 to 43 % |
+| 5, slow DNS | A link's own signals changed: name the link | The ping on the link to `dns` went from 0.1 to 252 ms as well, because the host itself was slow |
+| 5, DNS | Nothing about who uses DNS | checkout looks up the database name before it opens a connection; `db_calls` does not show that time |
+| 5, DNS stopped | `container_up` is 1 or 0 | It is a share of the window: 0.17 |
+
+These are facts about the lab that the rule engine already uses (D-065, D-074), so both analyzers now know the same. **The write-up should say so,** and that the 13 incidents of that run were seen while v2 was written: they are a trial, not the evaluation.
 
 ## Sources
 
