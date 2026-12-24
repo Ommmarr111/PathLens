@@ -1,6 +1,8 @@
 """One analysis: prompt and bundle to the model, its answer checked and returned as it is."""
 import json
+import math
 import pathlib
+import re
 import time
 from datetime import datetime, timezone
 
@@ -10,6 +12,9 @@ from .model import Model
 ANALYZER_NAME = "pathlens-ai"
 PROMPT_VERSION = "prompt-v1"
 PROMPT = (pathlib.Path(__file__).resolve().parents[1] / "prompts" / "v1.md").read_text(encoding="utf-8")
+
+# Text that UTF-8 or PostgreSQL cannot hold: NUL and half a surrogate pair.
+_NO_TEXT = re.compile("[\x00\ud800-\udfff]")
 
 
 def _not_json(constant):
@@ -25,6 +30,24 @@ def parse_answer(raw):
     return answer if isinstance(answer, dict) else None
 
 
+def _storable(answer):
+    """Whether every text and number in the answer can be sent on and stored as JSON."""
+    try:
+        return _all_storable(answer)
+    except RecursionError:
+        return False
+
+
+def _all_storable(value):
+    if isinstance(value, dict):
+        return all(_all_storable(key) and _all_storable(item) for key, item in value.items())
+    if isinstance(value, list):
+        return all(_all_storable(item) for item in value)
+    if isinstance(value, str):
+        return not _NO_TEXT.search(value)
+    return not isinstance(value, float) or math.isfinite(value)
+
+
 def analyze(bundle, model: Model):
     """The answer in the shape of Analysis in the OpenAPI draft: valid, errors, result, raw_output.
 
@@ -35,8 +58,10 @@ def analyze(bundle, model: Model):
     duration_ms = round((time.perf_counter() - started) * 1000, 3)
 
     answer = parse_answer(raw)
-    if answer is None:
-        return {"valid": False, "errors": ["answer: not a JSON object"], "result": None, "raw_output": raw}
+    if answer is None or not _storable(answer):
+        error = "answer: not a JSON object" if answer is None else "answer: holds something that cannot be stored (NUL, half a character, a number out of range or too many levels)"
+        # Only what cannot be stored is replaced, so the answer is kept and counts as invalid.
+        return {"valid": False, "errors": [error], "result": None, "raw_output": _NO_TEXT.sub("\ufffd", raw)}
 
     # Facts about the call, which the model cannot know. The diagnosis itself is the model's, untouched.
     facts = {

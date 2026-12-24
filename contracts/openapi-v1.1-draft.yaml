@@ -1169,11 +1169,11 @@ components:
         result:
           allOf: [ { $ref: '#/components/schemas/AnalysisResult' } ]
           nullable: true
-          description: The analysis result; null only when the answer could not be parsed as JSON
+          description: The analysis result; null only when the answer could not be parsed as JSON or could not be stored
         raw_output:
           type: string
           nullable: true
-          description: The AI's raw text when it could not be parsed; null otherwise
+          description: The AI's raw text when result is null; null otherwise
         stored_at: { type: string, format: date-time }
     AnalysisList:
       type: object

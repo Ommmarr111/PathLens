@@ -26,6 +26,8 @@ Before the evaluation, run the default model on the 13 real bundles of the "Inci
 - Plan B needs billing for a batch: set it up in AI Studio, for the project of the key.
 - **Do not switch in the middle of an evaluation.** One batch is one model and one prompt. After a switch, run the whole batch again, in a new folder.
 
+- Before a batch, set `ANALYSIS_AUTO_ANALYZERS=rules` in `.env` and restart the back-end. Otherwise the AI is asked twice about every incident: once live and once by the batch.
+
 ## Switch to another Gemini model (no code)
 
 1. In `.env`, in the repository root:

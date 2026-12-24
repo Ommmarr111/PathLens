@@ -11,6 +11,9 @@ public interface IAnalysisRepository
     /// <summary>Stores an answer of the AI Analysis Service, valid or not, and returns the stored row.</summary>
     Task<StoredAnalysis> AddAiAsync(string incidentId, string bundleId, AiAnswer answer, CancellationToken cancellationToken);
 
+    /// <summary>The incidents whose bundle was built at or after <paramref name="builtSince"/> and that have no AI answer, oldest bundle first.</summary>
+    Task<IReadOnlyList<string>> ListWithoutAiAsync(DateTimeOffset builtSince, CancellationToken cancellationToken);
+
     /// <summary>Every stored answer for the incident, oldest first (<c>rules</c> and <c>ai</c>).</summary>
     Task<IReadOnlyList<StoredAnalysis>> ListAsync(string incidentId, CancellationToken cancellationToken);
 }

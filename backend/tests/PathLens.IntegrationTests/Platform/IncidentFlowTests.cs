@@ -14,6 +14,7 @@ using PathLens.Application.Common;
 using PathLens.Application.Incidents;
 using PathLens.Domain.Evidence;
 using PathLens.Domain.Incidents;
+using PathLens.Infrastructure.Errors;
 using PathLens.Infrastructure.Persistence.Scaffolded;
 using PathLens.IntegrationTests.Support;
 using Incident = PathLens.Domain.Incidents.Incident;
@@ -84,12 +85,33 @@ public sealed class IncidentFlowTests(PlatformDatabaseFixture database) : IAsync
         public Task<Result<IReadOnlyList<SpanModel>>> GetTraceAsync(string traceId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
+    /// <summary>Gives the next reply on every question, and notes when it was asked: an answer, or "no answer" for <c>null</c>.</summary>
+    private sealed class FakeAi(TimeProvider time) : IAiAnalyzer
+    {
+        public Queue<AiAnswer?> Replies { get; } = new();
+
+        public List<(DateTimeOffset At, string IncidentId)> Asked { get; } = [];
+
+        public Task<AiAnswer> AnalyzeAsync(Domain.Evidence.EvidenceBundle bundle, CancellationToken cancellationToken)
+        {
+            Asked.Add((time.GetUtcNow(), bundle.Incident.IncidentId));
+            return Replies.TryDequeue(out var reply) && reply is not null
+                ? Task.FromResult(reply)
+                : throw new UpstreamUnavailableException("AI Analysis Service", "model_unavailable");
+        }
+    }
+
     private readonly MovableTime _time = new();
+    private FakeAi? _fakeAi;
     private WebApplicationFactory<Program>? _app;
+
+    private FakeAi Ai => _fakeAi ??= new FakeAi(_time);
 
     private WebApplicationFactory<Program> App => _app ??= new PathLensApiFactory().WithWebHostBuilder(builder => builder
         .UseSetting("ConnectionStrings:Platform", database.SeededConnectionString)
         .UseSetting("Detection:SlowMs", "50")
+        .UseSetting("Analysis:AutoAnalyzers", "rules,ai")
+        .UseSetting("AiService:BaseUrl", "http://ai.test")
         .ConfigureTestServices(services =>
         {
             services.RemoveAll<TimeProvider>();
@@ -102,6 +124,8 @@ public sealed class IncidentFlowTests(PlatformDatabaseFixture database) : IAsync
             services.AddSingleton<IWindowMetricsReader, L3DelayWindows>();
             services.RemoveAll<ITraceReader>();
             services.AddSingleton<ITraceReader, NoTraces>();
+            services.RemoveAll<IAiAnalyzer>();
+            services.AddSingleton<IAiAnalyzer>(Ai);
         }));
 
     public ValueTask InitializeAsync() => ValueTask.CompletedTask;
@@ -212,6 +236,69 @@ public sealed class IncidentFlowTests(PlatformDatabaseFixture database) : IAsync
 
         var (_, mttr) = await GetAsync("/api/mttr");
         Assert.Equal((95, 1, 0), (mttr.GetProperty("mttr_s").GetDouble(), mttr.GetProperty("incident_count").GetInt32(), mttr.GetProperty("open_count").GetInt32()));
+    }
+
+    /// <summary>
+    /// D-082: the cycle that builds bundles never asks the AI, and an AI without an answer is asked again after 1, 2 and
+    /// 4 minutes. A wrong answer is stored and never asked for again.
+    /// </summary>
+    [Fact]
+    public async Task Ai_IsAskedApart_AgainWhenBusy_AndOnlyUntilItAnswers()
+    {
+        database.RequireDocker();
+        var start = _faultStart;
+        async Task IncidentAsync(string id)
+        {
+            var incident = Incident.Open("checkout", new Symptom(SymptomKind.Slow, "x"), start) with { IncidentId = id };
+            Assert.True(await CycleAsync<IIncidentRepository, bool>(r => r.OpenAsync(incident, Ct)));
+            Assert.True(await CycleAsync<IIncidentRepository, bool>(r => r.ResolveAsync(id, start.AddSeconds(30), Ct)));
+        }
+
+        async Task<List<(int Second, string Id)>> AskedAsync(int fromSecond, int toSecond)
+        {
+            Ai.Asked.Clear();
+            for (var second = fromSecond; second <= toSecond; second += 5)
+            {
+                _time.Now = start.AddSeconds(second);
+                await CycleAsync<AiAnalysisService, bool>(async s =>
+                {
+                    await s.RunCycleAsync(Ct);
+                    return true;
+                });
+            }
+
+            return Ai.Asked.Select(a => ((int)(a.At - start).TotalSeconds, a.IncidentId)).ToList();
+        }
+
+        Task<IReadOnlyList<StoredAnalysis>> Stored(string id) =>
+            CycleAsync<IAnalysisRepository, IReadOnlyList<StoredAnalysis>>(r => r.ListAsync(id, Ct));
+
+        // Two bundles in one cycle, with their rules answers and without a question to the AI.
+        await IncidentAsync("inc-a");
+        await IncidentAsync("inc-b");
+        _time.Now = start.AddSeconds(60);
+        Assert.Equal(["inc-a", "inc-b"], (await CycleAsync<IncidentAnalysisService, IReadOnlyList<string>>(s => s.RunCycleAsync(Ct))).Order());
+        Assert.Empty(Ai.Asked);
+        Assert.Equal(Domain.Analysis.AnalyzerKind.Rules, Assert.Single(await Stored("inc-a")).AnalyzerKind);
+
+        // a gets no answer, b a wrong one; a minute later a gets one.
+        Ai.Replies.Enqueue(null);
+        Ai.Replies.Enqueue(new AiAnswer(false, ["answer: not a JSON object"], null, "It is L3"));
+        Ai.Replies.Enqueue(new AiAnswer(false, ["answer: not a JSON object"], null, "It is L2"));
+        Assert.Equal([(65, "inc-a"), (65, "inc-b"), (125, "inc-a")], await AskedAsync(65, 1000));
+        Assert.Equal("It is L2", Assert.Single(await Stored("inc-a"), a => a.AnalyzerKind == Domain.Analysis.AnalyzerKind.Ai).RawOutput);
+        Assert.Equal("It is L3", Assert.Single(await Stored("inc-b"), a => a.AnalyzerKind == Domain.Analysis.AnalyzerKind.Ai).RawOutput);
+
+        // Never an answer: four questions, then no more.
+        start = start.AddSeconds(2000);
+        await IncidentAsync("inc-c");
+        _time.Now = start.AddSeconds(30);
+        Assert.Equal(["inc-c"], await CycleAsync<IncidentAnalysisService, IReadOnlyList<string>>(s => s.RunCycleAsync(Ct)));
+        Assert.Equal([(30, "inc-c"), (90, "inc-c"), (210, "inc-c"), (450, "inc-c")], await AskedAsync(30, 1200));
+
+        // A bundle older than the limit is not asked about, also when nothing is remembered.
+        App.Services.GetRequiredService<AiRetries>().Keep([]);
+        Assert.Equal([], await AskedAsync(935, 940));
     }
 
     /// <summary>

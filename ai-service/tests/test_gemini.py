@@ -60,6 +60,26 @@ class Gemini(unittest.TestCase):
         self.assertEqual(answer["result"]["analyzer"]["model"], "gemini-4-hydrogen")
         self.assertEqual(len(requests), 1)
 
+    def test_an_answer_that_cannot_be_stored_is_kept_as_invalid(self):
+        number = GOOD.replace('"confidence": 0.', '"confidence": 1e999, "x": 0.', 1)
+        summary = json.dumps({**json.loads(GOOD), "summary": "SUMMARY"})
+        deep = "[" * 2000 + "]" * 2000
+        for text in (number, summary.replace("SUMMARY", "a\\u0000b"), summary.replace("SUMMARY", "a\\ud800b"), f'{{"a": {deep}}}'):
+            with self.subTest(text=text[:40]):
+                answer = analyze(BUNDLE, gemini(interaction(text))[0])
+                self.assertEqual((answer["valid"], answer["result"], answer["raw_output"]), (False, None, text))
+        for text in ("a\x00b", "a\ud800b"):
+            # As bytes, because httpx cannot write half a character itself.
+            reply = httpx.Response(200, content=json.dumps(interaction(text)).encode("ascii"))
+            answer = analyze(BUNDLE, gemini(reply)[0])
+            self.assertEqual((answer["valid"], answer["raw_output"]), (False, "a\ufffdb"))
+            json.dumps(answer, ensure_ascii=False).encode("utf-8")
+
+    def test_an_emoji_is_a_normal_character(self):
+        text = json.dumps({**json.loads(GOOD), "summary": "slow \U0001f600"})
+        self.assertIn("\\ud83d", text)
+        self.assertTrue(analyze(BUNDLE, gemini(interaction(text))[0])["valid"])
+
     def test_the_request(self):
         model, requests = gemini(interaction())
         model.complete("the prompt", "the bundle")

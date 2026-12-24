@@ -138,6 +138,7 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 | `Detection:Enabled` and `Sla:DailyEnabled` switch the loops off | Unit and API tests, contract tests |
 | Prometheus down in a cycle → no open and no resolve in that cycle | No false incidents from missing data (principle 5) |
 | One analysis run per incident at a time | Avoid double AI calls |
+| The AI is asked in its own loop (`AiAnalysisLoop`), never in the loop that builds bundles | An answer can take a minute, and the next incident's window ends when its bundle is built (D-082) |
 
 ---
 
@@ -155,7 +156,7 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 | `Detection:Service` | `checkout` | the monitored service; the probe's `dst` label |
 | `Detection:UptimeJob` | `uptime_checkout` | Metrics.md R2 |
 | `Analysis:DelaySeconds` | 60 | after `opened_at`, or at resolve if earlier (D-072) |
-| `Analysis:AutoAnalyzers` | `rules` | `rules,ai` in Compose, `ANALYSIS_AUTO_ANALYZERS` in `.env` (D-080) |
+| `Analysis:AutoAnalyzers` | `rules` | `rules,ai` in Compose, `ANALYSIS_AUTO_ANALYZERS` in `.env` (D-080); `ai` runs in its own loop (D-082) |
 | `Evidence:BaselineSeconds` | 300 | AI-1 example; fits `quiet_before_s` = 420 (D-069) |
 | `Evidence:BaselineGapSeconds` | 30 | AI-1 example |
 | `Rules:Path` | `config/rules.json` | thresholds and weights; version = `analyzer.version` |

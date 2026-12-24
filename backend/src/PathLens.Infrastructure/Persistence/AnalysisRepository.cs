@@ -94,6 +94,13 @@ public sealed class AnalysisRepository(Scaffolded.PlatformDbContext db, TimeProv
             return new StoredAnalysis(row.AnalysisId, incidentId, row.BundleId, kind, row.Valid, errors, row.Body, row.RawOutput, storedAt);
         });
 
+    public Task<IReadOnlyList<string>> ListWithoutAiAsync(DateTimeOffset builtSince, CancellationToken cancellationToken) =>
+        PlatformDb.CallAsync<IReadOnlyList<string>>(async () => await db.EvidenceBundle.AsNoTracking()
+            .Where(b => b.CreatedAt >= builtSince.UtcDateTime && !db.Analysis.Any(a => a.BundleId == b.BundleId && a.AnalyzerKind == "ai"))
+            .OrderBy(b => b.CreatedAt).ThenBy(b => b.IncidentId)
+            .Select(b => b.IncidentId)
+            .ToListAsync(cancellationToken));
+
     public Task<IReadOnlyList<StoredAnalysis>> ListAsync(string incidentId, CancellationToken cancellationToken) =>
         PlatformDb.CallAsync<IReadOnlyList<StoredAnalysis>>(async () =>
         {

@@ -23,7 +23,7 @@ Internal: only the back-end calls it, on the management network. No port is publ
 | `GET /health` | 200 `{"status": "ok", "model": "gemini-3.5-flash-lite", "prompt_version": "prompt-v1"}`. Also healthy without a key; then `model` is null |
 | `POST /v1/analyze`, body = evidence bundle | 200 `{"valid", "errors", "result", "raw_output"}`, the same four fields as `Analysis` in `contracts/openapi-v1.1-draft.yaml` |
 
-An answer that fails the checks is still a 200, with `valid: false` and the reasons in `errors`. It is never retried or repaired. `result` is null only if the answer is not a JSON object; then `raw_output` holds the text.
+An answer that fails the checks is still a 200, with `valid: false` and the reasons in `errors`. It is never retried or repaired. `result` is null if the answer is not a JSON object, or holds something that JSON or the database cannot store (a NUL character, half a character, a number out of range); then `raw_output` holds the text (D-082).
 
 | Error | `code` | When |
 |---|---|---|

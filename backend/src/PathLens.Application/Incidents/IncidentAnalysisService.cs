@@ -12,7 +12,7 @@ namespace PathLens.Application.Incidents;
 /// <summary>
 /// The automatic part of the analysis flow (BE-12; Phase 2 Baseline §4.3): <c>Analysis:DelaySeconds</c> after an incident
 /// opened, or when it resolves if that is earlier, build and store its evidence bundle, then run
-/// <c>Analysis:AutoAnalyzers</c> on it. A failed build is tried again in the next cycle; a failed analyzer never stops
+/// <c>Analysis:AutoAnalyzers</c> on it, except <c>ai</c>: that is <see cref="AiAnalysisService"/>. A failed build is tried again in the next cycle; a failed analyzer never stops
 /// the others and can be run again with <c>POST /api/analysis</c>.
 /// </summary>
 public sealed class IncidentAnalysisService(
@@ -50,13 +50,13 @@ public sealed class IncidentAnalysisService(
             await evidence.SaveAsync(built.Value, cancellationToken);
             done.Add(incident.IncidentId);
             logger.LogInformation("Evidence bundle {BundleId} stored", built.Value.BundleId);
-            await AnalyzeAsync(incident.IncidentId, options.AutoAnalyzerNames, cancellationToken);
+            await AnalyzeAsync(incident.IncidentId, options.AutoAnalyzerNames.Where(a => a != AnalysisService.Ai), cancellationToken);
         }
 
         return done;
     }
 
-    private async Task AnalyzeAsync(string incidentId, IReadOnlyList<string> analyzers, CancellationToken cancellationToken)
+    private async Task AnalyzeAsync(string incidentId, IEnumerable<string> analyzers, CancellationToken cancellationToken)
     {
         foreach (var analyzer in analyzers)
         {
