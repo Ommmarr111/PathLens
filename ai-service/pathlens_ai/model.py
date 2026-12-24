@@ -1,4 +1,4 @@
-"""What the service needs from a language model. The real one is added in AI-5, once AI-2 is decided."""
+"""What the service needs from a language model, and the errors it may raise."""
 from typing import Protocol
 
 
@@ -11,16 +11,20 @@ class Model(Protocol):
 
 
 class ModelError(Exception):
-    """The provider answered with an error."""
+    """The provider answered with an error. status: its HTTP status, if there was one."""
+
+    def __init__(self, message="", status=None):
+        super().__init__(message)
+        self.status = status
 
 
 class ModelUnavailable(ModelError):
-    """The provider could not be reached."""
+    """The provider could not be reached, or says that it is overloaded."""
 
 
 class ModelTimeout(ModelError):
     """The provider did not answer in time."""
 
 
-def configured_model() -> Model | None:
-    return None
+class ModelRateLimited(ModelError):
+    """The provider refused the call because of a rate limit or quota."""

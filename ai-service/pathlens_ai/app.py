@@ -7,8 +7,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from .analyzer import PROMPT_VERSION, analyze
+from .config import configured_model
 from .contracts import bundle_errors
-from .model import Model, ModelError, ModelTimeout, ModelUnavailable, configured_model
+from .model import Model, ModelError, ModelRateLimited, ModelTimeout, ModelUnavailable
 
 log = logging.getLogger("pathlens_ai")
 
@@ -42,10 +43,12 @@ def create_app(model: Model | None = None) -> FastAPI:
             # The model call blocks for seconds; /health must still answer.
             answer = await run_in_threadpool(analyze, bundle, model)
         except ModelError as e:
-            # Only the type: a provider's message may repeat the request or the key.
-            log.warning("Model call failed", extra={"fields": {**fields, "error": type(e).__name__}})
+            # Only the type and the HTTP status: a provider's message may repeat the request or the key.
+            log.warning("Model call failed", extra={"fields": {**fields, "error": type(e).__name__, "provider_status": e.status}})
             if isinstance(e, ModelTimeout):
                 return problem(504, "model_timeout", "The AI model did not answer in time")
+            if isinstance(e, ModelRateLimited):
+                return problem(503, "model_rate_limited", "The AI model refused the call because of a rate limit")
             if isinstance(e, ModelUnavailable):
                 return problem(503, "model_unavailable", "The AI model could not be reached")
             return problem(502, "model_error", "The AI model answered with an error")

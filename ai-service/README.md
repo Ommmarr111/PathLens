@@ -1,8 +1,18 @@
 # AI Analysis Service
 
-Takes one evidence bundle and returns one analysis result. Python, its own container, owner Raghad (AI-4). Design: Phase 2 Technical Baseline §4.6 and Guidelines Phase 2 Addendum §10.
+Takes one evidence bundle and returns one analysis result. Python, its own container, owner Raghad (AI-4, AI-5). Design: Phase 2 Technical Baseline §4.6 and Guidelines Phase 2 Addendum §10.
 
-**State:** the skeleton works, but no model is connected yet. The model is chosen in AI-2 (`docs/ai-model-shortlist.md`) and connected in AI-5. Until then `POST /v1/analyze` checks the bundle and answers 503 `model_not_configured`.
+**State:** connected to Gemini Hydrogen (why: `docs/ai-model-shortlist.md`). Tested with a fake provider only: no real answer has been seen yet, because that needs a key. The back-end does not call this service yet (BE-17 part 2).
+
+## Settings
+
+| Variable | Default | Note |
+|---|---|---|
+| `AI_MODEL_API_KEY` | empty | From https://aistudio.google.com/api-keys, in `.env` only. Empty: `POST /v1/analyze` answers 503 `model_not_configured` |
+| `AI_MODEL` | `gemini-4-hydrogen` | Any Gemini text model with structured outputs, for example `gemini-3.5-flash-lite` |
+| `AI_MODEL_TIMEOUT_S` | 55 | Below the 60 s planned for the back-end |
+
+The thinking level is fixed in `gemini.py` (`high`). Changing it changes the answers, like a new prompt.
 
 ## API
 
@@ -10,7 +20,7 @@ Internal: only the back-end calls it, on the management network. No port is publ
 
 | Call | Answer |
 |---|---|
-| `GET /health` | 200 `{"status": "ok", "model": null, "prompt_version": "prompt-v1"}`. Also healthy without a model |
+| `GET /health` | 200 `{"status": "ok", "model": "gemini-4-hydrogen", "prompt_version": "prompt-v1"}`. Also healthy without a key; then `model` is null |
 | `POST /v1/analyze`, body = evidence bundle | 200 `{"valid", "errors", "result", "raw_output"}`, the same four fields as `Analysis` in `contracts/openapi-v1.1-draft.yaml` |
 
 An answer that fails the checks is still a 200, with `valid: false` and the reasons in `errors`. It is never retried or repaired. `result` is null only if the answer is not a JSON object; then `raw_output` holds the text.
@@ -18,7 +28,8 @@ An answer that fails the checks is still a 200, with `valid: false` and the reas
 | Error | `code` | When |
 |---|---|---|
 | 400 | `invalid_bundle` | Not JSON, or fails `ai_contracts.py bundle` |
-| 503 | `model_not_configured` | No model yet |
+| 503 | `model_not_configured` | No key |
+| 503 | `model_rate_limited` | The provider refuses because of a rate limit or quota |
 | 503 / 504 / 502 | `model_unavailable` / `model_timeout` / `model_error` | The provider cannot be reached / is too slow / answers with an error |
 
 The model writes `status`, `layer`, `suspects` and `summary`. The service adds what the model cannot know: `schema_version`, `bundle_id`, `analyzer`, `produced_at` and `duration_ms`.
@@ -30,12 +41,23 @@ The model writes `status`, `layer`, `suspects` and `summary`. The service adds w
 - The prompt is `prompts/v1.md`, and its version is `analyzer.version`. A changed prompt is a new file and a new version, and after a batch both results are kept.
 - Logs are JSON lines with bundle IDs, never bundles, answers or keys.
 
+## Run it on stored bundles
+
+Needs Python and a key, no Docker and no lab. Put `AI_MODEL_API_KEY=...` in `.env` in the repository root, then:
+
+```bash
+cd ai-service
+python -m pathlens_ai.batch <folder with *.bundle.json>
+```
+
+It writes one `<name>.ai.json` per bundle, waits when the provider reports a rate limit, and continues where it stopped if you run it again. An invalid answer is kept and never asked for again. Next step: `scripts/evaluation/evaluate.py` (see `scripts/README.md`).
+
 ## Run and test
 
 From the repository root:
 
 ```bash
-pip install -r ai-service/requirements-dev.txt
+pip install -r ai-service/requirements.txt
 python3 -m unittest discover -s ai-service/tests
 docker compose --profile no-lab up -d --build ai-service
 docker compose exec ai-service wget -qO- http://127.0.0.1:8000/health

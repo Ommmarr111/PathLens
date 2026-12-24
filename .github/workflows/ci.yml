@@ -150,7 +150,7 @@ jobs:
           python-version: '3.13'
 
       - name: Install
-        run: pip install -r ai-service/requirements-dev.txt
+        run: pip install -r ai-service/requirements.txt
 
       # Fake models only: no key and no call to a provider.
       - name: Test

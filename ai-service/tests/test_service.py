@@ -14,9 +14,9 @@ sys.path.insert(0, str(ROOT / "ai-service"))
 from fastapi.testclient import TestClient  # noqa: E402
 
 from pathlens_ai.analyzer import PROMPT, PROMPT_VERSION  # noqa: E402
-from pathlens_ai.app import app, create_app  # noqa: E402
+from pathlens_ai.app import create_app  # noqa: E402
 from pathlens_ai.logs import JsonFormatter  # noqa: E402
-from pathlens_ai.model import ModelError, ModelTimeout, ModelUnavailable  # noqa: E402
+from pathlens_ai.model import ModelError, ModelRateLimited, ModelTimeout, ModelUnavailable  # noqa: E402
 
 EXAMPLES = ROOT / "contracts" / "ai" / "examples"
 BUNDLE = json.loads((EXAMPLES / "evidence-bundle.l3-delay.json").read_text(encoding="utf-8"))
@@ -44,13 +44,13 @@ def ask(answer, bundle=BUNDLE):
 
 
 class WithoutAModel(unittest.TestCase):
-    def test_the_real_app_is_healthy(self):
-        response = TestClient(app).get("/health")
+    def test_healthy(self):
+        response = TestClient(create_app(None)).get("/health")
         self.assertEqual((response.status_code, response.json()),
                          (200, {"status": "ok", "model": None, "prompt_version": PROMPT_VERSION}))
 
     def test_analyze_says_that_no_model_is_configured(self):
-        response = TestClient(app).post("/v1/analyze", json=BUNDLE)
+        response = TestClient(create_app(None)).post("/v1/analyze", json=BUNDLE)
         self.assertEqual((response.status_code, response.json()["code"]), (503, "model_not_configured"))
 
 
@@ -120,6 +120,7 @@ class Answers(unittest.TestCase):
 class ModelFailures(unittest.TestCase):
     def test_status_codes(self):
         for error, status, code in ((ModelUnavailable(), 503, "model_unavailable"),
+                                    (ModelRateLimited(), 503, "model_rate_limited"),
                                     (ModelTimeout(), 504, "model_timeout"), (ModelError(), 502, "model_error")):
             with self.subTest(code=code):
                 response, _ = ask(error)

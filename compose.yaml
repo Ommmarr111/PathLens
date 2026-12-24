@@ -94,6 +94,11 @@ services:
     build:
       context: .
       dockerfile: ai-service/Dockerfile
+    environment:
+      # Without a key the service starts and answers 503 model_not_configured (AI-5).
+      AI_MODEL_API_KEY: ${AI_MODEL_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gemini-4-hydrogen}
+      AI_MODEL_TIMEOUT_S: ${AI_MODEL_TIMEOUT_S:-55}
     networks: [management]
     restart: unless-stopped
 
