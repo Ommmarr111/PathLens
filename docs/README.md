@@ -6,6 +6,7 @@
 | `PathLens Phase 1 Execution Plan.md` | Phase 1 plan, owners, timeline (v1.1) |
 | `PathLens Phase 2 Execution Plan.md` | Phase 2 plan, owners, stages, manual baseline (v1.0) |
 | `PathLens Phase 2 Status.md` | Phase 2 weekly snapshot and choices to confirm |
+| `ai-model-shortlist.md` | AI model candidates and recommendation (AI-2) |
 | `Metrics.md` | Network team answers: metrics, probes, trace placement |
 | `architecture/PathLens Phase 1 Technical Baseline.md` | Technical decisions for Phase 1 |
 | `architecture/PathLens Backend Implementation Guidelines.md` | Back-end coding rules and task checklists |
