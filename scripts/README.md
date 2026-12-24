@@ -7,6 +7,8 @@ Python helper scripts only, never a runtime service (Execution Plan §3).
 | `platform_seed.py` | Checks `/lab/topology.yaml` and generates `/db/platform/002_seed.sql` (D-021). Tests: `python3 -m unittest discover -s scripts/tests` | Omar |
 | `faults/fault_runner.py` | Fault runner (NW-13, D-067): injects catalogue scenarios on the running lab and appends each run to a `fault_log.json` | George, Ali |
 | `faults/burst_resolution.py` | 1 s against 5 min (NW-15): numbers and chart of the microburst runs of a `fault_log.json`, read at both resolutions | George, Ali |
+| `evaluation/collect.py` | Saves the incidents of a batch with their bundles and rules results from the running back-end (AI-6) | Raghad |
+| `evaluation/evaluate.py` | Scores a whole batch: rules, AI and manual, detection, false positives, consistency (AI-6, AI-7) | Raghad |
 | topology loader | Loads `topology.yaml` for the lab | George |
 | synthetic span generator | Test spans for Tempo (not needed so far: CI uses real checkout spans) | — |
 | `e2e/e2e.sh` | The end-to-end test (BE-7, D-039): starts the lab and the platform, then checks every Phase 1 item it can, takes link L2 down for a minute to check one incident and its analysis (BE-20), and prints `E2E OK`. Bash and Docker only; its Python part runs in the `e2e-check` container. See `docs/demo-script.md` | Omar |
@@ -14,6 +16,18 @@ Python helper scripts only, never a runtime service (Execution Plan §3).
 `ai_contracts.py` checks the AI contracts: evidence bundles and analysis results (AI-1), the scenario catalogue and `fault_log.json` (AI-3); it also prints a scenario's commands and scores a result against its run. See `contracts/ai/README.md`.
 
 Needs PyYAML, jsonschema and rfc3339-validator (`pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4`). `ai_contracts.py` (AI-1) needs the last two; without rfc3339-validator, date-time values are not checked.
+
+## Evaluation of a batch
+
+After the fault runner has finished, in this order:
+
+```bash
+python3 scripts/evaluation/collect.py <fault_log.json> <batch folder>       # incidents, bundles, rules results
+(cd ai-service && python3 -m pathlens_ai.batch <batch folder>)              # the AI's answers; give an absolute path
+python3 scripts/evaluation/evaluate.py <fault_log.json> <batch folder>      # results.md and results.json
+```
+
+A manual diagnosis is an analysis result with `analyzer.kind` `manual`, saved in the same folder as `<incident>.manual.json`. How everything is counted is in the first lines of `evaluate.py`. After a new prompt or model, copy the bundles and rules results to a new folder, so both results are kept.
 
 ## grafana_dashboard.py
 

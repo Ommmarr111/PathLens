@@ -27,17 +27,17 @@
       "additionalProperties": false,
       "required": ["kind", "name", "version", "model"],
       "properties": {
-        "kind": { "type": "string", "enum": ["rules", "ai"] },
-        "name": { "type": "string", "minLength": 1, "examples": ["pathlens-rules", "pathlens-ai"] },
+        "kind": { "type": "string", "enum": ["rules", "ai", "manual"] },
+        "name": { "type": "string", "minLength": 1, "examples": ["pathlens-rules", "pathlens-ai", "operator-1"] },
         "version": { "type": "string", "minLength": 1 },
         "model": {
           "type": ["string", "null"],
-          "description": "The LLM used, for kind ai (for example a model name and version). null for kind rules."
+          "description": "The LLM used, for kind ai (for example a model name and version). null for kinds rules and manual."
         }
       },
       "allOf": [
         {
-          "if": { "properties": { "kind": { "const": "rules" } } },
+          "if": { "properties": { "kind": { "enum": ["rules", "manual"] } } },
           "then": { "properties": { "model": { "type": "null" } } },
           "else": { "properties": { "model": { "type": "string", "minLength": 1 } } }
         }
@@ -47,7 +47,7 @@
     "duration_ms": {
       "type": "number",
       "minimum": 0,
-      "description": "Time from receiving the bundle to returning this result. Used for the latency comparison."
+      "description": "Time from receiving the bundle to returning this result; for kind manual, from opening the incident to the answer. Used for the latency comparison."
     },
     "status": {
       "type": "string",
