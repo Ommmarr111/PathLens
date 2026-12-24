@@ -2,14 +2,14 @@
 
 Takes one evidence bundle and returns one analysis result. Python, its own container, owner Raghad (AI-4, AI-5). Design: Phase 2 Technical Baseline §4.6 and Guidelines Phase 2 Addendum §10.
 
-**State:** connected to Gemini Hydrogen (why: `docs/ai-model-shortlist.md`). First real run on 2026-12-24, with the example bundle: `gemini-3.5-flash-lite` gave a valid answer with the right first suspect (L3) in 13.5 s. `gemini-4-hydrogen` answered 503 "high demand" every time, so it has not given an answer yet. The back-end calls it for every new incident, and for `POST /api/analysis` with `analyzer: ai`.
+**State:** connected to Gemini, by default `gemini-3.5-flash-lite`; plan B is `gemini-4-hydrogen` (why, and how to switch: `docs/ai-model-switch.md`). First real run on 2026-12-24, with the example bundle: `gemini-3.5-flash-lite` gave a valid answer with the right first suspect (L3) in 13.5 s. `gemini-4-hydrogen` answered 503 "high demand" every time, so it has not given an answer yet. The back-end calls it for every new incident, and for `POST /api/analysis` with `analyzer: ai`.
 
 ## Settings
 
 | Variable | Default | Note |
 |---|---|---|
 | `AI_MODEL_API_KEY` | empty | From https://aistudio.google.com/api-keys, in `.env` only. Empty: `POST /v1/analyze` answers 503 `model_not_configured` |
-| `AI_MODEL` | `gemini-4-hydrogen` | Any Gemini text model with structured outputs, for example `gemini-3.5-flash-lite` |
+| `AI_MODEL` | `gemini-3.5-flash-lite` | Any Gemini text model with structured outputs. Plan B: `gemini-4-hydrogen` |
 | `AI_MODEL_TIMEOUT_S` | 55 | Below the 60 s that the back-end waits (`AiService:TimeoutSeconds`) |
 
 The thinking level is fixed in `gemini.py` (`high`). Changing it changes the answers, like a new prompt.
@@ -20,7 +20,7 @@ Internal: only the back-end calls it, on the management network. No port is publ
 
 | Call | Answer |
 |---|---|
-| `GET /health` | 200 `{"status": "ok", "model": "gemini-4-hydrogen", "prompt_version": "prompt-v1"}`. Also healthy without a key; then `model` is null |
+| `GET /health` | 200 `{"status": "ok", "model": "gemini-3.5-flash-lite", "prompt_version": "prompt-v1"}`. Also healthy without a key; then `model` is null |
 | `POST /v1/analyze`, body = evidence bundle | 200 `{"valid", "errors", "result", "raw_output"}`, the same four fields as `Analysis` in `contracts/openapi-v1.1-draft.yaml` |
 
 An answer that fails the checks is still a 200, with `valid: false` and the reasons in `errors`. It is never retried or repaired. `result` is null only if the answer is not a JSON object; then `raw_output` holds the text.

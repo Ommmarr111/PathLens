@@ -1,5 +1,7 @@
 # AI model shortlist (AI-2)
 
+> **Changed the same day (D-081):** the default is now `gemini-3.5-flash-lite`, and `gemini-4-hydrogen` is plan B. Reasons and how to switch: `ai-model-switch.md`. The text below is the first choice.
+
 **Chosen on 2026-12-24 by Raghad: Gemini Hydrogen (`gemini-4-hydrogen`), on the free tier.** Prices and limits were read on the providers' own pages on 2026-12-24 (links below). They change often: check them again before paying.
 
 ## What the service needs

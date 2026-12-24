@@ -3,7 +3,8 @@ import os
 
 from .gemini import GeminiModel
 
-DEFAULT_MODEL = "gemini-4-hydrogen"
+# Why this one, and how to switch: docs/ai-model-switch.md (D-081). compose.yaml has the same default.
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 # Below the 60 s that the back-end waits (AiService:TimeoutSeconds), so it gets this service's answer, not a timeout.
 DEFAULT_TIMEOUT_S = 55
 
