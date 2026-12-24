@@ -155,12 +155,12 @@ Copied exactly from `/contracts/openapi.yaml` once BE-10 turns `/contracts/opena
 | `Detection:Service` | `checkout` | the monitored service; the probe's `dst` label |
 | `Detection:UptimeJob` | `uptime_checkout` | Metrics.md R2 |
 | `Analysis:DelaySeconds` | 60 | after `opened_at`, or at resolve if earlier (D-072) |
-| `Analysis:AutoAnalyzers` | `rules` | `rules,ai` once the AI service exists (AI-4, D-072) |
+| `Analysis:AutoAnalyzers` | `rules` | `rules,ai` in Compose, `ANALYSIS_AUTO_ANALYZERS` in `.env` (D-080) |
 | `Evidence:BaselineSeconds` | 300 | AI-1 example; fits `quiet_before_s` = 420 (D-069) |
 | `Evidence:BaselineGapSeconds` | 30 | AI-1 example |
 | `Rules:Path` | `config/rules.json` | thresholds and weights; version = `analyzer.version` |
 | `AiService:BaseUrl` | — (env) | Required when `ai` is in `AutoAnalyzers` |
-| `AiService:TimeoutSeconds` | — | [Pending] (start 60) |
+| `AiService:TimeoutSeconds` | 60 | Longer than `AI_MODEL_TIMEOUT_S` (55) of the service (D-080) |
 | `Auth:Jwt:Issuer` / `Audience` | — | |
 | `Auth:Jwt:SigningKey` | — (env) | Secret; never in the repo |
 | `Auth:Jwt:LifetimeMinutes` | 480 | 8 hours (D-077) |

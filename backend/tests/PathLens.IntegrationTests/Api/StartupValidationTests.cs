@@ -16,4 +16,16 @@ public class StartupValidationTests
 
         Assert.ThrowsAny<Exception>(() => factory.CreateClient());
     }
+
+    [Fact]
+    public void Startup_AiRunsAutomatically_NeedsTheAiServiceUrl()
+    {
+        using var baseFactory = new PathLensApiFactory();
+        using var without = baseFactory.WithWebHostBuilder(builder => builder.UseSetting("Analysis:AutoAnalyzers", "rules,ai"));
+        using var with = baseFactory.WithWebHostBuilder(builder => builder
+            .UseSetting("Analysis:AutoAnalyzers", "rules,ai").UseSetting("AiService:BaseUrl", "http://ai.test:8000"));
+
+        Assert.Contains("AiService:BaseUrl", Assert.ThrowsAny<Exception>(() => without.CreateClient()).ToString());
+        with.CreateClient().Dispose();
+    }
 }

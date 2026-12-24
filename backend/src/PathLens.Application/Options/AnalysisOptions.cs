@@ -13,8 +13,8 @@ public sealed class AnalysisOptions : IValidatableObject
     public int DelaySeconds { get; set; } = 60;
 
     /// <summary>
-    /// Analyzers that run on every new bundle, comma separated. <c>rules</c> only until the AI Analysis Service exists
-    /// (AI-4); then <c>rules,ai</c>.
+    /// Analyzers that run on every new bundle, comma separated, in this order. <c>ai</c> needs <c>AiService:BaseUrl</c>;
+    /// Compose sets both.
     /// </summary>
     public string AutoAnalyzers { get; set; } = AnalysisService.Rules;
 

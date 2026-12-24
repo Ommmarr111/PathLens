@@ -49,10 +49,28 @@ public class AnalysisEndpointTests(PathLensApiFactory factory) : IClassFixture<P
                 new DateTimeOffset(2027, 2, 10, 14, 7, 1, TimeSpan.Zero)));
         }
 
+        public ConcurrentBag<AiAnswer> StoredAi { get; } = [];
+
+        public Task<StoredAnalysis> AddAiAsync(string incidentId, string bundleId, AiAnswer answer, CancellationToken cancellationToken)
+        {
+            StoredAi.Add(answer);
+            return Task.FromResult(new StoredAnalysis(
+                $"{incidentId}-ai-{StoredAi.Count}", incidentId, bundleId, AnalyzerKind.Ai, answer.Valid, answer.Errors, answer.ResultJson, answer.RawOutput,
+                new DateTimeOffset(2027, 2, 10, 14, 7, 1, TimeSpan.Zero)));
+        }
+
         public Task<IReadOnlyList<StoredAnalysis>> ListAsync(string incidentId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
+    private sealed class FakeAi(AiAnswer answer) : IAiAnalyzer
+    {
+        public Task<AiAnswer> AnalyzeAsync(PathLens.Domain.Evidence.EvidenceBundle bundle, CancellationToken cancellationToken) => Task.FromResult(answer);
+    }
+
     private readonly FakeAnalyses _analyses = new();
+
+    /// <summary>The AI service of a test; <c>null</c> = the real client, which has no <c>AiService:BaseUrl</c> here.</summary>
+    private AiAnswer? _aiAnswer;
 
     private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>? _app;
 
@@ -62,6 +80,11 @@ public class AnalysisEndpointTests(PathLensApiFactory factory) : IClassFixture<P
         services.AddSingleton<IEvidenceRepository, FakeEvidence>();
         services.RemoveAll<IAnalysisRepository>();
         services.AddSingleton<IAnalysisRepository>(_analyses);
+        if (_aiAnswer is not null)
+        {
+            services.RemoveAll<IAiAnalyzer>();
+            services.AddSingleton<IAiAnalyzer>(new FakeAi(_aiAnswer));
+        }
     }));
 
     private HttpClient Client() => App.CreateClient();
@@ -113,6 +136,36 @@ public class AnalysisEndpointTests(PathLensApiFactory factory) : IClassFixture<P
     }
 
     [Fact]
+    public async Task Ai_ValidAnswer_Returns200WithTheResult()
+    {
+        _aiAnswer = new AiAnswer(true, [], """{"status":"ok","summary":"L3 is slow."}""", null);
+
+        var (status, body) = await PostAsync(new { incident_id = "inc-ready", analyzer = "ai" });
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("ai", body.GetProperty("analyzer_kind").GetString());
+        Assert.Equal("inc-0001-b1", body.GetProperty("bundle_id").GetString());
+        Assert.True(body.GetProperty("valid").GetBoolean());
+        Assert.Equal("L3 is slow.", body.GetProperty("result").GetProperty("summary").GetString());
+        Assert.Empty(_analyses.Stored);
+    }
+
+    [Fact]
+    public async Task Ai_InvalidAnswer_IsStoredAndReturned()
+    {
+        _aiAnswer = new AiAnswer(false, ["answer: not a JSON object"], null, "I think it is L3");
+
+        var (status, body) = await PostAsync(new { incident_id = "inc-ready", analyzer = "ai" });
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.False(body.GetProperty("valid").GetBoolean());
+        Assert.Equal("answer: not a JSON object", body.GetProperty("errors")[0].GetString());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("result").ValueKind);
+        Assert.Equal("I think it is L3", body.GetProperty("raw_output").GetString());
+        Assert.Single(_analyses.StoredAi);
+    }
+
+    [Fact]
     public async Task NoToken_Returns401()
     {
         var (status, body) = await PostAsync(new { incident_id = "inc-ready", analyzer = "rules" }, who: null);
@@ -155,5 +208,6 @@ public class AnalysisEndpointTests(PathLensApiFactory factory) : IClassFixture<P
         Assert.Equal(expected, status);
         Assert.Equal(code, body.GetProperty("code").GetString());
         Assert.Empty(_analyses.Stored);
+        Assert.Empty(_analyses.StoredAi);
     }
 }

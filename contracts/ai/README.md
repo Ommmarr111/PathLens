@@ -34,7 +34,7 @@ JSON Schema draft 2020-12. Example values are illustrative, not lab results.
 - **Missing is `null` with a status, never 0** (Baseline §2, principle 5). `data_quality.missing` lists the JSON Pointer of every value whose status is not `ok`.
 - **Closed candidate list.** `candidates` names every component an analyzer may blame, with its layer. A suspect that is not a candidate, or that has a different layer, makes the result invalid. Network faults are scored at link level (Proposal §8.4), so a network suspect is normally a link.
 - **Evidence by pointer.** Each suspect cites the bundle values it rests on as JSON Pointers (for example `/links/1/probes/0/latency_ms`), so an explanation can be checked against the data.
-- **One output shape for both analyzers.** `analyzer.kind` is `rules` or `ai`; `duration_ms` feeds the latency comparison; `status: insufficient_evidence` is the only allowed way to name no suspect.
+- **One output shape for both analyzers.** `analyzer.kind` is `rules`, `ai` or `manual` (the hand diagnosis, D-053); `duration_ms` feeds the latency comparison; `status: insufficient_evidence` is the only allowed way to name no suspect.
 - **No ground truth.** The bundle never contains `fault_log.json` or the injected fault. Every object has `additionalProperties: false`, so it cannot leak in by accident.
 
 ### Checking a file
@@ -116,7 +116,7 @@ python3 scripts/ai_contracts.py score contracts/ai/examples/fault-log.example.js
 # {"run_id": "run-0003", ..., "scored": true, "detection_s": 7.0, "layer_correct": true, "top1": true, "top3": true, "valid": true}
 ```
 
-False positives (incidents that belong to no run) and consistency across repeats are counted over all results by the Phase 2 evaluation script, from these same per-result lines.
+False positives (incidents that belong to no run) and consistency across repeats are counted over all results by `scripts/evaluation/evaluate.py`, from these same per-result lines.
 
 ### Open points for the team
 

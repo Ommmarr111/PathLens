@@ -3,7 +3,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PathLens.Application.Abstractions;
+using PathLens.Application.Analysis;
 using PathLens.Application.Options;
+using PathLens.Infrastructure.AiService;
 using PathLens.Infrastructure.Auth;
 using PathLens.Infrastructure.Evidence;
 using PathLens.Infrastructure.Health;
@@ -40,6 +42,10 @@ public static class DependencyInjection
         services.AddValidatedOptions<UptimeOptions>(configuration, UptimeOptions.SectionName);
         services.AddValidatedOptions<SlaOptions>(configuration, SlaOptions.SectionName);
         services.AddValidatedOptions<AnalysisOptions>(configuration, AnalysisOptions.SectionName);
+        services.AddValidatedOptions<AiServiceOptions>(configuration, AiServiceOptions.SectionName);
+        services.AddOptions<AnalysisOptions>().Validate<IOptions<AiServiceOptions>>(
+            (analysis, ai) => !analysis.AutoAnalyzerNames.Contains(AnalysisService.Ai) || ai.Value.IsConfigured,
+            "AiService:BaseUrl is required when ai is in Analysis:AutoAnalyzers.");
 
         // Platform database (Guidelines §9.1): no tracking by default (topology is read-only; Phase 2 tables are written, Addendum §4), connection string from the environment.
         services.AddDbContext<PlatformDbContext>((provider, options) => options
@@ -73,6 +79,14 @@ public static class DependencyInjection
             var prometheus = provider.GetRequiredService<IOptions<PrometheusOptions>>().Value;
             client.BaseAddress = new Uri(prometheus.BaseUrl.TrimEnd('/') + "/");
             client.Timeout = TimeSpan.FromSeconds(prometheus.TimeoutSeconds);
+        });
+
+        // AI Analysis Service (Phase 2 Baseline §4.6). Without a base URL the client answers "unavailable".
+        services.AddHttpClient<IAiAnalyzer, AiServiceClient>((provider, client) =>
+        {
+            var ai = provider.GetRequiredService<IOptions<AiServiceOptions>>().Value;
+            client.BaseAddress = ai.IsConfigured ? new Uri(ai.BaseUrl!.TrimEnd('/') + "/") : null;
+            client.Timeout = TimeSpan.FromSeconds(ai.TimeoutSeconds);
         });
 
         // Metric catalogue (Guidelines §9.2, D-020): read once, on first use. A relative path is taken

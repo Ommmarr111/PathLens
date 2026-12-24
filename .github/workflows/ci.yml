@@ -114,6 +114,13 @@ jobs:
           -e "Auth__InitialViewer__Username=viewer@pathlens.ci"
           -e "Auth__InitialViewer__Password=ci-smoke-viewer"
 
+      # From the repository root: the image reuses scripts/ai_contracts.py and the schemas (AI-4).
+      - name: Build AI service image
+        run: docker build -t pathlens-ai-service:ci -f ai-service/Dockerfile .
+
+      - name: AI service container becomes healthy (/health)
+        run: .github/scripts/smoke-test-image.sh pathlens-ai-service:ci
+
       - name: Build front-end image
         run: docker build -t pathlens-frontend:ci frontend
 
@@ -129,6 +136,25 @@ jobs:
         run: >-
           .github/scripts/smoke-test-image.sh pathlens-checkout:ci
           -e "ConnectionStrings__Demo=Host=database.invalid;Database=demo;Username=ci"
+
+  ai-service:
+    name: AI service tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Python version of ai-service/Dockerfile.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install
+        run: pip install -r ai-service/requirements.txt
+
+      # Fake models only: no key and no call to a provider.
+      - name: Test
+        run: python3 -m unittest discover -s ai-service/tests -v
 
   traces:
     name: Trace flow (checkout, Collector, Tempo)

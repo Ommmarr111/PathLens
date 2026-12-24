@@ -1,0 +1,8 @@
+# The build context is the repository root: leave everything out (also .env), then let the needed files in.
+*
+!ai-service/requirements.txt
+!ai-service/prompts
+!ai-service/pathlens_ai
+!contracts/ai/*.schema.json
+!scripts/ai_contracts.py
+**/__pycache__

@@ -74,6 +74,9 @@ services:
       ServerTime__PgLog__Directory: /pg-log
       # SLA target in percent of uptime (BE-19). Empty: no target, reports say neither met nor missed.
       Sla__TargetPct: ${SLA_TARGET_PCT:-}
+      # The AI Analysis Service. "rules" alone: the AI runs only when an admin asks for it (POST /api/analysis).
+      AiService__BaseUrl: http://ai-service:8000
+      Analysis__AutoAnalyzers: ${ANALYSIS_AUTO_ANALYZERS:-rules,ai}
     volumes:
       # DO-6: read-only. Filled by the demo database (database-nolab, or database-app on the lab).
       - demo-db-log:/pg-log:ro
@@ -84,6 +87,21 @@ services:
         condition: service_started
     ports:
       - "${BACKEND_PORT:-8080}:8080"
+    networks: [management]
+    restart: unless-stopped
+
+  # AI Analysis Service (AI-4): evidence bundle in, checked result out. Only the back-end calls it, so no
+  # published port, and never on a lab network. Built from the repository root: see ai-service/Dockerfile.
+  ai-service:
+    logging: *default-logging
+    build:
+      context: .
+      dockerfile: ai-service/Dockerfile
+    environment:
+      # Without a key the service starts and answers 503 model_not_configured (AI-5).
+      AI_MODEL_API_KEY: ${AI_MODEL_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gemini-4-hydrogen}
+      AI_MODEL_TIMEOUT_S: ${AI_MODEL_TIMEOUT_S:-55}
     networks: [management]
     restart: unless-stopped
 

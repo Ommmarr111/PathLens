@@ -12,35 +12,86 @@ namespace PathLens.Infrastructure.Persistence;
 /// </summary>
 public sealed class AnalysisRepository(Scaffolded.PlatformDbContext db, TimeProvider time) : IAnalysisRepository
 {
-    public Task<StoredAnalysis> AddValidAsync(string incidentId, AnalysisResult result, CancellationToken cancellationToken) =>
-        PlatformDb.CallAsync(async () =>
-        {
-            ArgumentNullException.ThrowIfNull(result);
-            var kind = Text(result.Analyzer.Kind);
-            var count = await db.Analysis.CountAsync(a => a.IncidentId == incidentId && a.AnalyzerKind == kind, cancellationToken);
-            var body = EvidenceJson.Serialize(result);
-            var storedAt = time.GetUtcNow();
-            var row = new Scaffolded.Analysis
+    public Task<StoredAnalysis> AddValidAsync(string incidentId, AnalysisResult result, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return AddAsync(
+            incidentId,
+            new Scaffolded.Analysis
             {
-                AnalysisId = $"{incidentId}-{kind}-{count + 1}",
-                IncidentId = incidentId,
                 BundleId = result.BundleId,
-                AnalyzerKind = kind,
+                AnalyzerKind = Text(result.Analyzer.Kind),
                 AnalyzerName = result.Analyzer.Name,
                 AnalyzerVersion = result.Analyzer.Version,
                 Model = result.Analyzer.Model,
                 Valid = true,
-                Errors = "[]",
                 Status = result.Status == AnalysisStatus.Ok ? "ok" : "insufficient_evidence",
                 Layer = result.Layer.Value?.ToString().ToLowerInvariant(),
                 DurationMs = result.DurationMs,
                 ProducedAt = result.ProducedAt.UtcDateTime,
-                StoredAt = storedAt.UtcDateTime,
-                Body = body,
-            };
+                Body = EvidenceJson.Serialize(result),
+            },
+            result.Analyzer.Kind,
+            [],
+            cancellationToken);
+    }
+
+    public Task<StoredAnalysis> AddAiAsync(string incidentId, string bundleId, AiAnswer answer, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        return AddAsync(incidentId, AiRow(bundleId, answer), AnalyzerKind.Ai, answer.Errors, cancellationToken);
+    }
+
+    /// <summary>
+    /// The columns of an AI answer. The analyzer and the times are written by the AI service, so they are read from any
+    /// result; status and layer are the model's own words, so only from a valid one.
+    /// </summary>
+    public static Scaffolded.Analysis AiRow(string bundleId, AiAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        var row = new Scaffolded.Analysis
+        {
+            BundleId = bundleId,
+            AnalyzerKind = Text(AnalyzerKind.Ai),
+            Valid = answer.Valid,
+            RawOutput = answer.RawOutput,
+            Body = answer.ResultJson,
+        };
+        if (answer.ResultJson is null)
+        {
+            return row;
+        }
+
+        using var document = JsonDocument.Parse(answer.ResultJson);
+        var result = document.RootElement;
+        var analyzer = result.GetProperty("analyzer");
+        row.AnalyzerName = analyzer.GetProperty("name").GetString();
+        row.AnalyzerVersion = analyzer.GetProperty("version").GetString();
+        row.Model = analyzer.GetProperty("model").GetString();
+        row.DurationMs = result.GetProperty("duration_ms").GetDouble();
+        row.ProducedAt = result.GetProperty("produced_at").GetDateTimeOffset().UtcDateTime;
+        if (answer.Valid)
+        {
+            row.Status = result.GetProperty("status").GetString();
+            row.Layer = result.GetProperty("layer").GetProperty("value").GetString();
+        }
+
+        return row;
+    }
+
+    private Task<StoredAnalysis> AddAsync(
+        string incidentId, Scaffolded.Analysis row, AnalyzerKind kind, IReadOnlyList<string> errors, CancellationToken cancellationToken) =>
+        PlatformDb.CallAsync(async () =>
+        {
+            var count = await db.Analysis.CountAsync(a => a.IncidentId == incidentId && a.AnalyzerKind == row.AnalyzerKind, cancellationToken);
+            var storedAt = time.GetUtcNow();
+            row.AnalysisId = $"{incidentId}-{row.AnalyzerKind}-{count + 1}";
+            row.IncidentId = incidentId;
+            row.Errors = JsonSerializer.Serialize(errors);
+            row.StoredAt = storedAt.UtcDateTime;
             db.Analysis.Add(row);
             await db.SaveChangesAsync(cancellationToken);
-            return new StoredAnalysis(row.AnalysisId, incidentId, result.BundleId, result.Analyzer.Kind, true, [], body, null, storedAt);
+            return new StoredAnalysis(row.AnalysisId, incidentId, row.BundleId, kind, row.Valid, errors, row.Body, row.RawOutput, storedAt);
         });
 
     public Task<IReadOnlyList<StoredAnalysis>> ListAsync(string incidentId, CancellationToken cancellationToken) =>

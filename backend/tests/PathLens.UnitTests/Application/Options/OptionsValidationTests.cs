@@ -45,6 +45,16 @@ public class OptionsValidationTests
     }
 
     [Fact]
+    public void Validate_AiService_UrlIsOptionalButMustBeHttp()
+    {
+        Assert.Empty(Validate(new AiServiceOptions()));
+        Assert.Empty(Validate(new AiServiceOptions { BaseUrl = "" }));
+        Assert.Empty(Validate(new AiServiceOptions { BaseUrl = "http://ai-service:8000" }));
+        Assert.NotEmpty(Validate(new AiServiceOptions { BaseUrl = "ai-service:8000" }));
+        Assert.NotEmpty(Validate(new AiServiceOptions { TimeoutSeconds = 0 }));
+    }
+
+    [Fact]
     public void Validate_PrometheusBaseUrlMissing_IsInvalid()
     {
         Assert.NotEmpty(Validate(new PrometheusOptions()));
