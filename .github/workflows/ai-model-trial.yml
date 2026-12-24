@@ -1,0 +1,74 @@
+# Try an AI model on real evidence bundles before the evaluation (docs/ai-model-switch.md): the bundles and rules
+# results of an "Incident check (BE-12)" run go to the model, and evaluate.py scores both. Started by hand only.
+# Needs the repository secret AI_MODEL_API_KEY. This is a trial, not the evaluation batch (NW-16).
+name: AI model trial
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ID of the "Incident check (BE-12)" run that has the bundles (kept for 90 days)
+        default: '51132528009'
+      model:
+        description: Gemini model name; empty = the default of the AI service
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  trial:
+    name: Model on stored bundles
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          # The Python version of ai-service/Dockerfile.
+          python-version: '3.13'
+
+      - name: Install what the AI service needs
+        run: pip install -r ai-service/requirements.txt
+
+      # One folder for each job of that run: the jobs ran at the same time, so their incidents must not be mixed.
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          pattern: incidents-*
+          path: ${{ runner.temp }}/trial
+
+      - name: Ask the model
+        env:
+          AI_MODEL_API_KEY: ${{ secrets.AI_MODEL_API_KEY }}
+          AI_MODEL: ${{ inputs.model }}
+        run: |
+          [ -n "$AI_MODEL_API_KEY" ] || { echo "::error::Add the repository secret AI_MODEL_API_KEY first"; exit 1; }
+          failed=0
+          cd ai-service
+          for folder in "$RUNNER_TEMP"/trial/*/; do
+            echo "--- $(basename "$folder")"
+            python -m pathlens_ai.batch "$folder" || failed=1
+          done
+          exit "$failed"
+
+      - name: Score rules and AI
+        if: always()
+        run: |
+          failed=0
+          for folder in "$RUNNER_TEMP"/trial/*/; do
+            python scripts/evaluation/evaluate.py "$folder/fault_log.json" "$folder" || failed=1
+            echo "=== $(basename "$folder")"
+            tee -a "$GITHUB_STEP_SUMMARY" < "$folder/results.md"
+          done
+          exit "$failed"
+
+      - name: Keep the answers and the scores
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-model-trial
+          path: ${{ runner.temp }}/trial

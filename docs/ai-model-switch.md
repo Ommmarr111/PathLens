@@ -23,6 +23,12 @@ The free limits come from a [third-party page](https://www.scriptbyai.com/gemini
 
 Before the evaluation, run the default model on the 13 real bundles of the "Incident check" run 51132528009. Switch if the first suspect is often wrong or answers are often invalid. The team decides how many errors are too many.
 
+The workflow **AI model trial** does this on GitHub:
+
+1. Add the repository secret `AI_MODEL_API_KEY` once: Settings, Secrets and variables, Actions.
+2. Actions, **AI model trial**, **Run workflow**. An empty model name means the default; `gemini-4-hydrogen` tries plan B on the same incidents.
+3. The tables on the run's summary page compare the rules and the AI with the injected faults, one group of faults per table set.
+
 - Plan B needs billing for a batch: set it up in AI Studio, for the project of the key.
 - **Do not switch in the middle of an evaluation.** One batch is one model and one prompt. After a switch, run the whole batch again, in a new folder.
 
