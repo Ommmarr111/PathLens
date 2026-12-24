@@ -112,9 +112,9 @@ class Settings(unittest.TestCase):
 
     def test_defaults_and_empty_values(self):
         for env in ({}, {"AI_MODEL": "", "AI_MODEL_TIMEOUT_S": ""}):
-            self.assertEqual(configured_model({"AI_MODEL_API_KEY": "k", **env}).name, "gemini-4-hydrogen")
-        self.assertEqual(configured_model({"AI_MODEL_API_KEY": "k", "AI_MODEL": "gemini-3.5-flash-lite"}).name,
-                         "gemini-3.5-flash-lite")
+            self.assertEqual(configured_model({"AI_MODEL_API_KEY": "k", **env}).name, "gemini-3.5-flash-lite")
+        self.assertEqual(configured_model({"AI_MODEL_API_KEY": "k", "AI_MODEL": "gemini-4-hydrogen"}).name,
+                         "gemini-4-hydrogen")
 
     def test_env_file(self):
         with tempfile.TemporaryDirectory() as folder:
