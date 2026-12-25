@@ -88,6 +88,12 @@ def catalogue(v6, network, plan):
                 fault["max_link_capacity_mbps"] = MOST_FULL_MBPS
             limit = fault["max_link_capacity_mbps"] or 100
             fault["allowed_targets"] = [p for p in ports if network.links[network.ports[p]["link"]]["capacity_mbps"] <= limit]
+        if fault["fault_type"] == "link_down":
+            # v6 breaks only links between routers. A host's scripts are in its node's container, not in that of its program.
+            run = next(r["scenario"] for r in plan if r["scenario"]["fault_type"] == "link_down")
+            peer = network.far(run["target"]).split(":")[0]
+            for variant in fault["variants"].values():
+                variant["undo"] = [c.replace("{peer_container}", f"pathlens-{peer.lower()}") for c in variant["undo"]]
     like = next(f for f in v6["fault_types"] if f["fault_type"] == "cpu_saturation")
 
     def control(number, name, title, targets, variant, parameters, inject, notes):

@@ -103,6 +103,10 @@ class FaultLists(unittest.TestCase):
             catalogue = faults.catalogue(v6, net, plan["runs"])
             self.assertEqual(ai_contracts.catalogue_errors(catalogue, ai_contracts.load_topology(FOLDER / net.name / "topology.yaml")), [])
             for run in plan["runs"]:
+                commands = ai_contracts.render_commands(catalogue, ai_contracts.load_topology(FOLDER / net.name / "topology.yaml"), run["scenario"])
+                for command in (*commands["inject"], *commands["undo"]):
+                    if "/lab/" in command:
+                        self.assertRegex(command, r"^docker exec pathlens-", "only the containers of the nodes have the scripts of the lab")
                 far = {p: "address" for p in net.ports}
                 self.assertTrue(witness.expected({**run["scenario"], "run_id": "x"}, far))
 

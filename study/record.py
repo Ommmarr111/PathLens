@@ -108,7 +108,8 @@ def main(network, folder):
                 late.append(f"{name} ({run['scenario_id']}, {-spare[run['scenario_id']]:.1f} s)")
     (folder / "ports.json").write_text(json.dumps(ports), encoding="utf-8")
     good &= verdict(not wrong, f"{len(ports)} bundles hold exactly {', '.join(plan['evidence_links'])}" if not wrong else f"other links than expected in {wrong}")
-    good &= verdict(not late, f"the fault was still there when the evidence was built, with {min(spare.values(), default=0):.0f} s or more to spare" if not late
+    good &= verdict(not late, ("no incident during a fault" if not spare else
+                    f"the fault was still there when the evidence was built, with {min(spare.values()):.0f} s or more to spare") if not late
                     else f"evidence built after the fault had ended: {late}")
     return good
 
