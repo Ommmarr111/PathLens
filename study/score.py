@@ -209,6 +209,7 @@ def report(title, runs, void, batches):
         return "passed" if good else "**not passed**"
     marks = [
         ["Right first suspect, everything visible", "at least 80 %", right(broken, "rules"), mark(right(broken, "rules").p >= 0.8)],
+        ["The same without the trace of our own fault tool", "at least 80 %", level("1-clean"), mark(level("1-clean").p >= 0.8)],
         ["Level 2 beats application data alone and port counters alone", "more right than both", f"{number(level('2').part)} against {number(level('4').part)} and {number(level('ports').part)}",
          mark(level("2").part > max(level("4").part, level("ports").part))],
         ["Level 3 beats application data alone and port counters alone", "more right than both", f"{number(level('3').part)} against {number(level('4').part)} and {number(level('ports-30').part)}",

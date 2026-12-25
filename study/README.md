@@ -72,6 +72,7 @@ The test networks come from one number, and **the number does not exist before t
 | Measure | Pass mark |
 |---|---|
 | Right first suspect, of all 96 faults, at level 1. Wrong, no answer and not noticed all count as 0 | at least 80 % (77) |
+| The same without the trace of our own fault tool (see above) | at least 80 % |
 | Level 2, hidden pings left out | more right answers than application data alone (level 4) and than port counters alone |
 | Level 3, hidden pings left out | more right answers than level 4 and than port counters alone every 30 s |
 | Right when one part is named, at each of the levels 1 to 4, always shown with the coverage | at least 90 % |
@@ -86,14 +87,15 @@ Ranges are 95 %, calculated over the runs and over the 12 networks. The wider on
 
 Written down before any test network exists:
 
-- **At most 84 of 96 right at level 1,** because of the 12 weak delays. Links that only DNS lookups use cost a few more:
-  - 2 % loss on such a link is not noticed. The dry run tried it three times. The application sends one small lookup per request, so few requests suffer.
-  - 200 ms delay on the DNS server's own link looks exactly like a slow DNS server, because it is the same delay at the other end of one cable. The rules then name the DNS server. We count that as wrong.
-  - That makes about 79, just above the pass mark of 77.
+- **About 79 of 96 right at level 1, so the pass mark of 77 can go either way.**
+  - The 12 weak delays are not named. That leaves 84.
+  - 2 % loss is sometimes not noticed within 3 minutes, above all on links that only DNS lookups use. The application sends one small lookup per request, so few requests suffer. In all runs so far, 4 of 7 such faults went unnoticed on links of the DNS lookups, and 1 of 6 on links of the calls. That may cost about 3 more.
+  - 200 ms delay on the DNS server's own link looks exactly like a slow DNS server, because it is the same delay at the other end of one cable. The rules then name the DNS server, and we count that as wrong. That may cost 1 or 2.
 - As often right as the simple comparison, and far less often wrong.
 - With half of the routers silent, about two of three noticed faults are still right.
 - Without router pings, PathLens as delivered gives no answer at all.
-- At level 4 the rules find the 24 host faults, and blame the DNS server for faults on its own link. Their 90 % is in danger there, and the range will be wide.
+- At level 4 the rules find the 24 host faults and little else.
+- **The 90 % will probably be missed at levels 2 to 4.** Without the pings, a broken link to the DNS server looks like a broken DNS server. On the tuning networks 12 of 14 named parts were right at levels 2 and 3, and 8 of 10 at level 4.
 
 ## When does a run count?
 
@@ -102,7 +104,20 @@ Decided by [`score.py`](score.py), without looking at the answers:
 - A run counts when the fault runner completed it and the **independent witness** ([`witness.py`](witness.py)) saw exactly the logged fault. The witness reads the Linux kernel every 3 s, and PathLens never gets its notes.
 - A whole batch counts when `lab-check.sh` passes, the independence check passes ([`independence.sh`](independence.sh): the engine is that of `main`, and it cannot see the answers), nothing was broken between the runs, and at least 99 % of the one-second values are there.
 - What does not count is repeated and listed. What counts is never repeated.
+- A fault that is noticed so late that PathLens builds the evidence after the repair still counts. The check reports it.
 - The first incident of a run is scored. A second one during the same fault is reported, and it is not a false alarm.
+
+## The tuning networks
+
+The rehearsal used the four tuning networks, twice each, with the same tools as the test ([`results/tuning`](results/tuning/results.md)).
+
+- 28 of 32 faults right, none wrong, 4 without an answer. The four are the weak delays.
+- Both rounds gave the same answer in 39 of 40 runs. The other one is 2 % loss on the DNS server's link, which was noticed once and not the second time.
+- No false alarm in 8 control runs per round. Every check of every batch passed.
+
+These numbers are not a result about new networks: we built the tools with them.
+
+What the rehearsal and the dry run changed in the tools, never in PathLens: the repair command for a broken link to a host, the machine image (`ubuntu-26.04`), and the trace of the fault tool, which is now taken out.
 
 ## The freeze
 
@@ -127,6 +142,9 @@ After step 2 nothing changes. If a bug forces a change, new test networks are dr
 ## Do it again
 
 ```
+# The same 12 networks and fault lists from the same number
+python3 study/networks.py test <number>
+
 # On GitHub: workflow "Evaluation batch (NW-16)", on the tag, with the names of the networks. About 2 hours.
 gh workflow run evaluation-batch.yml --ref <tag> -f networks="test-tree-1 test-ring-1" -f rounds=1
 
