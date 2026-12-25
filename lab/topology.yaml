@@ -1,88 +1,110 @@
-# PathLens lab topology v6 (client -> checkout -> database)
-#
-# v6 = v5 minus gateway, cache and their links L1, L8. Link IDs and IPs are unchanged,
-# so gaps in the numbering (no L1, no L8) are intentional.
-#
-# Rules:
-#   - interface id = Device:ifname, unique across the file
-#   - every link has capacity_mbps; it MUST equal the rate applied with
-#     `tc tbf` on both ends of the link when the lab starts (L2 and L3 are
-#     shaped to 10 Mbit; the other links are 100 Mbit)
-#   - aliases = node id, container name, every IP of the node
-#   - service names under `services` are the exact from/to names in traces (R5)
-#   - `subnet` on links is informational (LN = 10.0.N.0/24)
-#   - monitoring (Prometheus, Grafana, back end) runs on a separate management
-#     network and is NOT part of this graph
-#
-# Interface names: eth0, eth1, ... follow the order Docker attaches the link
-# networks (by link name). Because L1 is gone, R1's interfaces are now
-# eth0..eth3, NOT eth1..eth4 as in the v6 draft. R2 and R3 are unchanged.
-#
-# Paths:
-#   client   -> checkout : L7, L2, L5       (crosses R1, R2)
-#   checkout -> database : L5, L2, L3, L6   (crosses R2, R1, R3)
+# The pilot network, drawn by pilot/make_network.py (seed 2515). Same rules as v6; see pilot/README.md.
 
 version: 1
 
 nodes:
-  # ------------------------------------------------------------- routers
-  - id: R1
+  - id: A
     type: router
-    aliases: [R1, r1, 10.0.2.1, 10.0.3.1, 10.0.4.1, 10.0.7.1]
+    aliases: [A, a, 10.40.21.1, 10.40.25.1, 10.40.28.1, 10.40.30.1]
     interfaces:
-      - {id: "R1:eth0", ip: 10.0.2.1, link: L2}
-      - {id: "R1:eth1", ip: 10.0.3.1, link: L3}
-      - {id: "R1:eth2", ip: 10.0.4.1, link: L4}
-      - {id: "R1:eth3", ip: 10.0.7.1, link: L7}
+      - {id: "A:eth0", ip: 10.40.21.1, link: L21}
+      - {id: "A:eth1", ip: 10.40.25.1, link: L25}
+      - {id: "A:eth2", ip: 10.40.28.1, link: L28}
+      - {id: "A:eth3", ip: 10.40.30.1, link: L30}
 
-  - id: R2
+  - id: B
     type: router
-    aliases: [R2, r2, 10.0.2.2, 10.0.5.1]
+    aliases: [B, b, 10.40.26.2, 10.40.32.2, 10.40.33.2]
     interfaces:
-      - {id: "R2:eth0", ip: 10.0.2.2, link: L2}
-      - {id: "R2:eth1", ip: 10.0.5.1, link: L5}
+      - {id: "B:eth0", ip: 10.40.26.2, link: L26}
+      - {id: "B:eth1", ip: 10.40.32.2, link: L32}
+      - {id: "B:eth2", ip: 10.40.33.2, link: L33}
 
-  - id: R3
+  - id: C
     type: router
-    aliases: [R3, r3, 10.0.3.2, 10.0.6.1]
+    aliases: [C, c, 10.40.31.1, 10.40.33.1]
     interfaces:
-      - {id: "R3:eth0", ip: 10.0.3.2, link: L3}
-      - {id: "R3:eth1", ip: 10.0.6.1, link: L6}
+      - {id: "C:eth0", ip: 10.40.31.1, link: L31}
+      - {id: "C:eth1", ip: 10.40.33.1, link: L33}
 
-  # ------------------------------------------------- application servers
+  - id: D
+    type: router
+    aliases: [D, d, 10.40.22.2, 10.40.24.1, 10.40.25.2, 10.40.27.1]
+    interfaces:
+      - {id: "D:eth0", ip: 10.40.22.2, link: L22}
+      - {id: "D:eth1", ip: 10.40.24.1, link: L24}
+      - {id: "D:eth2", ip: 10.40.25.2, link: L25}
+      - {id: "D:eth3", ip: 10.40.27.1, link: L27}
+
+  - id: E
+    type: router
+    aliases: [E, e, 10.40.21.2, 10.40.22.1, 10.40.32.1]
+    interfaces:
+      - {id: "E:eth0", ip: 10.40.21.2, link: L21}
+      - {id: "E:eth1", ip: 10.40.22.1, link: L22}
+      - {id: "E:eth2", ip: 10.40.32.1, link: L32}
+
+  - id: F
+    type: router
+    aliases: [F, f, 10.40.23.1, 10.40.30.2, 10.40.34.2]
+    interfaces:
+      - {id: "F:eth0", ip: 10.40.23.1, link: L23}
+      - {id: "F:eth1", ip: 10.40.30.2, link: L30}
+      - {id: "F:eth2", ip: 10.40.34.2, link: L34}
+
+  - id: G
+    type: router
+    aliases: [G, g, 10.40.26.1, 10.40.29.1, 10.40.34.1]
+    interfaces:
+      - {id: "G:eth0", ip: 10.40.26.1, link: L26}
+      - {id: "G:eth1", ip: 10.40.29.1, link: L29}
+      - {id: "G:eth2", ip: 10.40.34.1, link: L34}
+
+  - id: H
+    type: router
+    aliases: [H, h, 10.40.27.2, 10.40.29.2]
+    interfaces:
+      - {id: "H:eth0", ip: 10.40.27.2, link: L27}
+      - {id: "H:eth1", ip: 10.40.29.2, link: L29}
+
+  - id: client
+    type: host
+    aliases: [client, 10.40.23.10]
+    interfaces:
+      - {id: "client:eth0", ip: 10.40.23.10, link: L23}
+
   - id: checkout
     type: host
     services: [checkout]
-    aliases: [checkout, 10.0.5.10]
+    aliases: [checkout, 10.40.31.10]
     interfaces:
-      - {id: "checkout:eth0", ip: 10.0.5.10, link: L5}
+      - {id: "checkout:eth0", ip: 10.40.31.10, link: L31}
 
   - id: database
     type: host
     services: [database]
-    aliases: [database, 10.0.6.10]
+    aliases: [database, 10.40.28.10]
     interfaces:
-      - {id: "database:eth0", ip: 10.0.6.10, link: L6}
+      - {id: "database:eth0", ip: 10.40.28.10, link: L28}
 
-  # --------------------------------------------------------------- client
-  # not a traced service: it generates user load and the uptime probe
-  - id: client
-    type: host
-    aliases: [client, 10.0.7.10]
-    interfaces:
-      - {id: "client:eth0", ip: 10.0.7.10, link: L7}
-
-  # ----------------------------------------------------------------- dns
   - id: dns
     type: host
-    aliases: [dns, dnsmasq, 10.0.4.10]
+    aliases: [dns, dnsmasq, 10.40.24.10]
     interfaces:
-      - {id: "dns:eth0", ip: 10.0.4.10, link: L4}
+      - {id: "dns:eth0", ip: 10.40.24.10, link: L24}
 
 links:
-  - {id: L2, a: "R1:eth0",       b: "R2:eth0",       capacity_mbps: 10,  subnet: 10.0.2.0/24}
-  - {id: L3, a: "R1:eth1",       b: "R3:eth0",       capacity_mbps: 10,  subnet: 10.0.3.0/24}
-  - {id: L4, a: "R1:eth2",       b: "dns:eth0",      capacity_mbps: 100, subnet: 10.0.4.0/24}
-  - {id: L5, a: "R2:eth1",       b: "checkout:eth0", capacity_mbps: 100, subnet: 10.0.5.0/24}
-  - {id: L6, a: "R3:eth1",       b: "database:eth0", capacity_mbps: 100, subnet: 10.0.6.0/24}
-  - {id: L7, a: "R1:eth3",       b: "client:eth0",   capacity_mbps: 100, subnet: 10.0.7.0/24}
+  - {id: L21, a: "A:eth0", b: "E:eth0", capacity_mbps: 20, subnet: 10.40.21.0/24}
+  - {id: L22, a: "E:eth1", b: "D:eth0", capacity_mbps: 20, subnet: 10.40.22.0/24}
+  - {id: L23, a: "F:eth0", b: "client:eth0", capacity_mbps: 100, subnet: 10.40.23.0/24}
+  - {id: L24, a: "D:eth1", b: "dns:eth0", capacity_mbps: 100, subnet: 10.40.24.0/24}
+  - {id: L25, a: "A:eth1", b: "D:eth2", capacity_mbps: 20, subnet: 10.40.25.0/24}
+  - {id: L26, a: "G:eth0", b: "B:eth0", capacity_mbps: 10, subnet: 10.40.26.0/24}
+  - {id: L27, a: "D:eth3", b: "H:eth0", capacity_mbps: 10, subnet: 10.40.27.0/24}
+  - {id: L28, a: "A:eth2", b: "database:eth0", capacity_mbps: 100, subnet: 10.40.28.0/24}
+  - {id: L29, a: "G:eth1", b: "H:eth1", capacity_mbps: 10, subnet: 10.40.29.0/24}
+  - {id: L30, a: "A:eth3", b: "F:eth1", capacity_mbps: 10, subnet: 10.40.30.0/24}
+  - {id: L31, a: "C:eth0", b: "checkout:eth0", capacity_mbps: 100, subnet: 10.40.31.0/24}
+  - {id: L32, a: "E:eth2", b: "B:eth1", capacity_mbps: 20, subnet: 10.40.32.0/24}
+  - {id: L33, a: "C:eth1", b: "B:eth2", capacity_mbps: 10, subnet: 10.40.33.0/24}
+  - {id: L34, a: "G:eth2", b: "F:eth2", capacity_mbps: 20, subnet: 10.40.34.0/24}

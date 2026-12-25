@@ -1,18 +1,23 @@
 {
   "catalogue_version": "1.0",
   "description": "AI-3 scenario catalogue: the 8 fault types of Proposal §8.4 and the concrete scenarios the Phase 2 fault runner injects. Each run of a scenario is written to fault_log.json (fault-log.schema.json). Commands use the container names of lab/compose.yaml; placeholders in {braces} are filled by scripts/ai_contracts.py (command 'commands'). The analyzers never read this file or fault_log.json; only the evaluation does.",
-  "topology_version": "v6",
+  "topology_version": "pilot",
   "containers": {
-    "R1": "pathlens-r1",
-    "R2": "pathlens-r2",
-    "R3": "pathlens-r3",
+    "A": "pathlens-a",
+    "B": "pathlens-b",
+    "C": "pathlens-c",
+    "D": "pathlens-d",
+    "E": "pathlens-e",
+    "F": "pathlens-f",
+    "G": "pathlens-g",
+    "H": "pathlens-h",
+    "client": "pathlens-client",
     "checkout": "checkout",
     "database": "database",
-    "client": "pathlens-client",
     "dns": "dnsmasq"
   },
   "evaluation": {
-    "repeats_per_scenario": 2,
+    "repeats_per_scenario": 1,
     "min_runs": 20,
     "quiet_before_s": 420,
     "match_grace_s": 60
@@ -24,10 +29,38 @@
       "name": "Packet loss on a link",
       "layer": "network",
       "target_kind": "interface",
-      "allowed_targets": ["R1:eth0", "R1:eth1"],
+      "allowed_targets": [
+        "A:eth0",
+        "A:eth1",
+        "A:eth2",
+        "A:eth3",
+        "B:eth0",
+        "B:eth1",
+        "B:eth2",
+        "C:eth0",
+        "C:eth1",
+        "D:eth0",
+        "D:eth1",
+        "D:eth2",
+        "D:eth3",
+        "E:eth0",
+        "E:eth1",
+        "E:eth2",
+        "F:eth0",
+        "F:eth1",
+        "F:eth2",
+        "G:eth0",
+        "G:eth1",
+        "G:eth2",
+        "H:eth0",
+        "H:eth1"
+      ],
       "max_link_capacity_mbps": null,
       "negative_case": false,
-      "expected_symptom": ["slow", "errors"],
+      "expected_symptom": [
+        "slow",
+        "errors"
+      ],
       "expected_signals": [
         "loss_pct of the probe from the target interface rises (5 % loss: about 5 % over the 30 s window); the reverse probe of L2/L3 shows it too (ICMP round trip)",
         "the link turns critical on the map with reason loss",
@@ -36,10 +69,20 @@
       "variants": {
         "netem": {
           "parameters": {
-            "loss_pct": {"type": "number", "default": 5, "min": 1, "max": 50, "unit": "percent"}
+            "loss_pct": {
+              "type": "number",
+              "default": 5,
+              "min": 1,
+              "max": 50,
+              "unit": "percent"
+            }
           },
-          "inject": ["docker exec {container} tc qdisc replace dev {ifname} root netem loss {loss_pct}%"],
-          "undo": ["docker exec {container} sh /lab/apply-tbf.sh"],
+          "inject": [
+            "docker exec {container} tc qdisc replace dev {ifname} root netem loss {loss_pct}%"
+          ],
+          "undo": [
+            "docker exec {container} sh /lab/apply-tbf.sh"
+          ],
           "confirmed_on_lab": true,
           "notes": "Same commands as NW-9 (.github/scripts/lab-runs.py, D-038, run there with 10 %). netem replaces the link's tbf while it runs, so the link is not shaped during the fault; apply-tbf.sh puts tbf back."
         }
@@ -51,10 +94,37 @@
       "name": "High latency on a link",
       "layer": "network",
       "target_kind": "interface",
-      "allowed_targets": ["R1:eth0", "R1:eth1"],
+      "allowed_targets": [
+        "A:eth0",
+        "A:eth1",
+        "A:eth2",
+        "A:eth3",
+        "B:eth0",
+        "B:eth1",
+        "B:eth2",
+        "C:eth0",
+        "C:eth1",
+        "D:eth0",
+        "D:eth1",
+        "D:eth2",
+        "D:eth3",
+        "E:eth0",
+        "E:eth1",
+        "E:eth2",
+        "F:eth0",
+        "F:eth1",
+        "F:eth2",
+        "G:eth0",
+        "G:eth1",
+        "G:eth2",
+        "H:eth0",
+        "H:eth1"
+      ],
       "max_link_capacity_mbps": null,
       "negative_case": false,
-      "expected_symptom": ["slow"],
+      "expected_symptom": [
+        "slow"
+      ],
       "expected_signals": [
         "latency_ms of the probe from the target interface rises by about delay_ms; the reverse probe too",
         "every DB call that crosses the link gets about delay_ms slower: client_ms and outside_db_ms rise, server_ms stays flat (T-17b showed this with 5 ms on L3)",
@@ -63,10 +133,20 @@
       "variants": {
         "netem": {
           "parameters": {
-            "delay_ms": {"type": "number", "default": 200, "min": 1, "max": 2000, "unit": "ms"}
+            "delay_ms": {
+              "type": "number",
+              "default": 200,
+              "min": 1,
+              "max": 2000,
+              "unit": "ms"
+            }
           },
-          "inject": ["docker exec {container} tc qdisc replace dev {ifname} root netem delay {delay_ms}ms"],
-          "undo": ["docker exec {container} sh /lab/apply-tbf.sh"],
+          "inject": [
+            "docker exec {container} tc qdisc replace dev {ifname} root netem delay {delay_ms}ms"
+          ],
+          "undo": [
+            "docker exec {container} sh /lab/apply-tbf.sh"
+          ],
           "confirmed_on_lab": true,
           "notes": "Same mechanism as link_loss (netem in place of tbf, apply-tbf.sh to undo). The CI netem check of T-17b (D-036) used 5 ms on R1 eth1; 200 ms is not yet run on the lab."
         }
@@ -78,10 +158,33 @@
       "name": "Link congestion",
       "layer": "network",
       "target_kind": "interface",
-      "allowed_targets": ["R1:eth0", "R1:eth1"],
-      "max_link_capacity_mbps": 10,
+      "allowed_targets": [
+        "A:eth0",
+        "A:eth1",
+        "A:eth3",
+        "B:eth0",
+        "B:eth1",
+        "B:eth2",
+        "C:eth1",
+        "D:eth0",
+        "D:eth2",
+        "D:eth3",
+        "E:eth0",
+        "E:eth1",
+        "E:eth2",
+        "F:eth1",
+        "F:eth2",
+        "G:eth0",
+        "G:eth1",
+        "G:eth2",
+        "H:eth0",
+        "H:eth1"
+      ],
+      "max_link_capacity_mbps": 20,
       "negative_case": false,
-      "expected_symptom": ["slow"],
+      "expected_symptom": [
+        "slow"
+      ],
       "expected_signals": [
         "util_pct of the a -> b direction reaches about 95 % or more; the link turns critical with reason utilisation",
         "qdisc_drops_per_s rises on the target interface; latency_ms rises by up to the tbf queue (50 ms)",
@@ -107,10 +210,38 @@
       "name": "Link down",
       "layer": "network",
       "target_kind": "interface",
-      "allowed_targets": ["R1:eth0", "R1:eth1"],
+      "allowed_targets": [
+        "A:eth0",
+        "A:eth1",
+        "A:eth2",
+        "A:eth3",
+        "B:eth0",
+        "B:eth1",
+        "B:eth2",
+        "C:eth0",
+        "C:eth1",
+        "D:eth0",
+        "D:eth1",
+        "D:eth2",
+        "D:eth3",
+        "E:eth0",
+        "E:eth1",
+        "E:eth2",
+        "F:eth0",
+        "F:eth1",
+        "F:eth2",
+        "G:eth0",
+        "G:eth1",
+        "G:eth2",
+        "H:eth0",
+        "H:eth1"
+      ],
       "max_link_capacity_mbps": null,
       "negative_case": false,
-      "expected_symptom": ["errors", "unavailable"],
+      "expected_symptom": [
+        "errors",
+        "unavailable"
+      ],
       "expected_signals": [
         "the probe from the target interface fails for the whole window (probe_failed); the far router or host may become unreachable",
         "utilisation of the link drops to about 0",
@@ -119,7 +250,9 @@
       "variants": {
         "ip_link": {
           "parameters": {},
-          "inject": ["docker exec {container} ip link set {ifname} down"],
+          "inject": [
+            "docker exec {container} ip link set {ifname} down"
+          ],
           "undo": [
             "docker exec {container} ip link set {ifname} up",
             "docker exec {container} sh /lab/apply-routes.sh",
@@ -136,10 +269,16 @@
       "name": "DNS slow or failing",
       "layer": "dns",
       "target_kind": "node",
-      "allowed_targets": ["dns"],
+      "allowed_targets": [
+        "dns"
+      ],
       "max_link_capacity_mbps": null,
       "negative_case": false,
-      "expected_symptom": ["slow", "errors", "unavailable"],
+      "expected_symptom": [
+        "slow",
+        "errors",
+        "unavailable"
+      ],
       "expected_signals": [
         "the DNS probe (dns_lookup_s, DO-5b) fails (stop) or slows by delay_ms (delay)",
         "links and DB calls stay normal"
@@ -147,17 +286,31 @@
       "variants": {
         "stop": {
           "parameters": {},
-          "inject": ["docker stop {container}"],
-          "undo": ["docker start {container}"],
+          "inject": [
+            "docker stop {container}"
+          ],
+          "undo": [
+            "docker start {container}"
+          ],
           "confirmed_on_lab": true,
           "notes": "Possible since NW-11 (D-064): checkout resolves the database through dnsmasq on every request. Only the resolver stops; the node dns and L4 stay up."
         },
         "delay": {
           "parameters": {
-            "delay_ms": {"type": "number", "default": 300, "min": 1, "max": 5000, "unit": "ms"}
+            "delay_ms": {
+              "type": "number",
+              "default": 300,
+              "min": 1,
+              "max": 5000,
+              "unit": "ms"
+            }
           },
-          "inject": ["docker exec pathlens-dns tc qdisc replace dev eth0 root netem delay {delay_ms}ms"],
-          "undo": ["docker exec pathlens-dns sh /lab/apply-tbf.sh"],
+          "inject": [
+            "docker exec pathlens-dns tc qdisc replace dev eth0 root netem delay {delay_ms}ms"
+          ],
+          "undo": [
+            "docker exec pathlens-dns sh /lab/apply-tbf.sh"
+          ],
           "confirmed_on_lab": true,
           "notes": "The commands use the node container pathlens-dns, which has tc; dnsmasq shares its network namespace. The delay is on dns:eth0 (L4), so a network analyzer can also see it as extra latency on L4; the expected answer is still layer dns, node dns."
         }
@@ -169,10 +322,14 @@
       "name": "Database overload",
       "layer": "database",
       "target_kind": "node",
-      "allowed_targets": ["database"],
+      "allowed_targets": [
+        "database"
+      ],
       "max_link_capacity_mbps": null,
       "negative_case": true,
-      "expected_symptom": ["slow"],
+      "expected_symptom": [
+        "slow"
+      ],
       "expected_signals": [
         "cpu_pct of the database container rises",
         "server_ms rises; outside_db_ms stays about the same",
@@ -181,7 +338,13 @@
       "variants": {
         "heavy_queries": {
           "parameters": {
-            "sessions": {"type": "number", "default": 16, "min": 1, "max": 32, "unit": "count"}
+            "sessions": {
+              "type": "number",
+              "default": 16,
+              "min": 1,
+              "max": 32,
+              "unit": "count"
+            }
           },
           "inject": [
             "docker exec -d {container} sh -c 'for i in $(seq {sessions}); do psql -U checkout -d checkout -c \"SET statement_timeout = {duration_s}000\" -c \"SELECT count(*) FROM (SELECT generate_series(1, 10000000000)) AS s\" & done; wait'"
@@ -200,10 +363,14 @@
       "name": "CPU saturation on the application host",
       "layer": "application",
       "target_kind": "node",
-      "allowed_targets": ["checkout"],
+      "allowed_targets": [
+        "checkout"
+      ],
       "max_link_capacity_mbps": null,
       "negative_case": true,
-      "expected_symptom": ["slow"],
+      "expected_symptom": [
+        "slow"
+      ],
       "expected_signals": [
         "cpu_pct of the checkout container rises (cAdvisor, name checkout)",
         "client_ms and outside_db_ms can rise, because outside_db_ms includes checkout's own driver time on a busy CPU: the trap for a network-only analyzer",
@@ -212,7 +379,13 @@
       "variants": {
         "busy_loops": {
           "parameters": {
-            "workers": {"type": "number", "default": 8, "min": 1, "max": 32, "unit": "count"}
+            "workers": {
+              "type": "number",
+              "default": 8,
+              "min": 1,
+              "max": 32,
+              "unit": "count"
+            }
           },
           "inject": [
             "docker exec -d {container} sh -c 'for i in $(seq {workers}); do timeout {duration_s} sh -c \"while :; do :; done\" & done; wait'"
@@ -229,10 +402,33 @@
       "name": "Microburst",
       "layer": "network",
       "target_kind": "interface",
-      "allowed_targets": ["R1:eth0", "R1:eth1"],
-      "max_link_capacity_mbps": 10,
+      "allowed_targets": [
+        "A:eth0",
+        "A:eth1",
+        "A:eth3",
+        "B:eth0",
+        "B:eth1",
+        "B:eth2",
+        "C:eth1",
+        "D:eth0",
+        "D:eth2",
+        "D:eth3",
+        "E:eth0",
+        "E:eth1",
+        "E:eth2",
+        "F:eth1",
+        "F:eth2",
+        "G:eth0",
+        "G:eth1",
+        "G:eth2",
+        "H:eth0",
+        "H:eth1"
+      ],
+      "max_link_capacity_mbps": 20,
       "negative_case": false,
-      "expected_symptom": ["slow"],
+      "expected_symptom": [
+        "slow"
+      ],
       "expected_signals": [
         "util_pct max near 100 % and qdisc drops during each burst, while the window mean stays low: visible only at 1 s sampling",
         "a short rise of client_ms (p99) during the bursts"
@@ -240,36 +436,486 @@
       "variants": {
         "iperf3_bursts": {
           "parameters": {
-            "bursts": {"type": "number", "default": 5, "min": 1, "max": 20, "unit": "count"},
-            "burst_s": {"type": "number", "default": 2, "min": 1, "max": 2, "unit": "s"},
-            "gap_s": {"type": "number", "default": 13, "min": 5, "max": 60, "unit": "s"}
+            "bursts": {
+              "type": "number",
+              "default": 5,
+              "min": 1,
+              "max": 20,
+              "unit": "count"
+            },
+            "burst_s": {
+              "type": "number",
+              "default": 2,
+              "min": 1,
+              "max": 2,
+              "unit": "s"
+            },
+            "gap_s": {
+              "type": "number",
+              "default": 13,
+              "min": 5,
+              "max": 60,
+              "unit": "s"
+            }
           },
           "inject": [
             "docker exec -d {peer_container} iperf3 -s",
             "sleep 1",
             "docker exec -d {container} sh -c 'for i in $(seq {bursts}); do iperf3 -c {peer_ip} -t {burst_s}; sleep {gap_s}; done'"
           ],
-          "undo": ["docker exec {peer_container} pkill iperf3"],
+          "undo": [
+            "docker exec {peer_container} pkill iperf3"
+          ],
           "confirmed_on_lab": true,
           "notes": "iperf3 -t takes whole seconds, so burst_s is 1 or 2. duration_s of the scenario should be bursts x (burst_s + gap_s). undo stops the iperf3 server left on the peer."
+        }
+      }
+    },
+    {
+      "fault_no": 9,
+      "fault_type": "none_double_traffic",
+      "name": "Not a fault: twice the normal traffic",
+      "layer": "application",
+      "target_kind": "node",
+      "allowed_targets": [
+        "client"
+      ],
+      "max_link_capacity_mbps": null,
+      "negative_case": true,
+      "expected_symptom": [
+        "slow"
+      ],
+      "expected_signals": [
+        "No part is broken: no incident is expected"
+      ],
+      "variants": {
+        "requests": {
+          "parameters": {
+            "requests": {
+              "type": "number",
+              "default": 450,
+              "min": 1,
+              "max": 5000,
+              "unit": "count"
+            }
+          },
+          "inject": [
+            "docker exec -d {container} sh -c 'for i in $(seq {requests}); do curl -s -o /dev/null -m 5 -X POST -H \"Content-Type: application/json\" -d \"{{\\\"product_id\\\": 1, \\\"quantity\\\": 1}}\" http://10.40.31.10:8080/checkout & sleep 0.2; done'"
+          ],
+          "undo": [],
+          "confirmed_on_lab": false,
+          "notes": "The same request as client-load, 5 more each second. Ends by itself."
+        }
+      }
+    },
+    {
+      "fault_no": 10,
+      "fault_type": "none_collector_restart",
+      "name": "Not a fault: the collectors of one router restart",
+      "layer": "application",
+      "target_kind": "node",
+      "allowed_targets": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "max_link_capacity_mbps": null,
+      "negative_case": true,
+      "expected_symptom": [
+        "slow"
+      ],
+      "expected_signals": [
+        "No part is broken: no incident is expected"
+      ],
+      "variants": {
+        "restart": {
+          "parameters": {},
+          "inject": [
+            "docker restart pathlens-blackbox-e",
+            "docker restart pathlens-node-exporter-e"
+          ],
+          "undo": [],
+          "confirmed_on_lab": false,
+          "notes": "The network keeps working; only the measuring programs of one router are away for some seconds."
         }
       }
     }
   ],
   "scenarios": [
-    {"scenario_id": "f1-loss-l2", "fault_type": "link_loss", "variant": "netem", "target": "R1:eth0", "parameters": {"loss_pct": 5}, "duration_s": 90},
-    {"scenario_id": "f1-loss-l3", "fault_type": "link_loss", "variant": "netem", "target": "R1:eth1", "parameters": {"loss_pct": 5}, "duration_s": 90},
-    {"scenario_id": "f2-delay-l2", "fault_type": "link_delay", "variant": "netem", "target": "R1:eth0", "parameters": {"delay_ms": 200}, "duration_s": 90},
-    {"scenario_id": "f2-delay-l3", "fault_type": "link_delay", "variant": "netem", "target": "R1:eth1", "parameters": {"delay_ms": 200}, "duration_s": 90},
-    {"scenario_id": "f3-congestion-l2", "fault_type": "link_congestion", "variant": "iperf3", "target": "R1:eth0", "parameters": {}, "duration_s": 60},
-    {"scenario_id": "f3-congestion-l3", "fault_type": "link_congestion", "variant": "iperf3", "target": "R1:eth1", "parameters": {}, "duration_s": 60},
-    {"scenario_id": "f4-down-l2", "fault_type": "link_down", "variant": "ip_link", "target": "R1:eth0", "parameters": {}, "duration_s": 60},
-    {"scenario_id": "f4-down-l3", "fault_type": "link_down", "variant": "ip_link", "target": "R1:eth1", "parameters": {}, "duration_s": 60},
-    {"scenario_id": "f5-dns-stop", "fault_type": "dns_failure", "variant": "stop", "target": "dns", "parameters": {}, "duration_s": 90},
-    {"scenario_id": "f5-dns-delay", "fault_type": "dns_failure", "variant": "delay", "target": "dns", "parameters": {"delay_ms": 300}, "duration_s": 90},
-    {"scenario_id": "f6-db-overload", "fault_type": "db_overload", "variant": "heavy_queries", "target": "database", "parameters": {"sessions": 16}, "duration_s": 90},
-    {"scenario_id": "f7-cpu-checkout", "fault_type": "cpu_saturation", "variant": "busy_loops", "target": "checkout", "parameters": {"workers": 8}, "duration_s": 90},
-    {"scenario_id": "f8-microburst-l2", "fault_type": "microburst", "variant": "iperf3_bursts", "target": "R1:eth0", "parameters": {"bursts": 5, "burst_s": 2, "gap_s": 13}, "duration_s": 75},
-    {"scenario_id": "f8-microburst-l3", "fault_type": "microburst", "variant": "iperf3_bursts", "target": "R1:eth1", "parameters": {"bursts": 5, "burst_s": 2, "gap_s": 13}, "duration_s": 75}
+    {
+      "scenario_id": "none-collectors",
+      "fault_type": "none_collector_restart",
+      "variant": "restart",
+      "target": "E",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "none-traffic-1",
+      "fault_type": "none_double_traffic",
+      "variant": "requests",
+      "target": "client",
+      "parameters": {
+        "requests": 450
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "none-traffic-2",
+      "fault_type": "none_double_traffic",
+      "variant": "requests",
+      "target": "client",
+      "parameters": {
+        "requests": 450
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "delay-l30",
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "target": "F:eth1",
+      "parameters": {
+        "delay_ms": 200
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "down-l29",
+      "fault_type": "link_down",
+      "variant": "ip_link",
+      "target": "G:eth1",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "full-l25",
+      "fault_type": "link_congestion",
+      "variant": "iperf3",
+      "target": "D:eth2",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "cpu-checkout",
+      "fault_type": "cpu_saturation",
+      "variant": "busy_loops",
+      "target": "checkout",
+      "parameters": {
+        "workers": 8
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "db-overload",
+      "fault_type": "db_overload",
+      "variant": "heavy_queries",
+      "target": "database",
+      "parameters": {
+        "sessions": 16
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "dns-delay",
+      "fault_type": "dns_failure",
+      "variant": "delay",
+      "target": "dns",
+      "parameters": {
+        "delay_ms": 300
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "dns-stop",
+      "fault_type": "dns_failure",
+      "variant": "stop",
+      "target": "dns",
+      "parameters": {},
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "delay-l21",
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "target": "E:eth0",
+      "parameters": {
+        "delay_ms": 200
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "delay-l26",
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "target": "B:eth0",
+      "parameters": {
+        "delay_ms": 200
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "delay-l32",
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "target": "E:eth2",
+      "parameters": {
+        "delay_ms": 200
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "delay-l33",
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "target": "C:eth1",
+      "parameters": {
+        "delay_ms": 200
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "delay-l34",
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "target": "F:eth2",
+      "parameters": {
+        "delay_ms": 200
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "down-l21",
+      "fault_type": "link_down",
+      "variant": "ip_link",
+      "target": "A:eth0",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "down-l26",
+      "fault_type": "link_down",
+      "variant": "ip_link",
+      "target": "G:eth0",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "down-l32",
+      "fault_type": "link_down",
+      "variant": "ip_link",
+      "target": "B:eth1",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "down-l33",
+      "fault_type": "link_down",
+      "variant": "ip_link",
+      "target": "B:eth2",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "down-l34",
+      "fault_type": "link_down",
+      "variant": "ip_link",
+      "target": "F:eth2",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "full-l21",
+      "fault_type": "link_congestion",
+      "variant": "iperf3",
+      "target": "A:eth0",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "full-l26",
+      "fault_type": "link_congestion",
+      "variant": "iperf3",
+      "target": "B:eth0",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "full-l32",
+      "fault_type": "link_congestion",
+      "variant": "iperf3",
+      "target": "B:eth1",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "full-l33",
+      "fault_type": "link_congestion",
+      "variant": "iperf3",
+      "target": "C:eth1",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "full-l34",
+      "fault_type": "link_congestion",
+      "variant": "iperf3",
+      "target": "G:eth2",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "loss-l21",
+      "fault_type": "link_loss",
+      "variant": "netem",
+      "target": "A:eth0",
+      "parameters": {
+        "loss_pct": 5
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "loss-l26",
+      "fault_type": "link_loss",
+      "variant": "netem",
+      "target": "G:eth0",
+      "parameters": {
+        "loss_pct": 5
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "loss-l32",
+      "fault_type": "link_loss",
+      "variant": "netem",
+      "target": "E:eth2",
+      "parameters": {
+        "loss_pct": 5
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "loss-l33",
+      "fault_type": "link_loss",
+      "variant": "netem",
+      "target": "C:eth1",
+      "parameters": {
+        "loss_pct": 5
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "loss-l34",
+      "fault_type": "link_loss",
+      "variant": "netem",
+      "target": "F:eth2",
+      "parameters": {
+        "loss_pct": 5
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "delay-l22",
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "target": "D:eth0",
+      "parameters": {
+        "delay_ms": 200
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "down-l22",
+      "fault_type": "link_down",
+      "variant": "ip_link",
+      "target": "D:eth0",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "delay-l31",
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "target": "C:eth0",
+      "parameters": {
+        "delay_ms": 200
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "down-l23",
+      "fault_type": "link_down",
+      "variant": "ip_link",
+      "target": "F:eth0",
+      "parameters": {},
+      "duration_s": 60
+    },
+    {
+      "scenario_id": "loss-l28",
+      "fault_type": "link_loss",
+      "variant": "netem",
+      "target": "A:eth2",
+      "parameters": {
+        "loss_pct": 5
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "burst-l21",
+      "fault_type": "microburst",
+      "variant": "iperf3_bursts",
+      "target": "A:eth0",
+      "parameters": {
+        "bursts": 5,
+        "burst_s": 2,
+        "gap_s": 13
+      },
+      "duration_s": 75
+    },
+    {
+      "scenario_id": "delay-15-l21",
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "target": "E:eth0",
+      "parameters": {
+        "delay_ms": 15
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "delay-15-l33",
+      "fault_type": "link_delay",
+      "variant": "netem",
+      "target": "B:eth2",
+      "parameters": {
+        "delay_ms": 15
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "loss-2-l21",
+      "fault_type": "link_loss",
+      "variant": "netem",
+      "target": "E:eth0",
+      "parameters": {
+        "loss_pct": 2
+      },
+      "duration_s": 90
+    },
+    {
+      "scenario_id": "loss-2-l33",
+      "fault_type": "link_loss",
+      "variant": "netem",
+      "target": "B:eth2",
+      "parameters": {
+        "loss_pct": 2
+      },
+      "duration_s": 90
+    }
   ]
 }

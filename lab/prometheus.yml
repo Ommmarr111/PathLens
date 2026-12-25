@@ -1,203 +1,371 @@
-
-
 global:
   scrape_interval: 15s
   scrape_timeout: 10s
-
 scrape_configs:
-  # ICMP probes - every 1 second
-  - job_name: "blackbox-icmp"
-    scrape_interval: 1s
-    scrape_timeout: 900ms
-    metrics_path: /probe
-
-    static_configs:
-      - targets: ["10.0.2.2"]
-        labels:
-          module: icmp_r1_eth0
-          exporter: R1:9115
-          src: R1
-          src_if: R1:eth0
-          dst: R2
-
-      - targets: ["10.0.2.1"]
-        labels:
-          module: icmp_r2_eth0
-          exporter: R2:9115
-          src: R2
-          src_if: R2:eth0
-          dst: R1
-
-      - targets: ["10.0.3.2"]
-        labels:
-          module: icmp_r1_eth1
-          exporter: R1:9115
-          src: R1
-          src_if: R1:eth1
-          dst: R3
-
-      - targets: ["10.0.3.1"]
-        labels:
-          module: icmp_r3_eth0
-          exporter: R3:9115
-          src: R3
-          src_if: R3:eth0
-          dst: R1
-
-      - targets: ["10.0.4.10"]
-        labels:
-          module: icmp_r1_eth2
-          exporter: R1:9115
-          src: R1
-          src_if: R1:eth2
-          dst: dns
-
-      - targets: ["10.0.7.10"]
-        labels:
-          module: icmp_r1_eth3
-          exporter: R1:9115
-          src: R1
-          src_if: R1:eth3
-          dst: client
-
-      - targets: ["10.0.5.10"]
-        labels:
-          module: icmp_r2_eth1
-          exporter: R2:9115
-          src: R2
-          src_if: R2:eth1
-          dst: checkout
-
-      - targets: ["10.0.6.10"]
-        labels:
-          module: icmp_r3_eth1
-          exporter: R3:9115
-          src: R3
-          src_if: R3:eth1
-          dst: database
-
-    relabel_configs:
-      - source_labels: [module]
-        target_label: __param_module
-      - source_labels: [__address__]
-        target_label: __param_target
-      - source_labels: [__param_target]
-        target_label: instance
-      - source_labels: [exporter]
-        target_label: __address__
-
-  # HTTP uptime probe - every 1 second (NW-10, D-063; Metrics.md R2 uptime_pct). blackbox-client runs in
-  # client's network namespace, so the request crosses L7, L2, L5 and checkout's SQL crosses L5, L2, L3,
-  # L6. GET /products reads the database, so uptime covers the whole call chain.
-  - job_name: "uptime_checkout"
-    scrape_interval: 1s
-    # Not 900 ms: blackbox waits up to 900 ms for checkout and still has to answer Prometheus.
-    scrape_timeout: 1s
-    metrics_path: /probe
-    params:
-      module: [http_uptime]
-    static_configs:
-      - targets: ["http://10.0.5.10:8080/products"]
-        labels:
-          src: client
-          dst: checkout
-    relabel_configs:
-      - source_labels: [__address__]
-        target_label: __param_target
-      - source_labels: [__param_target]
-        target_label: instance
-      - target_label: __address__
-        replacement: pathlens-client:9115
-
-  # DNS probe - every 1 second (NW-11, D-064). From R1, next to dns: only L4 is between them, so a fault
-  # on L2 or L3 does not look like a DNS fault. The answer time is probe_dns_duration_seconds
-  # {phase="request"}; probe_dns_lookup_time_seconds is the lookup of the target's own name (an IP here).
-  - job_name: "dns_lookup"
-    scrape_interval: 1s
-    scrape_timeout: 900ms
-    metrics_path: /probe
-    params:
-      module: [dns_database]
-    static_configs:
-      - targets: ["10.0.4.10:53"]
-        labels:
-          src: R1
-          dst: dns
-    relabel_configs:
-      - source_labels: [__address__]
-        target_label: __param_target
-      - source_labels: [__param_target]
-        target_label: instance
-      - target_label: __address__
-        replacement: pathlens-r1:9115
-
-  # Node Exporter fast metrics - every 1 second: interface counters and qdisc drops (--collector.qdisc)
-  - job_name: "node-exporter-fast"
-    scrape_interval: 1s
-    scrape_timeout: 900ms
-    # Run only the two collectors this job keeps (D-059). Without it, every 1 s scrape ran all ~47
-    # collectors (node_exporter uses one CPU by default); a slow scrape went on after the 900 ms
-    # timeout, scrapes piled up to --web.max-requests (40) and node_exporter answered 503.
-    params:
-      "collect[]": [netdev, qdisc]
-    static_configs:
-      - targets: ["pathlens-r1:9100"]
-        labels:
-          node: R1
-      - targets: ["pathlens-r2:9100"]
-        labels:
-          node: R2
-      - targets: ["pathlens-r3:9100"]
-        labels:
-          node: R3
-    metric_relabel_configs:
-      - source_labels: [__name__]
-        regex: "node_network_receive_bytes_total|node_network_transmit_bytes_total|node_qdisc_drops_total"
-        action: keep
-
-  # Node Exporter remaining metrics - every 15 seconds
-  - job_name: "node-exporter-slow"
-    scrape_interval: 15s
-    static_configs:
-      - targets: ["pathlens-r1:9100"]
-        labels:
-          node: R1
-      - targets: ["pathlens-r2:9100"]
-        labels:
-          node: R2
-      - targets: ["pathlens-r3:9100"]
-        labels:
-          node: R3
-    metric_relabel_configs:
-      - source_labels: [__name__]
-        regex: "node_network_receive_bytes_total|node_network_transmit_bytes_total|node_qdisc_drops_total"
-        action: drop
-
-  # cAdvisor fast metrics - every 1 second
-  - job_name: "cadvisor-fast"
-    scrape_interval: 1s
-    scrape_timeout: 900ms
-    static_configs:
-      - targets: ["cadvisor:8080"]
-    metric_relabel_configs:
-      - source_labels: [__name__]
-        regex: "container_cpu_usage_seconds_total|container_memory_working_set_bytes"
-        action: keep
-
-  # cAdvisor remaining metrics - every 15 seconds
-  - job_name: "cadvisor-slow"
-    scrape_interval: 15s
-    static_configs:
-      - targets: ["cadvisor:8080"]
-    metric_relabel_configs:
-      - source_labels: [__name__]
-        regex: "container_cpu_usage_seconds_total|container_memory_working_set_bytes"
-        action: drop
-
-  # PostgreSQL exporter (D-037): metrics of the lab database, from R3's namespace (see lab/compose.yaml).
-  - job_name: "postgres-exporter"
-    scrape_interval: 15s
-    static_configs:
-      - targets: ["pathlens-r3:9187"]
-        labels:
-          node: database
+- job_name: blackbox-icmp
+  scrape_interval: 1s
+  scrape_timeout: 900ms
+  metrics_path: /probe
+  static_configs:
+  - targets:
+    - 10.40.21.2
+    labels:
+      module: icmp_a_eth0
+      exporter: A:9115
+      src: A
+      src_if: A:eth0
+      dst: E
+  - targets:
+    - 10.40.22.2
+    labels:
+      module: icmp_e_eth1
+      exporter: E:9115
+      src: E
+      src_if: E:eth1
+      dst: D
+  - targets:
+    - 10.40.23.10
+    labels:
+      module: icmp_f_eth0
+      exporter: F:9115
+      src: F
+      src_if: F:eth0
+      dst: client
+  - targets:
+    - 10.40.24.10
+    labels:
+      module: icmp_d_eth1
+      exporter: D:9115
+      src: D
+      src_if: D:eth1
+      dst: dns
+  - targets:
+    - 10.40.25.2
+    labels:
+      module: icmp_a_eth1
+      exporter: A:9115
+      src: A
+      src_if: A:eth1
+      dst: D
+  - targets:
+    - 10.40.26.2
+    labels:
+      module: icmp_g_eth0
+      exporter: G:9115
+      src: G
+      src_if: G:eth0
+      dst: B
+  - targets:
+    - 10.40.27.2
+    labels:
+      module: icmp_d_eth3
+      exporter: D:9115
+      src: D
+      src_if: D:eth3
+      dst: H
+  - targets:
+    - 10.40.28.10
+    labels:
+      module: icmp_a_eth2
+      exporter: A:9115
+      src: A
+      src_if: A:eth2
+      dst: database
+  - targets:
+    - 10.40.29.2
+    labels:
+      module: icmp_g_eth1
+      exporter: G:9115
+      src: G
+      src_if: G:eth1
+      dst: H
+  - targets:
+    - 10.40.30.2
+    labels:
+      module: icmp_a_eth3
+      exporter: A:9115
+      src: A
+      src_if: A:eth3
+      dst: F
+  - targets:
+    - 10.40.31.10
+    labels:
+      module: icmp_c_eth0
+      exporter: C:9115
+      src: C
+      src_if: C:eth0
+      dst: checkout
+  - targets:
+    - 10.40.32.2
+    labels:
+      module: icmp_e_eth2
+      exporter: E:9115
+      src: E
+      src_if: E:eth2
+      dst: B
+  - targets:
+    - 10.40.33.2
+    labels:
+      module: icmp_c_eth1
+      exporter: C:9115
+      src: C
+      src_if: C:eth1
+      dst: B
+  - targets:
+    - 10.40.34.2
+    labels:
+      module: icmp_g_eth2
+      exporter: G:9115
+      src: G
+      src_if: G:eth2
+      dst: F
+  - targets:
+    - 10.40.21.1
+    labels:
+      module: icmp_e_eth0
+      exporter: E:9115
+      src: E
+      src_if: E:eth0
+      dst: A
+  - targets:
+    - 10.40.22.1
+    labels:
+      module: icmp_d_eth0
+      exporter: D:9115
+      src: D
+      src_if: D:eth0
+      dst: E
+  - targets:
+    - 10.40.25.1
+    labels:
+      module: icmp_d_eth2
+      exporter: D:9115
+      src: D
+      src_if: D:eth2
+      dst: A
+  - targets:
+    - 10.40.26.1
+    labels:
+      module: icmp_b_eth0
+      exporter: B:9115
+      src: B
+      src_if: B:eth0
+      dst: G
+  - targets:
+    - 10.40.27.1
+    labels:
+      module: icmp_h_eth0
+      exporter: H:9115
+      src: H
+      src_if: H:eth0
+      dst: D
+  - targets:
+    - 10.40.29.1
+    labels:
+      module: icmp_h_eth1
+      exporter: H:9115
+      src: H
+      src_if: H:eth1
+      dst: G
+  - targets:
+    - 10.40.30.1
+    labels:
+      module: icmp_f_eth1
+      exporter: F:9115
+      src: F
+      src_if: F:eth1
+      dst: A
+  - targets:
+    - 10.40.32.1
+    labels:
+      module: icmp_b_eth1
+      exporter: B:9115
+      src: B
+      src_if: B:eth1
+      dst: E
+  - targets:
+    - 10.40.33.1
+    labels:
+      module: icmp_b_eth2
+      exporter: B:9115
+      src: B
+      src_if: B:eth2
+      dst: C
+  - targets:
+    - 10.40.34.1
+    labels:
+      module: icmp_f_eth2
+      exporter: F:9115
+      src: F
+      src_if: F:eth2
+      dst: G
+  relabel_configs:
+  - source_labels:
+    - module
+    target_label: __param_module
+  - source_labels:
+    - __address__
+    target_label: __param_target
+  - source_labels:
+    - __param_target
+    target_label: instance
+  - source_labels:
+    - exporter
+    target_label: __address__
+- job_name: uptime_checkout
+  scrape_interval: 1s
+  scrape_timeout: 1s
+  metrics_path: /probe
+  params:
+    module:
+    - http_uptime
+  static_configs:
+  - targets:
+    - http://10.40.31.10:8080/products
+    labels:
+      src: client
+      dst: checkout
+  relabel_configs:
+  - source_labels:
+    - __address__
+    target_label: __param_target
+  - source_labels:
+    - __param_target
+    target_label: instance
+  - target_label: __address__
+    replacement: pathlens-client:9115
+- job_name: dns_lookup
+  scrape_interval: 1s
+  scrape_timeout: 900ms
+  metrics_path: /probe
+  params:
+    module:
+    - dns_database
+  static_configs:
+  - targets:
+    - 10.40.24.10:53
+    labels:
+      src: D
+      dst: dns
+  relabel_configs:
+  - source_labels:
+    - __address__
+    target_label: __param_target
+  - source_labels:
+    - __param_target
+    target_label: instance
+  - target_label: __address__
+    replacement: pathlens-d:9115
+- job_name: node-exporter-fast
+  scrape_interval: 1s
+  scrape_timeout: 900ms
+  params:
+    collect[]:
+    - netdev
+    - qdisc
+  static_configs:
+  - targets:
+    - pathlens-a:9100
+    labels:
+      node: A
+  - targets:
+    - pathlens-b:9100
+    labels:
+      node: B
+  - targets:
+    - pathlens-c:9100
+    labels:
+      node: C
+  - targets:
+    - pathlens-d:9100
+    labels:
+      node: D
+  - targets:
+    - pathlens-e:9100
+    labels:
+      node: E
+  - targets:
+    - pathlens-f:9100
+    labels:
+      node: F
+  - targets:
+    - pathlens-g:9100
+    labels:
+      node: G
+  - targets:
+    - pathlens-h:9100
+    labels:
+      node: H
+  metric_relabel_configs:
+  - source_labels:
+    - __name__
+    regex: node_network_receive_bytes_total|node_network_transmit_bytes_total|node_qdisc_drops_total
+    action: keep
+- job_name: node-exporter-slow
+  scrape_interval: 15s
+  static_configs:
+  - targets:
+    - pathlens-a:9100
+    labels:
+      node: A
+  - targets:
+    - pathlens-b:9100
+    labels:
+      node: B
+  - targets:
+    - pathlens-c:9100
+    labels:
+      node: C
+  - targets:
+    - pathlens-d:9100
+    labels:
+      node: D
+  - targets:
+    - pathlens-e:9100
+    labels:
+      node: E
+  - targets:
+    - pathlens-f:9100
+    labels:
+      node: F
+  - targets:
+    - pathlens-g:9100
+    labels:
+      node: G
+  - targets:
+    - pathlens-h:9100
+    labels:
+      node: H
+  metric_relabel_configs:
+  - source_labels:
+    - __name__
+    regex: node_network_receive_bytes_total|node_network_transmit_bytes_total|node_qdisc_drops_total
+    action: drop
+- job_name: cadvisor-fast
+  scrape_interval: 1s
+  scrape_timeout: 900ms
+  static_configs:
+  - targets:
+    - cadvisor:8080
+  metric_relabel_configs:
+  - source_labels:
+    - __name__
+    regex: container_cpu_usage_seconds_total|container_memory_working_set_bytes
+    action: keep
+- job_name: cadvisor-slow
+  scrape_interval: 15s
+  static_configs:
+  - targets:
+    - cadvisor:8080
+  metric_relabel_configs:
+  - source_labels:
+    - __name__
+    regex: container_cpu_usage_seconds_total|container_memory_working_set_bytes
+    action: drop
+- job_name: postgres-exporter
+  scrape_interval: 15s
+  static_configs:
+  - targets:
+    - pathlens-a:9187
+    labels:
+      node: database

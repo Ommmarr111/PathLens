@@ -1,30 +1,124 @@
 #!/bin/sh
-# Static routes for the lab (NW-3). Runs at container start (lab/compose.yaml), chosen by hostname.
-# Paths (lab/topology.yaml header):
-#   client   -> checkout : L7, L2, L5      (R1, R2)
-#   checkout -> database : L5, L2, L3, L6  (R2, R1, R3)
-# Every host reaches every other host: routers know every subnet, hosts send everything to their router.
+# Static routes of the pilot network, written by pilot/make_network.py: the shortest way by number of links.
 set -eu
 
 case "$(hostname)" in
-  R1)
-    ip route replace 10.0.5.0/24 via 10.0.2.2
-    ip route replace 10.0.6.0/24 via 10.0.3.2
+  client)
+    ip route replace default via 10.40.23.1
     ;;
-  R2)
-    for subnet in 10.0.3.0/24 10.0.4.0/24 10.0.6.0/24 10.0.7.0/24; do
-      ip route replace "$subnet" via 10.0.2.1
-    done
+  checkout)
+    ip route replace default via 10.40.31.1
     ;;
-  R3)
-    for subnet in 10.0.2.0/24 10.0.4.0/24 10.0.5.0/24 10.0.7.0/24; do
-      ip route replace "$subnet" via 10.0.3.1
-    done
+  database)
+    ip route replace default via 10.40.28.1
     ;;
-  client)   ip route replace default via 10.0.7.1 ;;
-  checkout) ip route replace default via 10.0.5.1 ;;
-  database) ip route replace default via 10.0.6.1 ;;
-  dns)      ip route replace default via 10.0.4.1 ;;
+  dns)
+    ip route replace default via 10.40.24.1
+    ;;
+  A)
+    ip route replace 10.40.22.0/24 via 10.40.25.2
+    ip route replace 10.40.23.0/24 via 10.40.30.2
+    ip route replace 10.40.24.0/24 via 10.40.25.2
+    ip route replace 10.40.26.0/24 via 10.40.21.2
+    ip route replace 10.40.27.0/24 via 10.40.25.2
+    ip route replace 10.40.29.0/24 via 10.40.30.2
+    ip route replace 10.40.31.0/24 via 10.40.21.2
+    ip route replace 10.40.32.0/24 via 10.40.21.2
+    ip route replace 10.40.33.0/24 via 10.40.21.2
+    ip route replace 10.40.34.0/24 via 10.40.30.2
+    ;;
+  B)
+    ip route replace 10.40.21.0/24 via 10.40.32.1
+    ip route replace 10.40.22.0/24 via 10.40.32.1
+    ip route replace 10.40.23.0/24 via 10.40.26.1
+    ip route replace 10.40.24.0/24 via 10.40.32.1
+    ip route replace 10.40.25.0/24 via 10.40.32.1
+    ip route replace 10.40.27.0/24 via 10.40.32.1
+    ip route replace 10.40.28.0/24 via 10.40.32.1
+    ip route replace 10.40.29.0/24 via 10.40.26.1
+    ip route replace 10.40.30.0/24 via 10.40.32.1
+    ip route replace 10.40.31.0/24 via 10.40.33.1
+    ip route replace 10.40.34.0/24 via 10.40.26.1
+    ;;
+  C)
+    ip route replace 10.40.21.0/24 via 10.40.33.2
+    ip route replace 10.40.22.0/24 via 10.40.33.2
+    ip route replace 10.40.23.0/24 via 10.40.33.2
+    ip route replace 10.40.24.0/24 via 10.40.33.2
+    ip route replace 10.40.25.0/24 via 10.40.33.2
+    ip route replace 10.40.26.0/24 via 10.40.33.2
+    ip route replace 10.40.27.0/24 via 10.40.33.2
+    ip route replace 10.40.28.0/24 via 10.40.33.2
+    ip route replace 10.40.29.0/24 via 10.40.33.2
+    ip route replace 10.40.30.0/24 via 10.40.33.2
+    ip route replace 10.40.32.0/24 via 10.40.33.2
+    ip route replace 10.40.34.0/24 via 10.40.33.2
+    ;;
+  D)
+    ip route replace 10.40.21.0/24 via 10.40.25.1
+    ip route replace 10.40.23.0/24 via 10.40.25.1
+    ip route replace 10.40.26.0/24 via 10.40.22.1
+    ip route replace 10.40.28.0/24 via 10.40.25.1
+    ip route replace 10.40.29.0/24 via 10.40.27.2
+    ip route replace 10.40.30.0/24 via 10.40.25.1
+    ip route replace 10.40.31.0/24 via 10.40.22.1
+    ip route replace 10.40.32.0/24 via 10.40.22.1
+    ip route replace 10.40.33.0/24 via 10.40.22.1
+    ip route replace 10.40.34.0/24 via 10.40.25.1
+    ;;
+  E)
+    ip route replace 10.40.23.0/24 via 10.40.21.1
+    ip route replace 10.40.24.0/24 via 10.40.22.2
+    ip route replace 10.40.25.0/24 via 10.40.21.1
+    ip route replace 10.40.26.0/24 via 10.40.32.2
+    ip route replace 10.40.27.0/24 via 10.40.22.2
+    ip route replace 10.40.28.0/24 via 10.40.21.1
+    ip route replace 10.40.29.0/24 via 10.40.32.2
+    ip route replace 10.40.30.0/24 via 10.40.21.1
+    ip route replace 10.40.31.0/24 via 10.40.32.2
+    ip route replace 10.40.33.0/24 via 10.40.32.2
+    ip route replace 10.40.34.0/24 via 10.40.21.1
+    ;;
+  F)
+    ip route replace 10.40.21.0/24 via 10.40.30.1
+    ip route replace 10.40.22.0/24 via 10.40.30.1
+    ip route replace 10.40.24.0/24 via 10.40.30.1
+    ip route replace 10.40.25.0/24 via 10.40.30.1
+    ip route replace 10.40.26.0/24 via 10.40.34.1
+    ip route replace 10.40.27.0/24 via 10.40.30.1
+    ip route replace 10.40.28.0/24 via 10.40.30.1
+    ip route replace 10.40.29.0/24 via 10.40.34.1
+    ip route replace 10.40.31.0/24 via 10.40.34.1
+    ip route replace 10.40.32.0/24 via 10.40.34.1
+    ip route replace 10.40.33.0/24 via 10.40.34.1
+    ;;
+  G)
+    ip route replace 10.40.21.0/24 via 10.40.34.2
+    ip route replace 10.40.22.0/24 via 10.40.29.2
+    ip route replace 10.40.23.0/24 via 10.40.34.2
+    ip route replace 10.40.24.0/24 via 10.40.29.2
+    ip route replace 10.40.25.0/24 via 10.40.34.2
+    ip route replace 10.40.27.0/24 via 10.40.29.2
+    ip route replace 10.40.28.0/24 via 10.40.34.2
+    ip route replace 10.40.30.0/24 via 10.40.34.2
+    ip route replace 10.40.31.0/24 via 10.40.26.2
+    ip route replace 10.40.32.0/24 via 10.40.26.2
+    ip route replace 10.40.33.0/24 via 10.40.26.2
+    ;;
+  H)
+    ip route replace 10.40.21.0/24 via 10.40.27.1
+    ip route replace 10.40.22.0/24 via 10.40.27.1
+    ip route replace 10.40.23.0/24 via 10.40.29.1
+    ip route replace 10.40.24.0/24 via 10.40.27.1
+    ip route replace 10.40.25.0/24 via 10.40.27.1
+    ip route replace 10.40.26.0/24 via 10.40.29.1
+    ip route replace 10.40.28.0/24 via 10.40.27.1
+    ip route replace 10.40.30.0/24 via 10.40.27.1
+    ip route replace 10.40.31.0/24 via 10.40.29.1
+    ip route replace 10.40.32.0/24 via 10.40.29.1
+    ip route replace 10.40.33.0/24 via 10.40.29.1
+    ip route replace 10.40.34.0/24 via 10.40.29.1
+    ;;
   *)
     echo "No routing configuration for $(hostname)"
     exit 1

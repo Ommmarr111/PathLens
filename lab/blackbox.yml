@@ -1,69 +1,153 @@
 modules:
-  icmp_r1_eth0:
+  icmp_a_eth0:
     prober: icmp
     timeout: 800ms
     icmp:
       preferred_ip_protocol: ip4
-      source_ip_address: 10.0.2.1
-
-  icmp_r2_eth0:
+      source_ip_address: 10.40.21.1
+  icmp_e_eth1:
     prober: icmp
     timeout: 800ms
     icmp:
       preferred_ip_protocol: ip4
-      source_ip_address: 10.0.2.2
-
-  icmp_r1_eth1:
+      source_ip_address: 10.40.22.1
+  icmp_f_eth0:
     prober: icmp
     timeout: 800ms
     icmp:
       preferred_ip_protocol: ip4
-      source_ip_address: 10.0.3.1
-
-  icmp_r3_eth0:
+      source_ip_address: 10.40.23.1
+  icmp_d_eth1:
     prober: icmp
     timeout: 800ms
     icmp:
       preferred_ip_protocol: ip4
-      source_ip_address: 10.0.3.2
-
-  icmp_r1_eth2:
+      source_ip_address: 10.40.24.1
+  icmp_a_eth1:
     prober: icmp
     timeout: 800ms
     icmp:
       preferred_ip_protocol: ip4
-      source_ip_address: 10.0.4.1
-
-  icmp_r1_eth3:
+      source_ip_address: 10.40.25.1
+  icmp_g_eth0:
     prober: icmp
     timeout: 800ms
     icmp:
       preferred_ip_protocol: ip4
-      source_ip_address: 10.0.7.1
-
-  icmp_r2_eth1:
+      source_ip_address: 10.40.26.1
+  icmp_d_eth3:
     prober: icmp
     timeout: 800ms
     icmp:
       preferred_ip_protocol: ip4
-      source_ip_address: 10.0.5.1
-
-  icmp_r3_eth1:
+      source_ip_address: 10.40.27.1
+  icmp_a_eth2:
     prober: icmp
     timeout: 800ms
     icmp:
       preferred_ip_protocol: ip4
-      source_ip_address: 10.0.6.1
-
-  # HTTP uptime probe (NW-10, D-063): used only by blackbox-client. Success = a 2xx answer (the
-  # default) within the timeout.
+      source_ip_address: 10.40.28.1
+  icmp_g_eth1:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.29.1
+  icmp_a_eth3:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.30.1
+  icmp_c_eth0:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.31.1
+  icmp_e_eth2:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.32.1
+  icmp_c_eth1:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.33.1
+  icmp_g_eth2:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.34.1
+  icmp_e_eth0:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.21.2
+  icmp_d_eth0:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.22.2
+  icmp_d_eth2:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.25.2
+  icmp_b_eth0:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.26.2
+  icmp_h_eth0:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.27.2
+  icmp_h_eth1:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.29.2
+  icmp_f_eth1:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.30.2
+  icmp_b_eth1:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.32.2
+  icmp_b_eth2:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.33.2
+  icmp_f_eth2:
+    prober: icmp
+    timeout: 800ms
+    icmp:
+      preferred_ip_protocol: ip4
+      source_ip_address: 10.40.34.2
   http_uptime:
     prober: http
     timeout: 900ms
     http:
       preferred_ip_protocol: ip4
-
-  # DNS probe (NW-11, D-064): asks the lab's resolver for the database, as checkout does.
   dns_database:
     prober: dns
     timeout: 800ms
@@ -72,4 +156,5 @@ modules:
       query_name: database
       query_type: A
       validate_answer_rrs:
-        fail_if_none_matches_regexp: ['.*\t10\.0\.6\.10$']
+        fail_if_none_matches_regexp:
+        - .*\t10\.40\.28\.10$

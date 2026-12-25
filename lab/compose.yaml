@@ -1,151 +1,720 @@
-# The lab (NW-3, NW-4, NW-8a/b). Joins /compose.yaml through `include` (D-031), so:
-#   - every service is in profile "lab": docker compose --profile lab up -d --build
-#   - paths are relative to the repository root and start with ./
-#   - the management network comes from ops/tracing/compose.yaml; it is not declared here
-# Node, interface and IP names follow lab/topology.yaml (fixed). scripts/tests/test_lab_compose.py
-# checks interfaces, IPs and shaping rates against it.
-
-x-lab-node: &lab-node
-  profiles: ["lab"]
-  image: nicolaka/netshoot:v0.17
-  restart: unless-stopped
-  cap_add:
+# Written by pilot/make_network.py from the lab/compose.yaml of v6.
+services:
+  A:
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
     - NET_ADMIN
     - NET_RAW
-  volumes:
+    volumes:
     - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
     - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
-  # Shaping (NW-4) and static routes (NW-3) at start, then stay up. Healthy once both are applied,
-  # so an app sharing this network namespace starts only after its routes exist.
-  command: ["sh", "-c", "sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity"]
-  healthcheck:
-    test: ["CMD", "test", "-f", "/tmp/net-ready"]
-    interval: 1s
-    timeout: 2s
-    retries: 30
-
-x-router: &router
-  <<: *lab-node
-  sysctls:
-    net.ipv4.ip_forward: "1"
-
-# Exporters share their router's network namespace, so they see its interfaces.
-x-node-exporter: &node-exporter
-  profiles: ["lab"]
-  image: prom/node-exporter:v1.9.1
-  restart: unless-stopped
-  # qdisc collector is off by default; it reports root qdiscs as node_qdisc_drops_total{device,kind} (V5).
-  command: ["--collector.qdisc"]
-
-x-blackbox: &blackbox
-  profiles: ["lab"]
-  image: prom/blackbox-exporter:v0.30.0
-  restart: unless-stopped
-  cap_add:
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    sysctls:
+      net.ipv4.ip_forward: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-a
+    hostname: A
+    environment:
+      TBF: eth0:20 eth1:20 eth2:100 eth3:10
+    networks:
+      L21:
+        interface_name: eth0
+        ipv4_address: 10.40.21.1
+      L25:
+        interface_name: eth1
+        ipv4_address: 10.40.25.1
+      L28:
+        interface_name: eth2
+        ipv4_address: 10.40.28.1
+      L30:
+        interface_name: eth3
+        ipv4_address: 10.40.30.1
+      management:
+        interface_name: eth4
+  node-exporter-a:
+    profiles:
+    - lab
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command:
+    - --collector.qdisc
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-node-exporter-a
+    network_mode: service:A
+  blackbox-a:
+    profiles:
+    - lab
+    image: prom/blackbox-exporter:v0.30.0
+    restart: unless-stopped
+    cap_add:
     - NET_RAW
-  volumes:
+    volumes:
     - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
-  # blackbox subtracts the offset (default 0.5 s) from Prometheus's scrape timeout. With 1 s scrapes the
-  # default cuts every probe at 0.4 to 0.5 s, below the delays the fault runs inject (D-063, D-064).
-  command: ["--config.file=/etc/blackbox/blackbox.yml", "--timeout-offset=0.1"]
-
-# Docker's json logs of every service rotate at 10 MB, 3 files: at most 30 MB per container (D-044, NW-8b).
-x-logging: &default-logging
-  driver: json-file
-  options:
-    max-size: "10m"
-    max-file: "3"
-
-services:
-  # One-shot: lets routed lab traffic cross the Docker bridges (see the script). Exits when done.
+    command:
+    - --config.file=/etc/blackbox/blackbox.yml
+    - --timeout-offset=0.1
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-blackbox-a
+    network_mode: service:A
+  B:
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    sysctls:
+      net.ipv4.ip_forward: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-b
+    hostname: B
+    environment:
+      TBF: eth0:10 eth1:20 eth2:10
+    networks:
+      L26:
+        interface_name: eth0
+        ipv4_address: 10.40.26.2
+      L32:
+        interface_name: eth1
+        ipv4_address: 10.40.32.2
+      L33:
+        interface_name: eth2
+        ipv4_address: 10.40.33.2
+      management:
+        interface_name: eth3
+  node-exporter-b:
+    profiles:
+    - lab
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command:
+    - --collector.qdisc
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-node-exporter-b
+    network_mode: service:B
+  blackbox-b:
+    profiles:
+    - lab
+    image: prom/blackbox-exporter:v0.30.0
+    restart: unless-stopped
+    cap_add:
+    - NET_RAW
+    volumes:
+    - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    command:
+    - --config.file=/etc/blackbox/blackbox.yml
+    - --timeout-offset=0.1
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-blackbox-b
+    network_mode: service:B
+  C:
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    sysctls:
+      net.ipv4.ip_forward: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-c
+    hostname: C
+    environment:
+      TBF: eth0:100 eth1:10
+    networks:
+      L31:
+        interface_name: eth0
+        ipv4_address: 10.40.31.1
+      L33:
+        interface_name: eth1
+        ipv4_address: 10.40.33.1
+      management:
+        interface_name: eth2
+  node-exporter-c:
+    profiles:
+    - lab
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command:
+    - --collector.qdisc
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-node-exporter-c
+    network_mode: service:C
+  blackbox-c:
+    profiles:
+    - lab
+    image: prom/blackbox-exporter:v0.30.0
+    restart: unless-stopped
+    cap_add:
+    - NET_RAW
+    volumes:
+    - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    command:
+    - --config.file=/etc/blackbox/blackbox.yml
+    - --timeout-offset=0.1
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-blackbox-c
+    network_mode: service:C
+  D:
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    sysctls:
+      net.ipv4.ip_forward: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-d
+    hostname: D
+    environment:
+      TBF: eth0:20 eth1:100 eth2:20 eth3:10
+    networks:
+      L22:
+        interface_name: eth0
+        ipv4_address: 10.40.22.2
+      L24:
+        interface_name: eth1
+        ipv4_address: 10.40.24.1
+      L25:
+        interface_name: eth2
+        ipv4_address: 10.40.25.2
+      L27:
+        interface_name: eth3
+        ipv4_address: 10.40.27.1
+      management:
+        interface_name: eth4
+  node-exporter-d:
+    profiles:
+    - lab
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command:
+    - --collector.qdisc
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-node-exporter-d
+    network_mode: service:D
+  blackbox-d:
+    profiles:
+    - lab
+    image: prom/blackbox-exporter:v0.30.0
+    restart: unless-stopped
+    cap_add:
+    - NET_RAW
+    volumes:
+    - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    command:
+    - --config.file=/etc/blackbox/blackbox.yml
+    - --timeout-offset=0.1
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-blackbox-d
+    network_mode: service:D
+  E:
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    sysctls:
+      net.ipv4.ip_forward: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-e
+    hostname: E
+    environment:
+      TBF: eth0:20 eth1:20 eth2:20
+    networks:
+      L21:
+        interface_name: eth0
+        ipv4_address: 10.40.21.2
+      L22:
+        interface_name: eth1
+        ipv4_address: 10.40.22.1
+      L32:
+        interface_name: eth2
+        ipv4_address: 10.40.32.1
+      management:
+        interface_name: eth3
+  node-exporter-e:
+    profiles:
+    - lab
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command:
+    - --collector.qdisc
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-node-exporter-e
+    network_mode: service:E
+  blackbox-e:
+    profiles:
+    - lab
+    image: prom/blackbox-exporter:v0.30.0
+    restart: unless-stopped
+    cap_add:
+    - NET_RAW
+    volumes:
+    - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    command:
+    - --config.file=/etc/blackbox/blackbox.yml
+    - --timeout-offset=0.1
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-blackbox-e
+    network_mode: service:E
+  F:
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    sysctls:
+      net.ipv4.ip_forward: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-f
+    hostname: F
+    environment:
+      TBF: eth0:100 eth1:10 eth2:20
+    networks:
+      L23:
+        interface_name: eth0
+        ipv4_address: 10.40.23.1
+      L30:
+        interface_name: eth1
+        ipv4_address: 10.40.30.2
+      L34:
+        interface_name: eth2
+        ipv4_address: 10.40.34.2
+      management:
+        interface_name: eth3
+  node-exporter-f:
+    profiles:
+    - lab
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command:
+    - --collector.qdisc
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-node-exporter-f
+    network_mode: service:F
+  blackbox-f:
+    profiles:
+    - lab
+    image: prom/blackbox-exporter:v0.30.0
+    restart: unless-stopped
+    cap_add:
+    - NET_RAW
+    volumes:
+    - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    command:
+    - --config.file=/etc/blackbox/blackbox.yml
+    - --timeout-offset=0.1
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-blackbox-f
+    network_mode: service:F
+  G:
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    sysctls:
+      net.ipv4.ip_forward: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-g
+    hostname: G
+    environment:
+      TBF: eth0:10 eth1:10 eth2:20
+    networks:
+      L26:
+        interface_name: eth0
+        ipv4_address: 10.40.26.1
+      L29:
+        interface_name: eth1
+        ipv4_address: 10.40.29.1
+      L34:
+        interface_name: eth2
+        ipv4_address: 10.40.34.1
+      management:
+        interface_name: eth3
+  node-exporter-g:
+    profiles:
+    - lab
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command:
+    - --collector.qdisc
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-node-exporter-g
+    network_mode: service:G
+  blackbox-g:
+    profiles:
+    - lab
+    image: prom/blackbox-exporter:v0.30.0
+    restart: unless-stopped
+    cap_add:
+    - NET_RAW
+    volumes:
+    - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    command:
+    - --config.file=/etc/blackbox/blackbox.yml
+    - --timeout-offset=0.1
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-blackbox-g
+    network_mode: service:G
+  H:
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    sysctls:
+      net.ipv4.ip_forward: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-h
+    hostname: H
+    environment:
+      TBF: eth0:10 eth1:10
+    networks:
+      L27:
+        interface_name: eth0
+        ipv4_address: 10.40.27.2
+      L29:
+        interface_name: eth1
+        ipv4_address: 10.40.29.2
+      management:
+        interface_name: eth2
+  node-exporter-h:
+    profiles:
+    - lab
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command:
+    - --collector.qdisc
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-node-exporter-h
+    network_mode: service:H
+  blackbox-h:
+    profiles:
+    - lab
+    image: prom/blackbox-exporter:v0.30.0
+    restart: unless-stopped
+    cap_add:
+    - NET_RAW
+    volumes:
+    - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    command:
+    - --config.file=/etc/blackbox/blackbox.yml
+    - --timeout-offset=0.1
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    container_name: pathlens-blackbox-h
+    network_mode: service:H
   lab-firewall:
-    logging: *default-logging
-    profiles: ["lab"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    profiles:
+    - lab
     image: nicolaka/netshoot:v0.17
     network_mode: host
     cap_add:
-      - NET_ADMIN
-      - NET_RAW
+    - NET_ADMIN
+    - NET_RAW
     volumes:
-      - ./lab/allow-lab-forwarding.sh:/lab/allow-lab-forwarding.sh:ro
-    command: ["sh", "/lab/allow-lab-forwarding.sh"]
-    restart: "no"
-
-  # ---------------------------------------------------------------- routers
-  R1:
-    logging: *default-logging
-    <<: *router
-    container_name: pathlens-r1
-    hostname: R1
-    environment:
-      TBF: "eth0:10 eth1:10 eth2:100 eth3:100"
-    networks:
-      L2: {interface_name: eth0, ipv4_address: 10.0.2.1}
-      L3: {interface_name: eth1, ipv4_address: 10.0.3.1}
-      L4: {interface_name: eth2, ipv4_address: 10.0.4.1}
-      L7: {interface_name: eth3, ipv4_address: 10.0.7.1}
-      # Monitoring only (Prometheus scrapes the exporters in this namespace); not in the topology graph.
-      management: {interface_name: eth4}
-
-  R2:
-    logging: *default-logging
-    <<: *router
-    container_name: pathlens-r2
-    hostname: R2
-    environment:
-      TBF: "eth0:10 eth1:100"
-    networks:
-      L2: {interface_name: eth0, ipv4_address: 10.0.2.2}
-      L5: {interface_name: eth1, ipv4_address: 10.0.5.1}
-      management: {interface_name: eth2}
-
-  R3:
-    logging: *default-logging
-    <<: *router
-    container_name: pathlens-r3
-    hostname: R3
-    environment:
-      TBF: "eth0:10 eth1:100"
-    networks:
-      L3: {interface_name: eth0, ipv4_address: 10.0.3.2}
-      L6: {interface_name: eth1, ipv4_address: 10.0.6.1}
-      management: {interface_name: eth2}
-
-  # ------------------------------------------------------------------ hosts
-  # checkout and database (NW-7, BE-2): the node service ("checkout", "database") owns the network
-  # namespace (IP, interface, tbf, routes, as every lab node); the real app runs in that namespace
-  # (network_mode) and starts once the routes are in place. The app containers are named after the
-  # node, so cAdvisor's `name` label is the node alias in topology.yaml (Metrics.md R2, cpu_pct).
+    - ./lab/allow-lab-forwarding.sh:/lab/allow-lab-forwarding.sh:ro
+    command:
+    - sh
+    - /lab/allow-lab-forwarding.sh
+    restart: 'no'
   checkout:
-    logging: *default-logging
-    <<: *lab-node
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
     container_name: pathlens-checkout
     hostname: checkout
     environment:
-      TBF: "eth0:100"
+      TBF: eth0:100
     networks:
-      L5: {interface_name: eth0, ipv4_address: 10.0.5.10}
-      # Spans to otel-collector:4317 (V9). Monitoring only, not in the topology graph.
-      management: {interface_name: eth1}
-    # The lab's resolver, over L5, L2, L4 (NW-11, D-064). Docker's own resolver (127.0.0.11) still
-    # answers the names it knows (otel-collector) and asks 10.0.4.10 for the rest (database, which
-    # shares no Docker network with checkout).
-    dns: ["10.0.4.10"]
-    # The app's port (same host port as checkout-nolab).
+      L31:
+        interface_name: eth0
+        ipv4_address: 10.40.31.10
+      management:
+        interface_name: eth1
+    dns:
+    - 10.40.24.10
     ports:
-      - "8081:8080"
-
+    - 8081:8080
   checkout-app:
-    logging: *default-logging
-    profiles: ["lab"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    profiles:
+    - lab
     build: ./demo/checkout
     container_name: checkout
-    network_mode: "service:checkout"
-    # CPU limit (NW-12, D-065): a CPU fault (Faults 6 and 7) slows this container instead of taking the
-    # host's free cores.
+    network_mode: service:checkout
     cpus: 0.5
     environment:
-      # By name: dnsmasq answers 10.0.6.10, so the connection crosses R2, R1 and R3 (L5, L2, L3, L6).
       ConnectionStrings__Demo: Host=database;Port=5432;Database=checkout;Username=checkout;Password=${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
@@ -159,261 +728,410 @@ services:
       otel-collector:
         condition: service_started
     restart: unless-stopped
-
   database:
-    logging: *default-logging
-    <<: *lab-node
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
     container_name: pathlens-database
     hostname: database
     environment:
-      TBF: "eth0:100"
+      TBF: eth0:100
     networks:
-      # Not on management: checkout reaches it only through the routers (Baseline §4.5).
-      L6: {interface_name: eth0, ipv4_address: 10.0.6.10}
-
-  # Same server settings as database-nolab (ops/tracing/compose.checkout.yaml, DO-6, D-026);
-  # scripts/tests/test_lab_compose.py checks that the two commands stay equal.
+      L28:
+        interface_name: eth0
+        ipv4_address: 10.40.28.10
   database-app:
-    logging: *default-logging
-    profiles: ["lab"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    profiles:
+    - lab
     image: postgres:17-alpine
     container_name: database
-    network_mode: "service:database"
-    # CPU limit (NW-12, D-065): a CPU fault (Faults 6 and 7) slows this container instead of taking the
-    # host's free cores.
+    network_mode: service:database
     cpus: 0.5
     command:
-      - postgres
-      - -c
-      - shared_preload_libraries=pg_stat_statements
-      - -c
-      - logging_collector=on
-      - -c
-      - log_destination=jsonlog
-      - -c
-      - log_directory=/var/log/postgresql
-      - -c
-      - log_filename=postgresql-%H.log    # jsonlog writes postgresql-<hour>.json
-      - -c
-      - log_rotation_age=60               # a new file every hour
-      - -c
-      - log_rotation_size=0               # no size-based rotation
-      - -c
-      - log_truncate_on_rotation=on       # a file name comes back the next day: start it empty
-      - -c
-      - log_file_mode=0644                # the back-end runs as another user
-      - -c
-      - log_timezone=UTC
-      - -c
-      - log_parameter_max_length=0        # no parameter values in the log: smaller, and no order data
-      - -c
-      - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:-0}
+    - postgres
+    - -c
+    - shared_preload_libraries=pg_stat_statements
+    - -c
+    - logging_collector=on
+    - -c
+    - log_destination=jsonlog
+    - -c
+    - log_directory=/var/log/postgresql
+    - -c
+    - log_filename=postgresql-%H.log
+    - -c
+    - log_rotation_age=60
+    - -c
+    - log_rotation_size=0
+    - -c
+    - log_truncate_on_rotation=on
+    - -c
+    - log_file_mode=0644
+    - -c
+    - log_timezone=UTC
+    - -c
+    - log_parameter_max_length=0
+    - -c
+    - log_min_duration_statement=${DEMO_DB_LOG_MIN_DURATION_MS:-0}
     environment:
       POSTGRES_DB: checkout
       POSTGRES_USER: checkout
       POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
     volumes:
-      - ./db/demo/001_demo.sql:/docker-entrypoint-initdb.d/001_demo.sql:ro
-      - demo-db-log:/var/log/postgresql
+    - ./db/demo/001_demo.sql:/docker-entrypoint-initdb.d/001_demo.sql:ro
+    - demo-db-log:/var/log/postgresql
     depends_on:
       database:
         condition: service_healthy
       database-log-init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "checkout", "-d", "checkout"]
+      test:
+      - CMD
+      - pg_isready
+      - -U
+      - checkout
+      - -d
+      - checkout
       interval: 2s
       timeout: 3s
       retries: 30
     restart: unless-stopped
-
   client:
-    logging: *default-logging
-    <<: *lab-node
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
     container_name: pathlens-client
     hostname: client
     environment:
-      TBF: "eth0:100"
+      TBF: eth0:100
     networks:
-      L7: {interface_name: eth0, ipv4_address: 10.0.7.10}
-      # Monitoring only (Prometheus scrapes blackbox-client in this namespace); not in the topology graph.
-      management: {interface_name: eth1}
-
-  # Demo load (NW-7 part 2, D-028, D-038): about 5 POST /checkout per second from client to checkout
-  # (10.0.5.10), started with the lab. Runs in client's network namespace, so the requests cross
-  # L7, L2, L5 and each checkout call makes two DB calls across L5, L2, L3, L6. A new request
-  # starts every LOAD_INTERVAL_S (0.2 s = 5 per second) without waiting for the previous one, so
-  # the rate stays 5 per second even when checkout slows down (a waiting loop measured 4.2 in CI).
-  # Stop it with `docker compose stop client-load` (the BE-3 spike does).
+      L23:
+        interface_name: eth0
+        ipv4_address: 10.40.23.10
+      management:
+        interface_name: eth1
   client-load:
-    logging: *default-logging
-    profiles: ["lab"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    profiles:
+    - lab
     image: nicolaka/netshoot:v0.17
     container_name: pathlens-client-load
-    network_mode: "service:client"
+    network_mode: service:client
     restart: unless-stopped
     environment:
       LOAD_INTERVAL_S: ${LOAD_INTERVAL_S:-0.2}
     command:
-      - sh
-      - -c
-      - >-
-        while true; do
-        curl -s -o /dev/null -m 5 -X POST -H 'Content-Type: application/json'
-        -d '{"product_id": 1, "quantity": 1}' http://10.0.5.10:8080/checkout &
-        sleep "$$LOAD_INTERVAL_S";
-        done
+    - sh
+    - -c
+    - 'while true; do curl -s -o /dev/null -m 5 -X POST -H ''Content-Type: application/json'' -d ''{"product_id": 1, "quantity": 1}'' http://10.40.31.10:8080/checkout & sleep "$$LOAD_INTERVAL_S"; done'
     depends_on:
       client:
         condition: service_healthy
       checkout-app:
         condition: service_healthy
-
   dns:
-    logging: *default-logging
-    <<: *lab-node
+    profiles:
+    - lab
+    image: nicolaka/netshoot:v0.17
+    restart: unless-stopped
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    volumes:
+    - ./lab/apply-tbf.sh:/lab/apply-tbf.sh:ro
+    - ./lab/apply-routes.sh:/lab/apply-routes.sh:ro
+    command:
+    - sh
+    - -c
+    - sh /lab/apply-tbf.sh && sh /lab/apply-routes.sh && touch /tmp/net-ready && exec sleep infinity
+    healthcheck:
+      test:
+      - CMD
+      - test
+      - -f
+      - /tmp/net-ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
     container_name: pathlens-dns
     hostname: dns
     environment:
-      TBF: "eth0:100"
+      TBF: eth0:100
     networks:
-      L4: {interface_name: eth0, ipv4_address: 10.0.4.10}
-
-  # The resolver (NW-11, D-064), in the namespace of the node `dns`, as the apps of checkout and
-  # database are. The container name is the node's alias in topology.yaml. Stopping it is a DNS fault
-  # and nothing else: the node and L4 stay up.
+      L24:
+        interface_name: eth0
+        ipv4_address: 10.40.24.10
   dnsmasq:
-    logging: *default-logging
-    profiles: ["lab"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    profiles:
+    - lab
     image: dockurr/dnsmasq:2.91
     container_name: dnsmasq
-    network_mode: "service:dns"
+    network_mode: service:dns
     restart: unless-stopped
     cap_add:
-      - NET_ADMIN
+    - NET_ADMIN
     volumes:
-      - ./lab/dnsmasq.conf:/etc/dnsmasq.conf:ro
+    - ./lab/dnsmasq.conf:/etc/dnsmasq.conf:ro
     depends_on:
       dns:
         condition: service_healthy
-
-  # ------------------------------------------------------------- monitoring
   prometheus:
-    logging: *default-logging
-    profiles: ["lab"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    profiles:
+    - lab
     image: prom/prometheus:v3.13.5
     container_name: pathlens-prometheus
     hostname: prometheus
     restart: unless-stopped
     volumes:
-      - ./lab/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    - ./lab/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     command:
-      - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.retention.time=7d
+    - --config.file=/etc/prometheus/prometheus.yml
+    - --storage.tsdb.retention.time=7d
     ports:
-      - "9090:9090"
-    networks: [management]
-
+    - 9090:9090
+    networks:
+    - management
   cadvisor:
-    logging: *default-logging
-    profiles: ["lab"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    profiles:
+    - lab
     image: gcr.io/cadvisor/cadvisor:v0.55.1
     container_name: pathlens-cadvisor
     restart: unless-stopped
-    # Only what PathLens reads (Metrics.md: container_cpu_usage_seconds_total,
-    # container_memory_working_set_bytes), only Docker containers, no Docker labels as Prometheus
-    # labels. Housekeeping (when cAdvisor reads a container's stats) every 500 ms and not dynamic:
-    # with 1 s it refreshed every 1 to 2 s (12 to 13 new samples in 20 s on the GitHub runner, also
-    # with dynamic housekeeping off), so the 1 s scrape repeated old values (Execution Plan §1
-    # item 3, D-039).
     command:
-      - --docker_only=true
-      - --enable_metrics=cpu,memory
-      - --store_container_labels=false
-      - --housekeeping_interval=500ms
-      - --allow_dynamic_housekeeping=false
+    - --docker_only=true
+    - --enable_metrics=cpu,memory
+    - --store_container_labels=false
+    - --housekeeping_interval=500ms
+    - --allow_dynamic_housekeeping=false
     privileged: true
     devices:
-      - /dev/kmsg
+    - /dev/kmsg
     volumes:
-      - /:/rootfs:ro
-      - /var/run:/var/run:ro
-      - /sys:/sys:ro
-      - /var/lib/docker:/var/lib/docker:ro
-      - /dev/disk:/dev/disk:ro
+    - /:/rootfs:ro
+    - /var/run:/var/run:ro
+    - /sys:/sys:ro
+    - /var/lib/docker:/var/lib/docker:ro
+    - /dev/disk:/dev/disk:ro
     ports:
-      - "8082:8080"   # 8081 is checkout
-    networks: [management]
-
-  node-exporter-r1:
-    logging: *default-logging
-    <<: *node-exporter
-    container_name: pathlens-node-exporter-r1
-    network_mode: "service:R1"
-
-  node-exporter-r2:
-    logging: *default-logging
-    <<: *node-exporter
-    container_name: pathlens-node-exporter-r2
-    network_mode: "service:R2"
-
-  node-exporter-r3:
-    logging: *default-logging
-    <<: *node-exporter
-    container_name: pathlens-node-exporter-r3
-    network_mode: "service:R3"
-
-  blackbox-r1:
-    logging: *default-logging
-    <<: *blackbox
-    container_name: pathlens-blackbox-r1
-    network_mode: "service:R1"
-
-  blackbox-r2:
-    logging: *default-logging
-    <<: *blackbox
-    container_name: pathlens-blackbox-r2
-    network_mode: "service:R2"
-
-  blackbox-r3:
-    logging: *default-logging
-    <<: *blackbox
-    container_name: pathlens-blackbox-r3
-    network_mode: "service:R3"
-
-  # HTTP uptime probe (NW-10, D-063): GET /products on checkout from client's namespace, every second.
+    - 8082:8080
+    networks:
+    - management
   blackbox-client:
-    logging: *default-logging
-    <<: *blackbox
+    profiles:
+    - lab
+    image: prom/blackbox-exporter:v0.30.0
+    restart: unless-stopped
+    cap_add:
+    - NET_RAW
+    volumes:
+    - ./lab/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    command:
+    - --config.file=/etc/blackbox/blackbox.yml
+    - --timeout-offset=0.1
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
     container_name: pathlens-blackbox-client
-    network_mode: "service:client"
-
-  # Database metrics (DO-6, V7, V15; D-037). Runs in R3's network namespace, like node-exporter-r3
-  # and blackbox-r3: R3 is on L6 next to the database (10.0.6.10) and on management, where Prometheus
-  # scrapes it (pathlens-r3:9187). No extra host on a lab link. The database is not on management,
-  # so the exporter cannot live in its namespace. Logs in as checkout, the image's superuser (lab only).
+    network_mode: service:client
   postgres-exporter:
-    logging: *default-logging
-    profiles: ["lab"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    profiles:
+    - lab
     image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
     container_name: pathlens-postgres-exporter
-    network_mode: "service:R3"
+    network_mode: service:A
     restart: unless-stopped
     environment:
-      DATA_SOURCE_URI: "10.0.6.10:5432/checkout?sslmode=disable"
+      DATA_SOURCE_URI: 10.40.28.10:5432/checkout?sslmode=disable
       DATA_SOURCE_USER: checkout
       DATA_SOURCE_PASS: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD}
     depends_on:
-      R3:
-        condition: service_healthy
       database-app:
         condition: service_healthy
-
+      A:
+        condition: service_healthy
 networks:
-  L2: {name: topology_L2, internal: true, ipam: {config: [{subnet: 10.0.2.0/24, gateway: 10.0.2.254}]}}
-  L3: {name: topology_L3, internal: true, ipam: {config: [{subnet: 10.0.3.0/24, gateway: 10.0.3.254}]}}
-  L4: {name: topology_L4, internal: true, ipam: {config: [{subnet: 10.0.4.0/24, gateway: 10.0.4.254}]}}
-  L5: {name: topology_L5, internal: true, ipam: {config: [{subnet: 10.0.5.0/24, gateway: 10.0.5.254}]}}
-  L6: {name: topology_L6, internal: true, ipam: {config: [{subnet: 10.0.6.0/24, gateway: 10.0.6.254}]}}
-  L7: {name: topology_L7, internal: true, ipam: {config: [{subnet: 10.0.7.0/24, gateway: 10.0.7.254}]}}
-
+  L21:
+    name: topology_L21
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.21.0/24
+        gateway: 10.40.21.254
+  L22:
+    name: topology_L22
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.22.0/24
+        gateway: 10.40.22.254
+  L23:
+    name: topology_L23
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.23.0/24
+        gateway: 10.40.23.254
+  L24:
+    name: topology_L24
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.24.0/24
+        gateway: 10.40.24.254
+  L25:
+    name: topology_L25
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.25.0/24
+        gateway: 10.40.25.254
+  L26:
+    name: topology_L26
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.26.0/24
+        gateway: 10.40.26.254
+  L27:
+    name: topology_L27
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.27.0/24
+        gateway: 10.40.27.254
+  L28:
+    name: topology_L28
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.28.0/24
+        gateway: 10.40.28.254
+  L29:
+    name: topology_L29
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.29.0/24
+        gateway: 10.40.29.254
+  L30:
+    name: topology_L30
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.30.0/24
+        gateway: 10.40.30.254
+  L31:
+    name: topology_L31
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.31.0/24
+        gateway: 10.40.31.254
+  L32:
+    name: topology_L32
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.32.0/24
+        gateway: 10.40.32.254
+  L33:
+    name: topology_L33
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.33.0/24
+        gateway: 10.40.33.254
+  L34:
+    name: topology_L34
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.40.34.0/24
+        gateway: 10.40.34.254

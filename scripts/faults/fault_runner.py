@@ -37,7 +37,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import ai_contracts  # noqa: E402
 
 PROBE_JOBS = "blackbox-icmp|uptime_checkout|dns_lookup"
-PROBE_SERIES = 10           # 8 hop probes, the HTTP uptime probe, the DNS probe
+PROBE_SERIES = 26
 HEALTHY_SHARE = 0.9         # of the last 30 probes of every series
 SELF_ENDING_MARGIN_S = 1    # a fault without undo ends by itself; its command starts a moment after us
 
