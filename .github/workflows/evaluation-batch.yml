@@ -1,28 +1,65 @@
-# The evaluation batch (NW-16): every scenario of the catalogue twice, 28 runs in shuffled order, on one runner that does
-# nothing else. About 4 hours; a GitHub job may take 6. The detector's values were calibrated on the same kind of machine
-# (D-070). Started by hand only. It keeps the artifact evaluation-batch: fault log, incidents, bundles, rules results, tables.
-# Next: the workflow "AI model trial" with this run's ID.
+# BRANCH generalization-study ONLY: the runs of the generalization study (study/README.md). It has the name of the evaluation
+# batch of main because GitHub starts only workflows that exist there. Started by hand, on the tag of a version.
+# One job per network and round: its own machine, its own lab, ten runs, about 2 hours.
 name: Evaluation batch (NW-16)
 
 on:
   workflow_dispatch:
     inputs:
+      networks:
+        description: Networks from study/networks, separated by spaces. Empty = only the checks of the study tools
+        default: ''
+      rounds:
+        description: Rounds, separated by spaces. The tuning networks run twice ("1 2")
+        default: '1'
       scenarios:
-        description: Empty = the whole batch. Scenario IDs separated by spaces = a short try-out
+        description: Empty = all ten runs. Scenario IDs separated by spaces = a short try-out
         default: ''
 
 permissions:
   contents: read
 
 jobs:
-  batch:
-    name: Fault runs on one host
-    runs-on: ubuntu-latest
-    timeout-minutes: 355
+  tools:
+    name: Checks of the study tools
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      networks: ${{ steps.list.outputs.networks }}
+      rounds: ${{ steps.list.outputs.rounds }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r study/requirements.txt
+      - run: python3 -m unittest discover -s study -v
+      - name: The images behind the tags today
+        run: python3 study/versions.py show
+      - id: list
+        env:
+          NETWORKS: ${{ inputs.networks }}
+          ROUNDS: ${{ inputs.rounds }}
+        run: |
+          for name in $NETWORKS; do test -f "study/networks/$name/plan.json"; done
+          python3 -c 'import json, os; [print(k.lower() + "=" + json.dumps(os.environ[k].split())) for k in ("NETWORKS", "ROUNDS")]' >> "$GITHUB_OUTPUT"
+
+  runs:
+    name: ${{ matrix.network }}, round ${{ matrix.round }}
+    needs: tools
+    if: ${{ inputs.networks != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        network: ${{ fromJSON(needs.tools.outputs.networks) }}
+        round: ${{ fromJSON(needs.tools.outputs.rounds) }}
     env:
-      COMPOSE: docker compose --env-file .env.example --profile lab
+      COMPOSE: docker compose -f compose.yaml -f study/compose.yaml --env-file .env.example --profile lab
+      NETWORK: ${{ matrix.network }}
+      ROUND: ${{ matrix.round }}
       SCENARIOS: ${{ inputs.scenarios }}
-      # The AI is asked once, afterwards, about the stored bundles (D-081).
       ANALYSIS_AUTO_ANALYZERS: rules
     steps:
       - uses: actions/checkout@v4
@@ -31,15 +68,26 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install what the runner needs (scripts/README.md)
-        run: pip install PyYAML==6.0.2 jsonschema==4.26.0 rfc3339-validator==0.1.4
+      - name: Install what the study tools need
+        run: |
+          pip install -r study/requirements.txt
+          git fetch --depth 1 origin main:refs/remotes/origin/main
 
-      - name: The host (named in the results, Execution Plan §7)
+      - name: The host
         run: |
           BATCH="$RUNNER_TEMP/batch"
           echo "BATCH=$BATCH" >> "$GITHUB_ENV"
           mkdir -p "$BATCH"
-          { echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_RUN_ID"; uname -srm; nproc; lscpu | grep 'Model name'; free -h | sed -n 2p; docker --version; } | tee "$BATCH/host.txt"
+          { echo "network: $NETWORK, round $ROUND"
+            echo "version: $GITHUB_REF_NAME, commit $GITHUB_SHA"
+            echo "run: $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT"
+            echo "machine image: $ImageOS $ImageVersion"
+            uname -srm; nproc; lscpu | grep 'Model name'; free -h | sed -n 2p; docker --version; docker compose version; } | tee "$BATCH/host.txt"
+
+      - name: Are the images the frozen ones?
+        run: |
+          python3 study/versions.py show > "$BATCH/images.json"
+          if [ -f study/versions.json ]; then python3 study/versions.py check; else echo "Not frozen yet"; fi
 
       - name: Passwords for this run only
         run: |
@@ -54,47 +102,66 @@ jobs:
           sudo modprobe br_netfilter
           sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
 
+      - name: Turn the lab into this network
+        run: |
+          python3 study/lab.py "$NETWORK" | tee -a "$GITHUB_ENV" "$BATCH/host.txt"
+          python3 scripts/ai_contracts.py catalogue
+
       - name: Start everything (lab, platform, demo load)
         run: $COMPOSE up -d --build
 
-      # The steps after this one also run when a fault run was aborted, so that the batch is not lost.
-      - name: Inject the faults
-        run: |
-          if [ -n "$SCENARIOS" ]; then
-            python3 scripts/faults/fault_runner.py --log "$BATCH/fault_log.json" $SCENARIOS
-          else
-            python3 scripts/faults/fault_runner.py --log "$BATCH/fault_log.json" --all
-          fi
+      # The running network against topology.yaml: addresses, speeds, and every way hop by hop.
+      - name: Is the network the one in the file?
+        run: bash lab/lab-check.sh | tee "$BATCH/lab-check.txt" | grep -vE '^PASS' && tail -1 "$BATCH/lab-check.txt" | grep -q 'LAB OK'
 
-      - name: Save the incidents, bundles and rules results
+      - name: Inject the faults, with the independent witness beside them
+        run: |
+          sudo env "PATH=$PATH" python3 study/witness.py watch "$BATCH/witness.jsonl" > "$BATCH/witness.err" 2>&1 &
+          if [ -z "$SCENARIOS" ]; then
+            SCENARIOS=$(python3 -c 'import json, os; print(*(r["scenario"]["scenario_id"] for r in json.load(open(f"study/networks/{os.environ["NETWORK"]}/plan.json"))["runs"]))')
+          fi
+          python3 scripts/faults/fault_runner.py --log "$BATCH/fault_log.json" $SCENARIOS
+
+      - name: Save the incidents, bundles and answers
         if: ${{ !cancelled() }}
         run: |
           sleep 90
+          sudo pkill -f 'witness.py watch' || true
+          cat "$BATCH/witness.err"
           python3 scripts/ai_contracts.py fault-log "$BATCH/fault_log.json"
           AUTH_VIEWER_USERNAME="$(sed -n 's/^AUTH_VIEWER_USERNAME=//p' .env.example)" \
             python3 scripts/evaluation/collect.py "$BATCH/fault_log.json" "$BATCH"
 
-      - name: Score the rules and the simple comparison
+      - name: Raw values, and is the evidence what it should be?
         if: ${{ !cancelled() }}
-        run: |
-          python3 scripts/evaluation/evaluate.py "$BATCH/fault_log.json" "$BATCH"
-          tee -a "$GITHUB_STEP_SUMMARY" < "$BATCH/results.md"
+        run: python3 study/record.py "$NETWORK" "$BATCH" | tee "$BATCH/record.txt"; exit "${PIPESTATUS[0]}"
 
-      # Reads Prometheus, so it runs before the stop. A short try-out may have no microburst run.
-      - name: 1 s against 5 min on the microburst runs (NW-15)
-        if: ${{ !cancelled() && inputs.scenarios == '' }}
-        run: python3 scripts/faults/burst_resolution.py "$BATCH/fault_log.json" "$BATCH/burst-resolution"
+      - name: Did every fault happen where the log says? (independent witness)
+        if: ${{ !cancelled() }}
+        run: python3 study/witness.py check "$BATCH/witness.jsonl" "$BATCH/fault_log.json" | tee "$BATCH/witness.txt"; exit "${PIPESTATUS[0]}"
+
+      - name: Can the engine see the answer?
+        if: ${{ !cancelled() }}
+        run: bash study/independence.sh "$NETWORK" "$BATCH" | tee "$BATCH/independence.txt"; exit "${PIPESTATUS[0]}"
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: evaluation-batch
+          name: ${{ matrix.network }}-round-${{ matrix.round }}
           path: ${{ env.BATCH }}
           retention-days: 90
 
       - name: What the back-end logged
         if: always()
         run: $COMPOSE logs --no-color backend | grep -E "Incident|Evidence bundle|Analys|Cycle failed" | tail -150 || true
+
+      # The same files as in the artifact, without the one-second values of the whole batch, so that they can be read from the log.
+      - name: The results as text
+        if: ${{ !cancelled() }}
+        run: |
+          echo "BEGIN-RESULTS-$NETWORK-$ROUND"
+          tar -C "$BATCH" --exclude raw.json.gz -cJf - . | base64 -w 4000
+          echo "END-RESULTS-$NETWORK-$ROUND"
 
       - name: Stop
         if: always()

@@ -1,0 +1,7 @@
+# The only setting of PathLens that the study changes. It is a setting of the running back-end, not a change in its code:
+# study/README.md says why. lab.py prints the value of a network; the same rule gives it for every network.
+#   docker compose -f compose.yaml -f study/compose.yaml --env-file .env.example --profile lab up -d --build
+services:
+  backend:
+    environment:
+      Evidence__ExtraHosts: ${STUDY_EXTRA_HOSTS:?run study/lab.py first}
