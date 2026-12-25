@@ -182,6 +182,19 @@ class LessData(unittest.TestCase):
         self.assertEqual(levels.readings([[0, 100], [30, 400], [60, 90]], [0, 30, 60]), [(30, 10), (60, 3)])
         self.assertEqual(levels.readings([[0, 100], [60, 400]], [0, 30, 60]), [(60, 5)], "a failed reading is skipped")
 
+    def test_the_trace_of_the_fault_tool(self):
+        """The port of the first link has a second queue during the fault, which counts 9 drops a second."""
+        port = self.bundle["links"][0]["measured_at"]
+        opened = levels.unix(self.bundle["windows"]["incident"]["start"]) + 10
+        always = [x for x in self.ports[port]["drops"] if x[0] < opened]
+        self.ports[port]["drops"] = [[opened + i, 9 * i] for i in range(60)] + always
+        self.bundle["links"][0]["qdisc_drops_per_s"] = {"baseline": 2, "current": 7, "max": 9, "status": "ok"}
+        everything = levels.variants(self.bundle, self.net, self.ports, "seed")
+        for level, form, drops in (("1", "delivered", 9), ("1-clean", "left out", 2), ("2", "left out", 2), ("ports", "left out", 2)):
+            self.assertEqual(everything[level, form, 0]["links"][0]["qdisc_drops_per_s"]["max"], drops, level)
+        self.assertLessEqual(everything["3", "left out", 0]["links"][0]["qdisc_drops_per_s"]["max"], 2)
+        self.assertEqual(everything["1-clean", "left out", 0]["links"][1:], self.bundle["links"][1:])
+
     def test_silent_routers(self):
         for share, silent in ((75, 1), (50, 1), (25, 2)):       # of 3 routers
             for draw in range(levels.DRAWS):

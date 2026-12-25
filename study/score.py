@@ -32,7 +32,7 @@ T_95 = {1: 12.706, 2: 4.303, 3: 3.182, 11: 2.201}         # Student's t, for the
 LEVELS = (
     ("1", "Everything"), ("2", "No router pings"), ("3", "No router pings, port counters every 30 s"), ("4", "Application and host data only"),
     ("silent-75", "75 % of the routers report"), ("silent-50", "50 % of the routers report"), ("silent-25", "25 % of the routers report"),
-    ("ports", "Side check: port counters alone"), ("ports-30", "Side check: port counters alone, every 30 s"))
+    ("1-clean", "Side check: everything but the trace of our own fault tool"), ("ports", "Side check: port counters alone"), ("ports-30", "Side check: port counters alone, every 30 s"))
 NAMES = ("right", "wrong", "no answer", "not noticed")
 
 
@@ -243,7 +243,7 @@ def report(title, runs, void, batches):
     rows = []
     for name, words in LEVELS:
         for form in ("delivered", "left out") if name != "1" else ("delivered",):
-            if name.startswith("ports") and form == "delivered":
+            if name in ("1-clean", "ports", "ports-30") and form == "delivered":
                 continue
             rows.append([name, words, {"delivered": "as delivered", "left out": "hidden pings left out"}[form] if name != "1" else "",
                          right(broken, "rules", name, form), when_named(broken, "rules", name, form),

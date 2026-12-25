@@ -9,12 +9,13 @@ the live run with some values taken out, so all levels see the same faults.
     2           no pings from the routers
     3           no pings from the routers, and port counters only every 30 s
     4           application and host data only: no pings and no port counters
+    1-clean     everything but the trace of our own fault tool (side check, see `without_trace`)
     ports       port counters every second and nothing else (side check)
     ports-30    port counters every 30 s and nothing else (side check)
     silent-75, silent-50, silent-25    only this share of the routers reports pings and counters; drawn 10 times for each run
 
 The service checks (the uptime check of the client and the DNS check) stay at every level, except in the side checks: they
-belong to the service, not to the routers. Each level comes in two forms: `delivered`, where the hidden pings are there but
+belong to the service, not to the routers. Every level but 1 is also without the trace. Each level comes in two forms: `delivered`, where the hidden pings are there but
 marked as missing, which is what PathLens would see, and `left out`, where the evidence has no such pings at all.
 
 The engine runs from the source of this checkout, in the .NET image that also builds the back-end (docker). First check: with
@@ -55,6 +56,24 @@ def without_pings(bundle, net, silent=None):
             node["reachability"] = {"status": "unknown", "reasons": ["no_probe_data"]}
 
 
+def shaping_queue(samples):
+    """The drops of the queue that is always there, from the values of every queue that this port had, one after the other."""
+    cuts = [0, *(i for i in range(1, len(samples)) if samples[i][0] <= samples[i - 1][0]), len(samples)]
+    return min((samples[a:b] for a, b in zip(cuts, cuts[1:])), key=lambda one: one[0][0], default=[])
+
+
+def without_trace(bundle, ports):
+    """Loss and delay are made with a queue of their own on the broken port, and Linux counts the packets that it drops.
+
+    A real cable that loses packets does not tell the router about it. PathLens reads one of the port's queues, so in some
+    runs this count is in the evidence and points at the right link. Here such a port has no drops during the fault.
+    """
+    for link in bundle["links"]:
+        samples, drops = ports[link["measured_at"]]["drops"], link["qdisc_drops_per_s"]
+        if len(shaping_queue(samples)) < len(samples) and drops["status"] == "ok":
+            link["qdisc_drops_per_s"] = {**drops, "current": drops["baseline"], "max": drops["baseline"]}
+
+
 def without_counters(bundle, silent=None):
     for link in bundle["links"]:
         if silent is None or link["measured_at"].split(":")[0] in silent:
@@ -75,11 +94,11 @@ def readings(samples, times):
     return [(b[0], (b[1] - a[1] if b[1] >= a[1] else b[1]) / (b[0] - a[0])) for a, b in zip(seen, seen[1:]) if b[0] > a[0]]
 
 
-def signal(samples, times, windows, scale):
-    """The three numbers of the evidence, from the readings whose time and predecessor fit the window."""
+def signal(samples, times, windows, scale, silence=None):
+    """The three numbers of the evidence, from the readings of each window. `silence` stands for a window without readings."""
     rates = [(t, scale * r) for t, r in readings(samples, times)]
     inside = {name: [r for t, r in rates if unix(w["start"]) <= t <= unix(w["end"])] for name, w in windows.items()}
-    before, now = inside["baseline"], inside["incident"]
+    before, now = inside["baseline"], inside["incident"] or ([] if silence is None else [silence])
     if not before or not now:
         return HIDDEN
     return {"baseline": round(sum(before) / len(before), 3), "current": round(sum(now) / len(now), 3), "max": round(max(now), 3), "status": "ok"}
@@ -93,7 +112,7 @@ def slower_counters(bundle, ports, every_s, first):
         counters, percent = ports[link["measured_at"]], 8 * 100 / (link["capacity_mbps"] * 1e6)
         for direction, name in zip(link["utilisation"], ("tx", "rx")):
             direction["util_pct"] = signal(counters[name], times, bundle["windows"], percent)
-        link["qdisc_drops_per_s"] = signal(counters["drops"], times, bundle["windows"], 1)
+        link["qdisc_drops_per_s"] = signal(shaping_queue(counters["drops"]), times, bundle["windows"], 1, 0)
 
 
 def without_service(bundle):
@@ -119,6 +138,7 @@ def variants(bundle, net, ports, seed):
 
     def add(level, draw, *steps):
         changed = copy.deepcopy(bundle)
+        without_trace(changed, ports)
         for step in steps:
             step(changed)
         out[level, FORMS[0], draw] = changed
@@ -131,6 +151,7 @@ def variants(bundle, net, ports, seed):
     def every_30_s(b):
         slower_counters(b, ports, SLOW_S, first)
 
+    add("1-clean", 0)
     add("2", 0, no_pings)
     add("3", 0, no_pings, every_30_s)
     add("4", 0, no_pings, without_counters)

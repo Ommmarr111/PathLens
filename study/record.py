@@ -81,6 +81,9 @@ def port_counters(bundle):
         out[link["measured_at"]] = {}
         for short, name in COUNTERS.items():
             found = ask("query", query=f'{name}{{node="{node}",device="{device}"}}[{span}s]', time=end)
+            # A port has a second queue while our tool delays or loses its packets. The queue that came last stands first, so
+            # the time jumps back where the next one begins (levels.py, shaping_queue).
+            found.sort(key=lambda s: -s["values"][0][0])
             out[link["measured_at"]][short] = [[round(t, 3), float(v)] for s in found for t, v in s["values"]]
     return out
 
