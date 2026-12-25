@@ -56,22 +56,23 @@ def without_pings(bundle, net, silent=None):
             node["reachability"] = {"status": "unknown", "reasons": ["no_probe_data"]}
 
 
-def shaping_queue(samples):
-    """The drops of the queue that is always there, from the values of every queue that this port had, one after the other."""
-    cuts = [0, *(i for i in range(1, len(samples)) if samples[i][0] <= samples[i - 1][0]), len(samples)]
-    return min((samples[a:b] for a, b in zip(cuts, cuts[1:])), key=lambda one: one[0][0], default=[])
-
-
-def without_trace(bundle, ports):
+def without_trace(bundle, port):
     """Loss and delay are made with a queue of their own on the broken port, and Linux counts the packets that it drops.
 
     A real cable that loses packets does not tell the router about it. PathLens reads one of the port's queues, so in some
-    runs this count is in the evidence and points at the right link. Here such a port has no drops during the fault.
+    runs this count is in the evidence and points at the right link. Here the broken port has no more drops than before.
     """
     for link in bundle["links"]:
-        samples, drops = ports[link["measured_at"]]["drops"], link["qdisc_drops_per_s"]
-        if len(shaping_queue(samples)) < len(samples) and drops["status"] == "ok":
+        drops = link["qdisc_drops_per_s"]
+        if link["measured_at"] == port and drops["status"] == "ok":
             link["qdisc_drops_per_s"] = {**drops, "current": drops["baseline"], "max": drops["baseline"]}
+
+
+def port_with_a_trace(bundle, log):
+    """The port of the loss or delay fault that was on when the incident opened, or None."""
+    opened = unix(bundle["incident"]["opened_at"])
+    return next((r["target"] for r in log["runs"] if r["fault_type"] in ("link_loss", "link_delay")
+                 and unix(r["start"]) <= opened <= unix(r["end"]) + 60), None)
 
 
 def without_counters(bundle, silent=None):
@@ -94,25 +95,29 @@ def readings(samples, times):
     return [(b[0], (b[1] - a[1] if b[1] >= a[1] else b[1]) / (b[0] - a[0])) for a, b in zip(seen, seen[1:]) if b[0] > a[0]]
 
 
-def signal(samples, times, windows, scale, silence=None):
-    """The three numbers of the evidence, from the readings of each window. `silence` stands for a window without readings."""
+def signal(samples, times, windows, scale):
+    """The three numbers of the evidence, from the readings of each window."""
     rates = [(t, scale * r) for t, r in readings(samples, times)]
     inside = {name: [r for t, r in rates if unix(w["start"]) <= t <= unix(w["end"])] for name, w in windows.items()}
-    before, now = inside["baseline"], inside["incident"] or ([] if silence is None else [silence])
+    before, now = inside["baseline"], inside["incident"]
     if not before or not now:
         return HIDDEN
     return {"baseline": round(sum(before) / len(before), 3), "current": round(sum(now) / len(now), 3), "max": round(max(now), 3), "status": "ok"}
 
 
-def slower_counters(bundle, ports, every_s, first):
-    """Works the port values out again from readings every `every_s` seconds; `first` moves the clock of the collector."""
+def slower_counters(bundle, ports, every_s, first, port=None):
+    """Works the port values out again from readings every `every_s` seconds; `first` moves the clock of the collector.
+
+    `port` keeps its drops: it had two queues, one after the other, so there is no single counter to read (`without_trace`).
+    """
     begin, end = unix(bundle["windows"]["baseline"]["start"]) - every_s, unix(bundle["windows"]["incident"]["end"])
     times = [begin + first + every_s * i for i in range(int((end - begin - first) / every_s) + 1)]
     for link in bundle["links"]:
         counters, percent = ports[link["measured_at"]], 8 * 100 / (link["capacity_mbps"] * 1e6)
         for direction, name in zip(link["utilisation"], ("tx", "rx")):
             direction["util_pct"] = signal(counters[name], times, bundle["windows"], percent)
-        link["qdisc_drops_per_s"] = signal(shaping_queue(counters["drops"]), times, bundle["windows"], 1, 0)
+        if link["measured_at"] != port:
+            link["qdisc_drops_per_s"] = signal(counters["drops"], times, bundle["windows"], 1)
 
 
 def without_service(bundle):
@@ -131,14 +136,14 @@ def left_out(bundle):
         link["probes"] = [p for p in link["probes"] if p["latency_ms"]["status"] == "ok" or p["loss_pct"]["status"] == "ok"]
 
 
-def variants(bundle, net, ports, seed):
-    """{(level, form, draw): evidence} for one incident."""
+def variants(bundle, net, ports, seed, port=None):
+    """{(level, form, draw): evidence} for one incident. `port` has the trace of our fault tool."""
     out = {("1", "delivered", 0): bundle}
     first = random.Random(f"clock {seed}").uniform(0, SLOW_S)
 
     def add(level, draw, *steps):
         changed = copy.deepcopy(bundle)
-        without_trace(changed, ports)
+        without_trace(changed, port)
         for step in steps:
             step(changed)
         out[level, FORMS[0], draw] = changed
@@ -149,7 +154,7 @@ def variants(bundle, net, ports, seed):
         without_pings(b, net)
 
     def every_30_s(b):
-        slower_counters(b, ports, SLOW_S, first)
+        slower_counters(b, ports, SLOW_S, first, port)
 
     add("1-clean", 0)
     add("2", 0, no_pings)
@@ -185,11 +190,13 @@ def main(argv):
             for folder in map(pathlib.Path, argv[2:]):
                 net = Network.load(folder.name.rsplit("-round-", 1)[0])
                 ports = json.loads((folder / "ports.json").read_text(encoding="utf-8"))
+                log = json.loads((folder / "fault_log.json").read_text(encoding="utf-8"))
                 for path in sorted(folder.glob("*.bundle.json")):
                     name = path.name.removesuffix(".bundle.json")
                     bundle = json.loads(path.read_text(encoding="utf-8"))
                     live[folder.name, name] = json.loads((folder / f"{name}.rules.json").read_text(encoding="utf-8"))["result"]["suspects"]
-                    for (level, form, draw), changed in variants(bundle, net, ports[name], f"{folder.name} {name}").items():
+                    everything = variants(bundle, net, ports[name], f"{folder.name} {name}", port_with_a_trace(bundle, log))
+                    for (level, form, draw), changed in everything.items():
                         lines.write(json.dumps(changed) + "\n")
                         rows.append({"batch": folder.name, "incident": name, "level": level, "form": form, "draw": draw,
                                      "simple": first_of(biggest_change.analyze(changed)["suspects"])})
