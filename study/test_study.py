@@ -1,6 +1,8 @@
 """Checks of the study tools that need no lab:  python3 -m unittest discover -s study"""
+import copy
 import itertools
 import json
+import math
 import random
 import re
 import subprocess
@@ -11,7 +13,9 @@ import yaml
 
 import faults
 import lab
+import levels
 import networks
+import score
 import witness
 from networks import FOLDER, HOSTS, KINDS, ROOT, SIZES, Network, ways
 
@@ -128,6 +132,83 @@ class LabFiles(unittest.TestCase):
         if not main:
             self.skipTest("origin/main is not in this checkout; independence.sh checks this on every run")
         self.assertEqual(subprocess.run(["git", "diff", "--quiet", "origin/main", "--", "backend", "ai-service", "lab", "scripts", "db"], cwd=ROOT).returncode, 0)
+
+
+class LessData(unittest.TestCase):
+    """On the example bundle of the contract, which comes from v6."""
+
+    def setUp(self):
+        self.bundle = json.loads((ROOT / "contracts/ai/examples/evidence-bundle.l3-delay.json").read_text(encoding="utf-8"))
+        self.net = Network.load("v6")
+        begin, end = (levels.unix(self.bundle["windows"][w][k]) for w, k in (("baseline", "start"), ("incident", "end")))
+        # The example leaves these out; the study's evidence has them.
+        there = {"baseline": 0, "current": 0, "max": 0, "status": "ok"}
+        self.bundle["service_probes"]["dns"].update(success_pct=there, lookup_ms=there)
+        for link in self.bundle["links"]:
+            link["qdisc_drops_per_s"] = there
+        # Every port sends 5 % of its speed, receives 10 %, and drops 2 packets a second.
+        self.ports = {}
+        for link in self.bundle["links"]:
+            step = link["capacity_mbps"] * 1e6 / 8
+            self.ports[link["measured_at"]] = {
+                name: [[begin - 35 + i, 7 + rate * i] for i in range(int(end - begin) + 36)] for name, rate in (("tx", 0.05 * step), ("rx", 0.1 * step), ("drops", 2))}
+        self.all = levels.variants(self.bundle, self.net, self.ports, "seed")
+
+    def test_nothing_hidden_changes_nothing(self):
+        before = copy.deepcopy(self.bundle)
+        self.assertEqual(self.all["1", "delivered", 0], before)
+
+    def test_every_level_takes_out_what_it_says(self):
+        def there(bundle):
+            pings = [p for k in bundle["links"] for p in k["probes"]]
+            return (len(pings), sum(p["latency_ms"]["status"] == "ok" for p in pings),
+                    sum(k["qdisc_drops_per_s"]["status"] == "ok" for k in bundle["links"]), bundle["service_probes"]["dns"]["lookup_ms"]["status"] == "ok")
+        links, pings = len(self.bundle["links"]), sum(len(k["probes"]) for k in self.bundle["links"])
+        self.assertEqual(there(self.bundle), (pings, pings, links, True))
+        for level, form, counters, service in (("2", "delivered", links, True), ("2", "left out", links, True), ("3", "delivered", links, True), ("4", "left out", 0, True),
+                                               ("ports", "left out", links, False), ("ports-30", "left out", links, False)):
+            self.assertEqual(there(self.all[level, form, 0]), (pings if form == "delivered" else 0, 0, counters, service), (level, form))
+
+    def test_slower_counters_keep_a_steady_rate(self):
+        for link in self.all["3", "left out", 0]["links"]:
+            self.assertEqual([d["util_pct"] for d in link["utilisation"]], [{"baseline": v, "current": v, "max": v, "status": "ok"} for v in (5, 10)])
+            self.assertEqual(link["qdisc_drops_per_s"]["max"], 2)
+
+    def test_a_counter_that_starts_again(self):
+        self.assertEqual(levels.readings([[0, 100], [30, 400], [60, 90]], [0, 30, 60]), [(30, 10), (60, 3)])
+        self.assertEqual(levels.readings([[0, 100], [60, 400]], [0, 30, 60]), [(60, 5)], "a failed reading is skipped")
+
+    def test_silent_routers(self):
+        for share, silent in ((75, 1), (50, 1), (25, 2)):       # of 3 routers
+            for draw in range(levels.DRAWS):
+                bundle = self.all[f"silent-{share}", "left out", draw]
+                quiet = {r for r in self.net.routers if not any(p["src_if"].startswith(r) for k in bundle["links"] for p in k["probes"])}
+                self.assertEqual(len(quiet), silent, share)
+                self.assertTrue(all((k["qdisc_drops_per_s"]["status"] == "ok") == (k["measured_at"].split(":")[0] not in quiet) for k in bundle["links"]))
+
+
+class Scores(unittest.TestCase):
+    def test_ranges(self):
+        low, high = score.wilson(0.5, 100)
+        self.assertAlmostEqual(low, 0.404, 3)
+        self.assertAlmostEqual(high, 0.596, 3)
+        # For equally large networks the range over networks is the usual one of a mean.
+        top = dict(enumerate([8, 7, 6, 8, 7, 5, 8, 8, 6, 7, 7, 8]))
+        values = [v / 8 for v in top.values()]
+        mean = sum(values) / 12
+        half = 2.201 * math.sqrt(sum((v - mean) ** 2 for v in values) / 11 / 12)
+        low, high = score.over_networks(top, dict.fromkeys(range(12), 8))
+        self.assertAlmostEqual(low, mean - half)
+        self.assertAlmostEqual(high, mean + half)
+
+    def test_sign_test(self):
+        self.assertEqual(score.sign_test(0, 0), 1)
+        self.assertAlmostEqual(score.sign_test(0, 6), 2 / 64)
+
+    def test_outcomes(self):
+        link = {"kind": "link", "id": "L2"}
+        self.assertEqual([score.outcome(*x) for x in ((None, None, None), (None, "i", link), (link, None, None), (link, "i", None), (link, "i", link), (link, "i", {"kind": "link", "id": "L3"}))],
+                         ["quiet, as it should be", "false alarm", "not noticed", "no answer", "right", "wrong"])
 
 
 if __name__ == "__main__":

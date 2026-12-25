@@ -1,0 +1,196 @@
+"""What would the engine say with less data? Hides data from the stored evidence and asks the unchanged engine again.
+
+    python3 study/levels.py <out.json> <folder of one batch> [<folder> ...]
+
+A folder is named <network>-round-<number> and holds what the workflow kept of ten runs on that network. Nothing is measured again: every level is the evidence of
+the live run with some values taken out, so all levels see the same faults.
+
+    1           everything
+    2           no pings from the routers
+    3           no pings from the routers, and port counters only every 30 s
+    4           application and host data only: no pings and no port counters
+    ports       port counters every second and nothing else (side check)
+    ports-30    port counters every 30 s and nothing else (side check)
+    silent-75, silent-50, silent-25    only this share of the routers reports pings and counters; drawn 10 times for each run
+
+The service checks (the uptime check of the client and the DNS check) stay at every level, except in the side checks: they
+belong to the service, not to the routers. Each level comes in two forms: `delivered`, where the hidden pings are there but
+marked as missing, which is what PathLens would see, and `left out`, where the evidence has no such pings at all.
+
+The engine runs from the source of this checkout, in the .NET image that also builds the back-end (docker). First check: with
+nothing hidden, it must repeat every answer that PathLens gave live. If one differs, nothing is written.
+"""
+import copy
+import json
+import pathlib
+import random
+import re
+import subprocess
+import sys
+import tempfile
+
+from networks import ROOT, Network
+from record import unix
+
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "scripts/evaluation")]
+import biggest_change  # noqa: E402
+
+HIDDEN = {"baseline": None, "current": None, "max": None, "status": "no_data"}
+SHARES = (75, 50, 25)
+DRAWS = 10
+SLOW_S = 30
+FORMS = ("delivered", "left out")
+
+
+# ---------------------------------------------------------------- taking data out
+
+def without_pings(bundle, net, silent=None):
+    """Hides the pings that start at the silent routers, or all of them."""
+    gone = lambda port: silent is None or port.split(":")[0] in silent  # noqa: E731
+    for probe in (p for k in bundle["links"] for p in k["probes"] if gone(p["src_if"])):
+        probe.update(loss_pct=HIDDEN, latency_ms=HIDDEN)
+    # "Does this node answer?" is worked out from the pings of its neighbours. With no such ping left, nobody knows.
+    for node in bundle["nodes"]:
+        if all(gone(net.far(p["id"])) for p in net.of_node[node["node_id"]]):
+            node["reachability"] = {"status": "unknown", "reasons": ["no_probe_data"]}
+
+
+def without_counters(bundle, silent=None):
+    for link in bundle["links"]:
+        if silent is None or link["measured_at"].split(":")[0] in silent:
+            link["qdisc_drops_per_s"] = HIDDEN
+            for direction in link["utilisation"]:
+                direction["util_pct"] = HIDDEN
+
+
+def readings(samples, times):
+    """[(time, increase per second since the reading before)]: what a collector sees that reads the counter at these times."""
+    seen, i = [], 0
+    for t in times:
+        while i < len(samples) and samples[i][0] <= t:
+            i += 1
+        if i and t - samples[i - 1][0] <= 5:        # nothing for 5 s: this reading failed
+            seen.append(samples[i - 1])
+    # A counter that went back started again at 0.
+    return [(b[0], (b[1] - a[1] if b[1] >= a[1] else b[1]) / (b[0] - a[0])) for a, b in zip(seen, seen[1:]) if b[0] > a[0]]
+
+
+def signal(samples, times, windows, scale):
+    """The three numbers of the evidence, from the readings whose time and predecessor fit the window."""
+    rates = [(t, scale * r) for t, r in readings(samples, times)]
+    inside = {name: [r for t, r in rates if unix(w["start"]) <= t <= unix(w["end"])] for name, w in windows.items()}
+    before, now = inside["baseline"], inside["incident"]
+    if not before or not now:
+        return HIDDEN
+    return {"baseline": round(sum(before) / len(before), 3), "current": round(sum(now) / len(now), 3), "max": round(max(now), 3), "status": "ok"}
+
+
+def slower_counters(bundle, ports, every_s, first):
+    """Works the port values out again from readings every `every_s` seconds; `first` moves the clock of the collector."""
+    begin, end = unix(bundle["windows"]["baseline"]["start"]) - every_s, unix(bundle["windows"]["incident"]["end"])
+    times = [begin + first + every_s * i for i in range(int((end - begin - first) / every_s) + 1)]
+    for link in bundle["links"]:
+        counters, percent = ports[link["measured_at"]], 8 * 100 / (link["capacity_mbps"] * 1e6)
+        for direction, name in zip(link["utilisation"], ("tx", "rx")):
+            direction["util_pct"] = signal(counters[name], times, bundle["windows"], percent)
+        link["qdisc_drops_per_s"] = signal(counters["drops"], times, bundle["windows"], 1)
+
+
+def without_service(bundle):
+    """Only the ports are left: no calls, no service checks, no processors."""
+    nothing = {"count": 0, "error_count": 0, "p50": None, "p95": None, "max": None}
+    for name in ("client_ms", "server_ms", "outside_db_ms"):
+        bundle["db_calls"][name] = {"baseline": nothing, "current": nothing}
+    for check, names in (("http_uptime", ("success_pct", "duration_ms")), ("dns", ("success_pct", "lookup_ms"))):
+        bundle["service_probes"][check].update(dict.fromkeys(names, HIDDEN))
+    for node in bundle["nodes"]:
+        node.update(cpu_pct=HIDDEN, container_up=HIDDEN)
+
+
+def left_out(bundle):
+    for link in bundle["links"]:
+        link["probes"] = [p for p in link["probes"] if p["latency_ms"]["status"] == "ok" or p["loss_pct"]["status"] == "ok"]
+
+
+def variants(bundle, net, ports, seed):
+    """{(level, form, draw): evidence} for one incident."""
+    out = {("1", "delivered", 0): bundle}
+    first = random.Random(f"clock {seed}").uniform(0, SLOW_S)
+
+    def add(level, draw, *steps):
+        changed = copy.deepcopy(bundle)
+        for step in steps:
+            step(changed)
+        out[level, FORMS[0], draw] = changed
+        out[level, FORMS[1], draw] = copy.deepcopy(changed)
+        left_out(out[level, FORMS[1], draw])
+
+    def no_pings(b):
+        without_pings(b, net)
+
+    def every_30_s(b):
+        slower_counters(b, ports, SLOW_S, first)
+
+    add("2", 0, no_pings)
+    add("3", 0, no_pings, every_30_s)
+    add("4", 0, no_pings, without_counters)
+    add("ports", 0, no_pings, without_service)
+    add("ports-30", 0, no_pings, every_30_s, without_service)
+    for share in SHARES:
+        for draw in range(DRAWS):
+            silent = set(random.Random(f"silent {seed} {share} {draw}").sample(net.routers, len(net.routers) - round(len(net.routers) * share / 100)))
+            add(f"silent-{share}", draw, lambda b, s=silent: without_pings(b, net, s), lambda b, s=silent: without_counters(b, s))
+    return out
+
+
+# ---------------------------------------------------------------- asking the engine
+
+def ask_engine(lines_file, answers_file):
+    image = re.search(r"^FROM (\S*dotnet/sdk\S*)", (ROOT / "backend/Dockerfile").read_text(encoding="utf-8"), re.M)[1]
+    folder = lines_file.parent
+    # The sources are copied, so the checkout gets no build output.
+    subprocess.run(["docker", "run", "--rm", "--network", "none", "-v", f"{ROOT}:/repo:ro", "-v", f"{folder}:/work", image, "sh", "-ec",
+                    "mkdir /src && cd /repo && cp -r backend /src/ && mkdir /src/study && cp -r study/replay /src/study/ && cd /src/study/replay && "
+                    f"dotnet run -c Release -- /src/backend/config/rules.json /work/{lines_file.name} /work/{answers_file.name}"], check=True)
+
+
+def main(argv):
+    if len(argv) < 3:
+        sys.exit(__doc__)
+    rows, live = [], {}
+    with tempfile.TemporaryDirectory(dir=ROOT / "study") as work:
+        lines_file, answers_file = pathlib.Path(work) / "bundles.jsonl", pathlib.Path(work) / "answers.jsonl"
+        with open(lines_file, "w", encoding="utf-8") as lines:
+            for folder in map(pathlib.Path, argv[2:]):
+                net = Network.load(folder.name.rsplit("-round-", 1)[0])
+                ports = json.loads((folder / "ports.json").read_text(encoding="utf-8"))
+                for path in sorted(folder.glob("*.bundle.json")):
+                    name = path.name.removesuffix(".bundle.json")
+                    bundle = json.loads(path.read_text(encoding="utf-8"))
+                    live[folder.name, name] = json.loads((folder / f"{name}.rules.json").read_text(encoding="utf-8"))["result"]["suspects"]
+                    for (level, form, draw), changed in variants(bundle, net, ports[name], f"{folder.name} {name}").items():
+                        lines.write(json.dumps(changed) + "\n")
+                        rows.append({"batch": folder.name, "incident": name, "level": level, "form": form, "draw": draw,
+                                     "simple": first_of(biggest_change.analyze(changed)["suspects"])})
+        ask_engine(lines_file, answers_file)
+        with open(answers_file, encoding="utf-8") as answers:
+            said = [json.loads(line) for line in answers]
+    if len(said) != len(rows):
+        sys.exit("The engine did not answer every line")
+    other = []
+    for row, suspects in zip(rows, said):
+        row["rules"] = first_of(suspects)
+        if row["level"] == "1" and suspects != [{k: s[k] for k in ("kind", "id", "confidence")} for s in live[row["batch"], row["incident"]]]:
+            other.append((row["batch"], row["incident"]))
+    if other:
+        sys.exit(f"With nothing hidden, the engine says something else than it did live: {other}")
+    print(f"PASS  with nothing hidden, the engine repeats all {len(live)} live answers; {len(rows)} variants answered")
+    pathlib.Path(argv[1]).write_text("[\n" + ",\n".join(json.dumps(r) for r in rows) + "\n]\n", encoding="utf-8")
+
+
+def first_of(suspects):
+    return {k: suspects[0][k] for k in ("kind", "id", "confidence")} if suspects else None
+
+
+if __name__ == "__main__":
+    main(sys.argv)
