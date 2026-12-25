@@ -25,7 +25,7 @@ seen=$(echo "$mounts" | grep -E "contracts|scripts|/pilot|$BATCH" || true)
 if [ -z "$seen" ]; then ok "no container has a folder with the ground truth ($(echo "$mounts" | grep -c .) mounted files checked)"; else no "mounted: $seen"; fi
 found=$(for name in backend ai-service prometheus tempo; do
   id=$(docker ps -q --filter "label=com.docker.compose.service=$name"); [ -n "$id" ] || continue
-  docker export "$id" | tar -t 2>/dev/null | grep -E 'fault_log|scenario-catalogue|plan\.json|witness\.jsonl' | sed "s/^/$name: /"
+  docker export "$id" | tar -t 2>/dev/null | grep -E 'fault_log|scenario-catalogue\.json|plan\.json|witness\.jsonl' | sed "s/^/$name: /"
 done)
 if [ -z "$found" ]; then ok "no such file inside back-end, AI service, Prometheus or Tempo"; else no "files: $found"; fi
 

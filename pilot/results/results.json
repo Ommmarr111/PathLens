@@ -1,0 +1,2005 @@
+{
+ "runs": [
+  {
+   "run_id": "run-0001",
+   "scenario_id": "full-l26",
+   "repeat": 1,
+   "fault_no": 3,
+   "fault_type": "link_congestion",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L26"
+   },
+   "incident_id": "inc-20261225T142905Z",
+   "extra_incidents": 0,
+   "detection_s": 6.541,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L26",
+     "network_blamed": false,
+     "duration_ms": 0.145
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L26",
+     "network_blamed": false,
+     "duration_ms": 15.409
+    }
+   },
+   "part": 1,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L26",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L26",
+     "confidence": 0.974
+    }
+   }
+  },
+  {
+   "run_id": "run-0002",
+   "scenario_id": "loss-l21",
+   "repeat": 1,
+   "fault_no": 1,
+   "fault_type": "link_loss",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "incident_id": "inc-20261225T143705Z",
+   "extra_incidents": 0,
+   "detection_s": 4.449,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.1
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.376
+    }
+   },
+   "part": 1,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 0.769
+    }
+   }
+  },
+  {
+   "run_id": "run-0003",
+   "scenario_id": "none-traffic-1",
+   "repeat": 1,
+   "fault_no": 9,
+   "fault_type": "none_double_traffic",
+   "negative_case": true,
+   "expected": null,
+   "incident_id": null,
+   "extra_incidents": 0,
+   "detection_s": null,
+   "has_bundle": false,
+   "analyzers": {},
+   "part": 1,
+   "group": "control: nothing broken",
+   "outcome": {
+    "rules": "quiet, as it should be",
+    "simple": "quiet, as it should be"
+   },
+   "said": {
+    "rules": null,
+    "simple": null
+   }
+  },
+  {
+   "run_id": "run-0004",
+   "scenario_id": "down-l32",
+   "repeat": 1,
+   "fault_no": 4,
+   "fault_type": "link_down",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L32"
+   },
+   "incident_id": "inc-20261225T145405Z",
+   "extra_incidents": 0,
+   "detection_s": 3.264,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L32",
+     "network_blamed": false,
+     "duration_ms": 0.09
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L32",
+     "network_blamed": false,
+     "duration_ms": 0.274
+    }
+   },
+   "part": 1,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L32",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L32",
+     "confidence": 1.0
+    }
+   }
+  },
+  {
+   "run_id": "run-0005",
+   "scenario_id": "delay-l26",
+   "repeat": 1,
+   "fault_no": 2,
+   "fault_type": "link_delay",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L26"
+   },
+   "incident_id": "inc-20261225T150205Z",
+   "extra_incidents": 0,
+   "detection_s": 3.05,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L26",
+     "network_blamed": false,
+     "duration_ms": 0.127
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L26",
+     "network_blamed": false,
+     "duration_ms": 0.239
+    }
+   },
+   "part": 1,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L26",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L26",
+     "confidence": 0.993
+    }
+   }
+  },
+  {
+   "run_id": "run-0006",
+   "scenario_id": "full-l33",
+   "repeat": 1,
+   "fault_no": 3,
+   "fault_type": "link_congestion",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L33"
+   },
+   "incident_id": "inc-20261225T151035Z",
+   "extra_incidents": 0,
+   "detection_s": 2.928,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.092
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.36
+    }
+   },
+   "part": 1,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 0.987
+    }
+   }
+  },
+  {
+   "run_id": "run-0007",
+   "scenario_id": "down-l21",
+   "repeat": 1,
+   "fault_no": 4,
+   "fault_type": "link_down",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "incident_id": "inc-20261225T151840Z",
+   "extra_incidents": 0,
+   "detection_s": 5.845,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.138
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.196
+    }
+   },
+   "part": 1,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 1.0
+    }
+   }
+  },
+  {
+   "run_id": "run-0008",
+   "scenario_id": "full-l32",
+   "repeat": 1,
+   "fault_no": 3,
+   "fault_type": "link_congestion",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L32"
+   },
+   "incident_id": "inc-20261225T152640Z",
+   "extra_incidents": 0,
+   "detection_s": 5.616,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L32",
+     "network_blamed": false,
+     "duration_ms": 0.095
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L32",
+     "network_blamed": false,
+     "duration_ms": 0.179
+    }
+   },
+   "part": 1,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L32",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L32",
+     "confidence": 0.987
+    }
+   }
+  },
+  {
+   "run_id": "run-0009",
+   "scenario_id": "loss-2-l33",
+   "repeat": 1,
+   "fault_no": 1,
+   "fault_type": "link_loss",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L33"
+   },
+   "incident_id": "inc-20261225T153505Z",
+   "extra_incidents": 0,
+   "detection_s": 28.503,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.094
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.223
+    }
+   },
+   "part": 1,
+   "group": "weak",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 0.637
+    }
+   }
+  },
+  {
+   "run_id": "run-0010",
+   "scenario_id": "dns-delay",
+   "repeat": 1,
+   "fault_no": 5,
+   "fault_type": "dns_failure",
+   "negative_case": false,
+   "expected": {
+    "kind": "node",
+    "id": "dns"
+   },
+   "incident_id": "inc-20261225T154310Z",
+   "extra_incidents": 0,
+   "detection_s": 3.402,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "node dns",
+     "network_blamed": false,
+     "duration_ms": 0.127
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "node dns",
+     "network_blamed": false,
+     "duration_ms": 2.885
+    }
+   },
+   "part": 1,
+   "group": "host",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "node",
+     "id": "dns",
+     "confidence": 0.667
+    },
+    "simple": {
+     "kind": "node",
+     "id": "dns",
+     "confidence": 0.499
+    }
+   }
+  },
+  {
+   "run_id": "run-0011",
+   "scenario_id": "delay-15-l33",
+   "repeat": 1,
+   "fault_no": 2,
+   "fault_type": "link_delay",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L33"
+   },
+   "incident_id": "inc-20261225T155140Z",
+   "extra_incidents": 0,
+   "detection_s": 3.309,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.126
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": false,
+     "top1": false,
+     "top3": false,
+     "refused": true,
+     "first": null,
+     "network_blamed": false,
+     "duration_ms": 0.533
+    }
+   },
+   "part": 1,
+   "group": "weak",
+   "outcome": {
+    "rules": "no answer",
+    "simple": "right"
+   },
+   "said": {
+    "rules": null,
+    "simple": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 0.855
+    }
+   }
+  },
+  {
+   "run_id": "run-0012",
+   "scenario_id": "full-l34",
+   "repeat": 1,
+   "fault_no": 3,
+   "fault_type": "link_congestion",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L34"
+   },
+   "incident_id": "inc-20261225T160010Z",
+   "extra_incidents": 0,
+   "detection_s": 3.217,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L34",
+     "network_blamed": false,
+     "duration_ms": 0.093
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L34",
+     "network_blamed": false,
+     "duration_ms": 0.3
+    }
+   },
+   "part": 1,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L34",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L34",
+     "confidence": 1.0
+    }
+   }
+  },
+  {
+   "run_id": "run-0013",
+   "scenario_id": "down-l33",
+   "repeat": 1,
+   "fault_no": 4,
+   "fault_type": "link_down",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L33"
+   },
+   "incident_id": "inc-20261225T160810Z",
+   "extra_incidents": 0,
+   "detection_s": 1.134,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.092
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.203
+    }
+   },
+   "part": 1,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 1.0
+    }
+   }
+  },
+  {
+   "run_id": "run-0014",
+   "scenario_id": "burst-l21",
+   "repeat": 1,
+   "fault_no": 8,
+   "fault_type": "microburst",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "incident_id": null,
+   "extra_incidents": 0,
+   "detection_s": null,
+   "has_bundle": false,
+   "analyzers": {},
+   "part": 1,
+   "group": "weak",
+   "outcome": {
+    "rules": "not noticed",
+    "simple": "not noticed"
+   },
+   "said": {
+    "rules": null,
+    "simple": null
+   }
+  },
+  {
+   "run_id": "run-0001",
+   "scenario_id": "db-overload",
+   "repeat": 1,
+   "fault_no": 6,
+   "fault_type": "db_overload",
+   "negative_case": true,
+   "expected": {
+    "kind": "node",
+    "id": "database"
+   },
+   "incident_id": "inc-20261225T142915Z",
+   "extra_incidents": 0,
+   "detection_s": 4.219,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "node database",
+     "network_blamed": false,
+     "duration_ms": 0.314
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "node database",
+     "network_blamed": false,
+     "duration_ms": 29.625
+    }
+   },
+   "part": 2,
+   "group": "host",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "node",
+     "id": "database",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "node",
+     "id": "database",
+     "confidence": 0.923
+    }
+   }
+  },
+  {
+   "run_id": "run-0002",
+   "scenario_id": "delay-l33",
+   "repeat": 1,
+   "fault_no": 2,
+   "fault_type": "link_delay",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L33"
+   },
+   "incident_id": "inc-20261225T143745Z",
+   "extra_incidents": 0,
+   "detection_s": 3.39,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.095
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.651
+    }
+   },
+   "part": 2,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 0.992
+    }
+   }
+  },
+  {
+   "run_id": "run-0003",
+   "scenario_id": "none-traffic-2",
+   "repeat": 1,
+   "fault_no": 9,
+   "fault_type": "none_double_traffic",
+   "negative_case": true,
+   "expected": null,
+   "incident_id": null,
+   "extra_incidents": 0,
+   "detection_s": null,
+   "has_bundle": false,
+   "analyzers": {},
+   "part": 2,
+   "group": "control: nothing broken",
+   "outcome": {
+    "rules": "quiet, as it should be",
+    "simple": "quiet, as it should be"
+   },
+   "said": {
+    "rules": null,
+    "simple": null
+   }
+  },
+  {
+   "run_id": "run-0004",
+   "scenario_id": "down-l22",
+   "repeat": 1,
+   "fault_no": 4,
+   "fault_type": "link_down",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L22"
+   },
+   "incident_id": "inc-20261225T145445Z",
+   "extra_incidents": 0,
+   "detection_s": 2.174,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": false,
+     "top1": false,
+     "top3": false,
+     "refused": true,
+     "first": null,
+     "network_blamed": false,
+     "duration_ms": 0.077
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": false,
+     "top1": false,
+     "top3": false,
+     "refused": true,
+     "first": null,
+     "network_blamed": false,
+     "duration_ms": 0.738
+    }
+   },
+   "part": 2,
+   "group": "link that only DNS uses",
+   "outcome": {
+    "rules": "no answer",
+    "simple": "no answer"
+   },
+   "said": {
+    "rules": null,
+    "simple": null
+   }
+  },
+  {
+   "run_id": "run-0005",
+   "scenario_id": "loss-l26",
+   "repeat": 1,
+   "fault_no": 1,
+   "fault_type": "link_loss",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L26"
+   },
+   "incident_id": "inc-20261225T150300Z",
+   "extra_incidents": 0,
+   "detection_s": 16.843,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L26",
+     "network_blamed": false,
+     "duration_ms": 0.091
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L26",
+     "network_blamed": false,
+     "duration_ms": 0.359
+    }
+   },
+   "part": 2,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L26",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L26",
+     "confidence": 0.86
+    }
+   }
+  },
+  {
+   "run_id": "run-0006",
+   "scenario_id": "delay-l32",
+   "repeat": 1,
+   "fault_no": 2,
+   "fault_type": "link_delay",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L32"
+   },
+   "incident_id": "inc-20261225T151115Z",
+   "extra_incidents": 0,
+   "detection_s": 1.686,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L32",
+     "network_blamed": false,
+     "duration_ms": 0.099
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L32",
+     "network_blamed": false,
+     "duration_ms": 0.372
+    }
+   },
+   "part": 2,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L32",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L32",
+     "confidence": 0.988
+    }
+   }
+  },
+  {
+   "run_id": "run-0007",
+   "scenario_id": "loss-2-l21",
+   "repeat": 1,
+   "fault_no": 1,
+   "fault_type": "link_loss",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "incident_id": "inc-20261225T152000Z",
+   "extra_incidents": 0,
+   "detection_s": 16.532,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.091
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.218
+    }
+   },
+   "part": 2,
+   "group": "weak",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 0.705
+    }
+   }
+  },
+  {
+   "run_id": "run-0008",
+   "scenario_id": "loss-l34",
+   "repeat": 1,
+   "fault_no": 1,
+   "fault_type": "link_loss",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L34"
+   },
+   "incident_id": "inc-20261225T152830Z",
+   "extra_incidents": 0,
+   "detection_s": 16.361,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L34",
+     "network_blamed": false,
+     "duration_ms": 0.099
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L34",
+     "network_blamed": false,
+     "duration_ms": 0.294
+    }
+   },
+   "part": 2,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L34",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L34",
+     "confidence": 0.679
+    }
+   }
+  },
+  {
+   "run_id": "run-0009",
+   "scenario_id": "cpu-checkout",
+   "repeat": 1,
+   "fault_no": 7,
+   "fault_type": "cpu_saturation",
+   "negative_case": true,
+   "expected": {
+    "kind": "node",
+    "id": "checkout"
+   },
+   "incident_id": "inc-20261225T153645Z",
+   "extra_incidents": 0,
+   "detection_s": 1.226,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "node checkout",
+     "network_blamed": false,
+     "duration_ms": 0.155
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "node checkout",
+     "network_blamed": false,
+     "duration_ms": 1.705
+    }
+   },
+   "part": 2,
+   "group": "host",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "node",
+     "id": "checkout",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "node",
+     "id": "checkout",
+     "confidence": 0.932
+    }
+   }
+  },
+  {
+   "run_id": "run-0010",
+   "scenario_id": "full-l25",
+   "repeat": 1,
+   "fault_no": 3,
+   "fault_type": "link_congestion",
+   "negative_case": false,
+   "expected": null,
+   "incident_id": null,
+   "extra_incidents": 0,
+   "detection_s": null,
+   "has_bundle": false,
+   "analyzers": {},
+   "part": 2,
+   "group": "control: spare link",
+   "outcome": {
+    "rules": "quiet, as it should be",
+    "simple": "quiet, as it should be"
+   },
+   "said": {
+    "rules": null,
+    "simple": null
+   }
+  },
+  {
+   "run_id": "run-0011",
+   "scenario_id": "delay-l21",
+   "repeat": 1,
+   "fault_no": 2,
+   "fault_type": "link_delay",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "incident_id": "inc-20261225T155320Z",
+   "extra_incidents": 0,
+   "detection_s": 3.042,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.079
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.173
+    }
+   },
+   "part": 2,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 0.987
+    }
+   }
+  },
+  {
+   "run_id": "run-0012",
+   "scenario_id": "down-l34",
+   "repeat": 1,
+   "fault_no": 4,
+   "fault_type": "link_down",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L34"
+   },
+   "incident_id": "inc-20261225T160150Z",
+   "extra_incidents": 0,
+   "detection_s": 2.872,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": false,
+     "top1": false,
+     "top3": true,
+     "refused": false,
+     "first": "node database",
+     "network_blamed": false,
+     "duration_ms": 0.093
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L34",
+     "network_blamed": false,
+     "duration_ms": 3.031
+    }
+   },
+   "part": 2,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "wrong"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L34",
+     "confidence": 0.857
+    },
+    "simple": {
+     "kind": "node",
+     "id": "database",
+     "confidence": 0.566
+    }
+   }
+  },
+  {
+   "run_id": "run-0013",
+   "scenario_id": "down-l29",
+   "repeat": 1,
+   "fault_no": 4,
+   "fault_type": "link_down",
+   "negative_case": false,
+   "expected": null,
+   "incident_id": null,
+   "extra_incidents": 0,
+   "detection_s": null,
+   "has_bundle": false,
+   "analyzers": {},
+   "part": 2,
+   "group": "control: spare link",
+   "outcome": {
+    "rules": "quiet, as it should be",
+    "simple": "quiet, as it should be"
+   },
+   "said": {
+    "rules": null,
+    "simple": null
+   }
+  },
+  {
+   "run_id": "run-0001",
+   "scenario_id": "none-collectors",
+   "repeat": 1,
+   "fault_no": 10,
+   "fault_type": "none_collector_restart",
+   "negative_case": true,
+   "expected": null,
+   "incident_id": null,
+   "extra_incidents": 0,
+   "detection_s": null,
+   "has_bundle": false,
+   "analyzers": {},
+   "part": 3,
+   "group": "control: nothing broken",
+   "outcome": {
+    "rules": "quiet, as it should be",
+    "simple": "quiet, as it should be"
+   },
+   "said": {
+    "rules": null,
+    "simple": null
+   }
+  },
+  {
+   "run_id": "run-0002",
+   "scenario_id": "delay-l22",
+   "repeat": 1,
+   "fault_no": 2,
+   "fault_type": "link_delay",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L22"
+   },
+   "incident_id": "inc-20261225T143705Z",
+   "extra_incidents": 0,
+   "detection_s": 0.169,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": false,
+     "top1": false,
+     "top3": false,
+     "refused": false,
+     "first": "node database",
+     "network_blamed": false,
+     "duration_ms": 0.098
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": false,
+     "top1": false,
+     "top3": false,
+     "refused": true,
+     "first": null,
+     "network_blamed": false,
+     "duration_ms": 24.305
+    }
+   },
+   "part": 3,
+   "group": "link that only DNS uses",
+   "outcome": {
+    "rules": "no answer",
+    "simple": "wrong"
+   },
+   "said": {
+    "rules": null,
+    "simple": {
+     "kind": "node",
+     "id": "database",
+     "confidence": 1.0
+    }
+   }
+  },
+  {
+   "run_id": "run-0003",
+   "scenario_id": "down-l26",
+   "repeat": 1,
+   "fault_no": 4,
+   "fault_type": "link_down",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L26"
+   },
+   "incident_id": "inc-20261225T144540Z",
+   "extra_incidents": 0,
+   "detection_s": 5.032,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L26",
+     "network_blamed": false,
+     "duration_ms": 0.087
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L26",
+     "network_blamed": false,
+     "duration_ms": 12.204
+    }
+   },
+   "part": 3,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L26",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L26",
+     "confidence": 1.0
+    }
+   }
+  },
+  {
+   "run_id": "run-0004",
+   "scenario_id": "delay-l31",
+   "repeat": 1,
+   "fault_no": 2,
+   "fault_type": "link_delay",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L31"
+   },
+   "incident_id": "inc-20261225T145340Z",
+   "extra_incidents": 0,
+   "detection_s": 4.728,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L31",
+     "network_blamed": false,
+     "duration_ms": 0.087
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L31",
+     "network_blamed": false,
+     "duration_ms": 0.889
+    }
+   },
+   "part": 3,
+   "group": "link to a host",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L31",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L31",
+     "confidence": 0.992
+    }
+   }
+  },
+  {
+   "run_id": "run-0005",
+   "scenario_id": "delay-15-l21",
+   "repeat": 1,
+   "fault_no": 2,
+   "fault_type": "link_delay",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "incident_id": "inc-20261225T150220Z",
+   "extra_incidents": 0,
+   "detection_s": 14.579,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.12
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": false,
+     "top1": false,
+     "top3": false,
+     "refused": true,
+     "first": null,
+     "network_blamed": false,
+     "duration_ms": 0.626
+    }
+   },
+   "part": 3,
+   "group": "weak",
+   "outcome": {
+    "rules": "no answer",
+    "simple": "right"
+   },
+   "said": {
+    "rules": null,
+    "simple": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 1.0
+    }
+   }
+  },
+  {
+   "run_id": "run-0006",
+   "scenario_id": "delay-l30",
+   "repeat": 1,
+   "fault_no": 2,
+   "fault_type": "link_delay",
+   "negative_case": false,
+   "expected": null,
+   "incident_id": null,
+   "extra_incidents": 0,
+   "detection_s": null,
+   "has_bundle": false,
+   "analyzers": {},
+   "part": 3,
+   "group": "control: spare link",
+   "outcome": {
+    "rules": "quiet, as it should be",
+    "simple": "quiet, as it should be"
+   },
+   "said": {
+    "rules": null,
+    "simple": null
+   }
+  },
+  {
+   "run_id": "run-0007",
+   "scenario_id": "full-l21",
+   "repeat": 1,
+   "fault_no": 3,
+   "fault_type": "link_congestion",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "incident_id": "inc-20261225T151915Z",
+   "extra_incidents": 0,
+   "detection_s": 9.284,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.134
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L21",
+     "network_blamed": false,
+     "duration_ms": 0.537
+    }
+   },
+   "part": 3,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L21",
+     "confidence": 0.975
+    }
+   }
+  },
+  {
+   "run_id": "run-0008",
+   "scenario_id": "delay-l34",
+   "repeat": 1,
+   "fault_no": 2,
+   "fault_type": "link_delay",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L34"
+   },
+   "incident_id": "inc-20261225T152710Z",
+   "extra_incidents": 0,
+   "detection_s": 2.173,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L34",
+     "network_blamed": false,
+     "duration_ms": 0.089
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L34",
+     "network_blamed": false,
+     "duration_ms": 0.216
+    }
+   },
+   "part": 3,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L34",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L34",
+     "confidence": 0.992
+    }
+   }
+  },
+  {
+   "run_id": "run-0009",
+   "scenario_id": "dns-stop",
+   "repeat": 1,
+   "fault_no": 5,
+   "fault_type": "dns_failure",
+   "negative_case": false,
+   "expected": {
+    "kind": "node",
+    "id": "dns"
+   },
+   "incident_id": "inc-20261225T153540Z",
+   "extra_incidents": 0,
+   "detection_s": 2.056,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "node dns",
+     "network_blamed": false,
+     "duration_ms": 0.096
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "node dns",
+     "network_blamed": false,
+     "duration_ms": 0.98
+    }
+   },
+   "part": 3,
+   "group": "host",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "node",
+     "id": "dns",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "node",
+     "id": "dns",
+     "confidence": 1.0
+    }
+   }
+  },
+  {
+   "run_id": "run-0010",
+   "scenario_id": "loss-l33",
+   "repeat": 1,
+   "fault_no": 1,
+   "fault_type": "link_loss",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L33"
+   },
+   "incident_id": "inc-20261225T154415Z",
+   "extra_incidents": 0,
+   "detection_s": 6.876,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.153
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L33",
+     "network_blamed": false,
+     "duration_ms": 0.197
+    }
+   },
+   "part": 3,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L33",
+     "confidence": 0.642
+    }
+   }
+  },
+  {
+   "run_id": "run-0011",
+   "scenario_id": "loss-l28",
+   "repeat": 1,
+   "fault_no": 1,
+   "fault_type": "link_loss",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L28"
+   },
+   "incident_id": "inc-20261225T155305Z",
+   "extra_incidents": 0,
+   "detection_s": 26.746,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L28",
+     "network_blamed": false,
+     "duration_ms": 0.086
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L28",
+     "network_blamed": false,
+     "duration_ms": 0.249
+    }
+   },
+   "part": 3,
+   "group": "link to a host",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L28",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L28",
+     "confidence": 0.815
+    }
+   }
+  },
+  {
+   "run_id": "run-0012",
+   "scenario_id": "down-l23",
+   "repeat": 1,
+   "fault_no": 4,
+   "fault_type": "link_down",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L23"
+   },
+   "incident_id": "inc-20261225T160110Z",
+   "extra_incidents": 0,
+   "detection_s": 1.566,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L23",
+     "network_blamed": false,
+     "duration_ms": 0.115
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L23",
+     "network_blamed": false,
+     "duration_ms": 0.15
+    }
+   },
+   "part": 3,
+   "group": "link to a host",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L23",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L23",
+     "confidence": 1.0
+    }
+   }
+  },
+  {
+   "run_id": "run-0013",
+   "scenario_id": "loss-l32",
+   "repeat": 1,
+   "fault_no": 1,
+   "fault_type": "link_loss",
+   "negative_case": false,
+   "expected": {
+    "kind": "link",
+    "id": "L32"
+   },
+   "incident_id": "inc-20261225T160925Z",
+   "extra_incidents": 0,
+   "detection_s": 16.284,
+   "has_bundle": true,
+   "analyzers": {
+    "simple": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L32",
+     "network_blamed": false,
+     "duration_ms": 0.08
+    },
+    "rules": {
+     "valid": true,
+     "layer_correct": true,
+     "top1": true,
+     "top3": true,
+     "refused": false,
+     "first": "link L32",
+     "network_blamed": false,
+     "duration_ms": 0.257
+    }
+   },
+   "part": 3,
+   "group": "link on a call",
+   "outcome": {
+    "rules": "right",
+    "simple": "right"
+   },
+   "said": {
+    "rules": {
+     "kind": "link",
+     "id": "L32",
+     "confidence": 1
+    },
+    "simple": {
+     "kind": "link",
+     "id": "L32",
+     "confidence": 0.397
+    }
+   }
+  }
+ ],
+ "alarms_between_runs": [],
+ "quiet_hours": 4.32
+}

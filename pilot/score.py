@@ -90,6 +90,7 @@ def report(lines, outside, quiet_h):
     for title, top, bottom in (
             ("Main score: right, of all faults", ("right",), None),
             ("Coverage: one part named, of the noticed faults", ("right", "wrong"), noticed),
+            ("Abstention: no answer, of the noticed faults", ("no answer",), noticed),
             ("Right, when one part is named", ("right",), "named")):
         cells = []
         for kind in KINDS:
@@ -97,6 +98,7 @@ def report(lines, outside, quiet_h):
             cells.append(wilson(count(faults, kind, *top), whole))
         rows.append([title, *cells])
     sure = [str(sum(f["outcome"][k] == "wrong" and f["said"][k]["confidence"] >= 0.8 for f in faults)) for k in KINDS]
+    rows.append(["Second score: right minus wrong", *(str(count(faults, k, "right") - count(faults, k, "wrong")) for k in KINDS)])
     rows += [["Wrong with a confidence of 0.8 or more", *sure],
              ["False alarms in the control runs", wilson(len(controls) - count(controls, "rules", "quiet, as it should be"), len(controls)), "same incidents"],
              ["False alarms between the runs", f"{len(outside)} in {quiet_h:.1f} quiet hours", "same incidents"],
