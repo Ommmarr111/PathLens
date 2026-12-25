@@ -29,7 +29,7 @@ One setting of PathLens differs from its default, `Evidence:ExtraHosts` ([`compo
 
 [`lab.py`](lab.py) turns the lab of v6 into such a network. For v6 itself it gives back exactly the files of `main`, and for the pilot network exactly those of the pilot; a test checks the first.
 
-The test networks come from one number, and **the number does not exist before the freeze**: it is the id that GitHub gives to the first check run on the frozen tag. Nobody can choose it.
+The test networks come from one number, and **the number does not exist before the freeze**: it is the id that GitHub gives to the first check run of the frozen version. Nobody can choose it.
 
 ## The ten runs of a network
 
@@ -122,11 +122,16 @@ What the rehearsal and the dry run changed in the tools, never in PathLens: the 
 ## The freeze
 
 1. The tuning networks run, and a dry run of 12 made-up networks tries every shape. Until then the tools may change. The rules, their limits and the simple comparison may not.
-2. The tag `study-v1` holds the tools, this page and [`versions.json`](versions.json), the exact digest of every image.
-3. The first check run on the tag gives the number. The 12 networks and their fault lists are drawn from it and committed.
+2. One commit holds the tools, this page and [`versions.json`](versions.json), the exact digest of every image. That is the frozen version.
+3. The first check run of that commit gives the number. The 12 networks and their fault lists are drawn from it and committed, together with `networks/drawn.json`, which names the frozen commit and the number.
 4. The 12 networks run, side by side, each on its own GitHub machine.
 
-After step 2 nothing changes. If a bug forces a change, new test networks are drawn, and the first results are still reported.
+After step 2 nothing changes. Anyone can check that: this command must print nothing.
+
+```
+git diff --stat <frozen commit> <commit of the runs> -- . ':!study/networks/test-*' ':!study/networks/drawn.json' ':!study/results'
+```
+If a bug forces a change, new test networks are drawn, and the first results are still reported.
 
 ## Versions and settings
 
@@ -145,8 +150,8 @@ After step 2 nothing changes. If a bug forces a change, new test networks are dr
 # The same 12 networks and fault lists from the same number
 python3 study/networks.py test <number>
 
-# On GitHub: workflow "Evaluation batch (NW-16)", on the tag, with the names of the networks. About 2 hours.
-gh workflow run evaluation-batch.yml --ref <tag> -f networks="test-tree-1 test-ring-1" -f rounds=1
+# On GitHub: workflow "Evaluation batch (NW-16)", on this branch, with the names of the networks. About 2 hours.
+gh workflow run evaluation-batch.yml --ref generalization-study -f networks="test-tree-1 test-ring-1" -f rounds=1
 
 # The results of a run into the repository
 python3 study/fetch.py <run id> study/results/<name>

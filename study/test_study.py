@@ -1,13 +1,18 @@
 """Checks of the study tools that need no lab:  python3 -m unittest discover -s study"""
+import contextlib
 import copy
+import io
 import itertools
 import json
 import math
+import pathlib
 import random
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -78,7 +83,7 @@ class DrawnNetworks(unittest.TestCase):
 
 class FaultLists(unittest.TestCase):
     def plans(self):
-        for folder in sorted(FOLDER.iterdir()):
+        for folder in sorted(f for f in FOLDER.iterdir() if f.is_dir()):
             yield Network.load(folder.name), json.loads((folder / "plan.json").read_text(encoding="utf-8"))
 
     def test_ten_runs_on_six_different_links_of_the_service(self):
@@ -92,6 +97,15 @@ class FaultLists(unittest.TestCase):
                     self.assertEqual(net.ports[target]["link"], cause["id"])
                 self.assertEqual(run["scenario"]["duration_s"], faults.DURATION_S)
             self.assertEqual((plan["evidence_links"], plan["extra_hosts"]), (net.evidence_links(), net.extra_hosts()))
+
+    def test_the_number_gives_the_test_networks_again(self):
+        if not (FOLDER / "drawn.json").exists():
+            self.skipTest("no test networks yet")
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(networks, "FOLDER", pathlib.Path(folder)), contextlib.redirect_stdout(io.StringIO()):
+            networks.main(["", "test", json.loads((FOLDER / "drawn.json").read_text(encoding="utf-8"))["number"]])
+            again = {f.relative_to(folder): f.read_bytes() for f in pathlib.Path(folder).glob("test-*/*")}
+        self.assertEqual(again, {f.relative_to(FOLDER): f.read_bytes() for f in FOLDER.glob("test-*/*")})
+        self.assertEqual(len(again), 24)
 
     def test_every_host_fault_comes_in_half_of_the_networks(self):
         for pair in zip(*faults.deal(12, random.Random(5))):

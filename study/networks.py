@@ -4,13 +4,15 @@
     python3 study/networks.py test <number>     the 12 test networks and their fault lists
 
 Every network is study/networks/<name>/topology.yaml, in the format of lab/topology.yaml, and plan.json with its ten runs
-(faults.py). The same number always gives the same networks. The test number does not exist before the freeze: it is the
+(faults.py). drawn.json holds the number of the test networks and the frozen commit that drew them. The same number always gives the same networks. The test number does not exist before the freeze: it is the
 number that GitHub gives to the first check run of the frozen version (study/README.md).
 """
 import collections
 import itertools
+import json
 import pathlib
 import random
+import subprocess
 import sys
 
 import yaml
@@ -234,6 +236,9 @@ def main(argv):
         print(f"{name}: {len(network.routers)} routers, {len(network.links)} links, {len(network.service_links())} of them in use, "
               f"{len(network.dns_only_links())} only for DNS, {len(network.evidence_links())} in the evidence with ExtraHosts={','.join(network.extra_hosts())}\n"
               + "\n".join(f"  {r['group']:12} {r['scenario']['scenario_id']}" for r in plan))
+    if argv[1] == "test":
+        frozen = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        (FOLDER / "drawn.json").write_text(json.dumps({"number": number, "frozen_commit": frozen}, indent=1) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
