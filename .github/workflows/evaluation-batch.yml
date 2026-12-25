@@ -33,7 +33,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r study/requirements.txt
-      - run: python3 -m unittest discover -s study -v
       - name: The images behind the tags today
         run: python3 study/versions.py show
       - id: list

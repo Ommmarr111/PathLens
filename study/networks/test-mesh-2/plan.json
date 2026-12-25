@@ -1,0 +1,71 @@
+{
+ "network": "test-mesh-2",
+ "ways": {
+  "client to checkout": [
+   "L25",
+   "L21",
+   "L23"
+  ],
+  "checkout to database": [
+   "L23",
+   "L21",
+   "L26",
+   "L28"
+  ],
+  "checkout to dns": [
+   "L23",
+   "L21",
+   "L26",
+   "L29",
+   "L31"
+  ]
+ },
+ "dns_only_links": [
+  "L29",
+  "L31"
+ ],
+ "extra_hosts": [
+  "dns",
+  "D"
+ ],
+ "evidence_links": [
+  "L21",
+  "L23",
+  "L25",
+  "L26",
+  "L27",
+  "L28",
+  "L29",
+  "L31",
+  "L33"
+ ],
+ "runs": [
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "scenario": {
+    "scenario_id": "down-l21",
+    "fault_type": "link_down",
+    "variant": "ip_link",
+    "target": "F:eth0",
+    "parameters": {},
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "control",
+   "expected": null,
+   "scenario": {
+    "scenario_id": "none-collectors",
+    "fault_type": "none_collector_restart",
+    "variant": "restart",
+    "target": "E",
+    "parameters": {},
+    "duration_s": 180
+   }
+  }
+ ]
+}

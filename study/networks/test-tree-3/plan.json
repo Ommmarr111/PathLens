@@ -1,0 +1,71 @@
+{
+ "network": "test-tree-3",
+ "ways": {
+  "client to checkout": [
+   "L26",
+   "L24",
+   "L28",
+   "L30"
+  ],
+  "checkout to database": [
+   "L30",
+   "L27",
+   "L23"
+  ],
+  "checkout to dns": [
+   "L30",
+   "L28",
+   "L21",
+   "L25"
+  ]
+ },
+ "dns_only_links": [
+  "L21",
+  "L25"
+ ],
+ "extra_hosts": [
+  "dns",
+  "G"
+ ],
+ "evidence_links": [
+  "L21",
+  "L23",
+  "L24",
+  "L25",
+  "L26",
+  "L27",
+  "L28",
+  "L30"
+ ],
+ "runs": [
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L25"
+   },
+   "scenario": {
+    "scenario_id": "loss-weak-l25",
+    "fault_type": "link_loss",
+    "variant": "netem",
+    "target": "G:eth1",
+    "parameters": {
+     "loss_pct": 2
+    },
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "control",
+   "expected": null,
+   "scenario": {
+    "scenario_id": "none-collectors",
+    "fault_type": "none_collector_restart",
+    "variant": "restart",
+    "target": "G",
+    "parameters": {},
+    "duration_s": 180
+   }
+  }
+ ]
+}

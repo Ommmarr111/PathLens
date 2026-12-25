@@ -1,0 +1,96 @@
+# test-campus-3: a campus of 7 routers, drawn by study/networks.py from the number 0. The rules are those of lab/topology.yaml.
+
+version: 1
+
+nodes:
+  - id: A
+    type: router
+    aliases: [A, a, 10.40.26.1, 10.40.28.2]
+    interfaces:
+      - {id: "A:eth0", ip: 10.40.26.1, link: L26}
+      - {id: "A:eth1", ip: 10.40.28.2, link: L28}
+
+  - id: B
+    type: router
+    aliases: [B, b, 10.40.21.1, 10.40.27.2]
+    interfaces:
+      - {id: "B:eth0", ip: 10.40.21.1, link: L21}
+      - {id: "B:eth1", ip: 10.40.27.2, link: L27}
+
+  - id: C
+    type: router
+    aliases: [C, c, 10.40.22.1, 10.40.24.2, 10.40.25.2, 10.40.27.1, 10.40.31.2]
+    interfaces:
+      - {id: "C:eth0", ip: 10.40.22.1, link: L22}
+      - {id: "C:eth1", ip: 10.40.24.2, link: L24}
+      - {id: "C:eth2", ip: 10.40.25.2, link: L25}
+      - {id: "C:eth3", ip: 10.40.27.1, link: L27}
+      - {id: "C:eth4", ip: 10.40.31.2, link: L31}
+
+  - id: D
+    type: router
+    aliases: [D, d, 10.40.24.1, 10.40.28.1, 10.40.29.2]
+    interfaces:
+      - {id: "D:eth0", ip: 10.40.24.1, link: L24}
+      - {id: "D:eth1", ip: 10.40.28.1, link: L28}
+      - {id: "D:eth2", ip: 10.40.29.2, link: L29}
+
+  - id: E
+    type: router
+    aliases: [E, e, 10.40.22.2]
+    interfaces:
+      - {id: "E:eth0", ip: 10.40.22.2, link: L22}
+
+  - id: F
+    type: router
+    aliases: [F, f, 10.40.23.1, 10.40.29.1, 10.40.31.1]
+    interfaces:
+      - {id: "F:eth0", ip: 10.40.23.1, link: L23}
+      - {id: "F:eth1", ip: 10.40.29.1, link: L29}
+      - {id: "F:eth2", ip: 10.40.31.1, link: L31}
+
+  - id: G
+    type: router
+    aliases: [G, g, 10.40.25.1, 10.40.30.1]
+    interfaces:
+      - {id: "G:eth0", ip: 10.40.25.1, link: L25}
+      - {id: "G:eth1", ip: 10.40.30.1, link: L30}
+
+  - id: client
+    type: host
+    aliases: [client, 10.40.26.10]
+    interfaces:
+      - {id: "client:eth0", ip: 10.40.26.10, link: L26}
+
+  - id: checkout
+    type: host
+    services: [checkout]
+    aliases: [checkout, 10.40.23.10]
+    interfaces:
+      - {id: "checkout:eth0", ip: 10.40.23.10, link: L23}
+
+  - id: database
+    type: host
+    services: [database]
+    aliases: [database, 10.40.30.10]
+    interfaces:
+      - {id: "database:eth0", ip: 10.40.30.10, link: L30}
+
+  - id: dns
+    type: host
+    aliases: [dns, dnsmasq, 10.40.21.10]
+    interfaces:
+      - {id: "dns:eth0", ip: 10.40.21.10, link: L21}
+
+links:
+  - {id: L21, a: "B:eth0", b: "dns:eth0", capacity_mbps: 100, subnet: 10.40.21.0/24}
+  - {id: L22, a: "C:eth0", b: "E:eth0", capacity_mbps: 20, subnet: 10.40.22.0/24}
+  - {id: L23, a: "F:eth0", b: "checkout:eth0", capacity_mbps: 100, subnet: 10.40.23.0/24}
+  - {id: L24, a: "D:eth0", b: "C:eth1", capacity_mbps: 10, subnet: 10.40.24.0/24}
+  - {id: L25, a: "G:eth0", b: "C:eth2", capacity_mbps: 10, subnet: 10.40.25.0/24}
+  - {id: L26, a: "A:eth0", b: "client:eth0", capacity_mbps: 100, subnet: 10.40.26.0/24}
+  - {id: L27, a: "C:eth3", b: "B:eth1", capacity_mbps: 20, subnet: 10.40.27.0/24}
+  - {id: L28, a: "D:eth1", b: "A:eth1", capacity_mbps: 20, subnet: 10.40.28.0/24}
+  - {id: L29, a: "F:eth1", b: "D:eth2", capacity_mbps: 10, subnet: 10.40.29.0/24}
+  - {id: L30, a: "G:eth1", b: "database:eth0", capacity_mbps: 100, subnet: 10.40.30.0/24}
+  - {id: L31, a: "F:eth2", b: "C:eth4", capacity_mbps: 20, subnet: 10.40.31.0/24}

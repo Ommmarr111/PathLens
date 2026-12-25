@@ -1,0 +1,71 @@
+{
+ "network": "test-mesh-1",
+ "ways": {
+  "client to checkout": [
+   "L22",
+   "L31",
+   "L29",
+   "L25"
+  ],
+  "checkout to database": [
+   "L25",
+   "L29",
+   "L32"
+  ],
+  "checkout to dns": [
+   "L25",
+   "L26",
+   "L28"
+  ]
+ },
+ "dns_only_links": [
+  "L26",
+  "L28"
+ ],
+ "extra_hosts": [
+  "dns",
+  "C"
+ ],
+ "evidence_links": [
+  "L21",
+  "L22",
+  "L24",
+  "L25",
+  "L26",
+  "L28",
+  "L29",
+  "L31",
+  "L32"
+ ],
+ "runs": [
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L28"
+   },
+   "scenario": {
+    "scenario_id": "loss-strong-l28",
+    "fault_type": "link_loss",
+    "variant": "netem",
+    "target": "C:eth3",
+    "parameters": {
+     "loss_pct": 5
+    },
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "control",
+   "expected": null,
+   "scenario": {
+    "scenario_id": "none-collectors",
+    "fault_type": "none_collector_restart",
+    "variant": "restart",
+    "target": "F",
+    "parameters": {},
+    "duration_s": 180
+   }
+  }
+ ]
+}

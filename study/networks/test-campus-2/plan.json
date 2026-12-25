@@ -1,0 +1,67 @@
+{
+ "network": "test-campus-2",
+ "ways": {
+  "client to checkout": [
+   "L24",
+   "L26",
+   "L23"
+  ],
+  "checkout to database": [
+   "L23",
+   "L25",
+   "L27"
+  ],
+  "checkout to dns": [
+   "L23",
+   "L22",
+   "L21"
+  ]
+ },
+ "dns_only_links": [
+  "L21",
+  "L22"
+ ],
+ "extra_hosts": [
+  "dns",
+  "E"
+ ],
+ "evidence_links": [
+  "L21",
+  "L22",
+  "L23",
+  "L24",
+  "L25",
+  "L26",
+  "L27",
+  "L28"
+ ],
+ "runs": [
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "scenario": {
+    "scenario_id": "down-l21",
+    "fault_type": "link_down",
+    "variant": "ip_link",
+    "target": "E:eth0",
+    "parameters": {},
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "control",
+   "expected": null,
+   "scenario": {
+    "scenario_id": "none-collectors",
+    "fault_type": "none_collector_restart",
+    "variant": "restart",
+    "target": "D",
+    "parameters": {},
+    "duration_s": 180
+   }
+  }
+ ]
+}

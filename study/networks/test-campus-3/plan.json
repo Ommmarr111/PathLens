@@ -1,0 +1,73 @@
+{
+ "network": "test-campus-3",
+ "ways": {
+  "client to checkout": [
+   "L26",
+   "L28",
+   "L29",
+   "L23"
+  ],
+  "checkout to database": [
+   "L23",
+   "L31",
+   "L25",
+   "L30"
+  ],
+  "checkout to dns": [
+   "L23",
+   "L31",
+   "L27",
+   "L21"
+  ]
+ },
+ "dns_only_links": [
+  "L21",
+  "L27"
+ ],
+ "extra_hosts": [
+  "dns",
+  "B"
+ ],
+ "evidence_links": [
+  "L21",
+  "L23",
+  "L25",
+  "L26",
+  "L27",
+  "L28",
+  "L29",
+  "L30",
+  "L31"
+ ],
+ "runs": [
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "scenario": {
+    "scenario_id": "delay-strong-l21",
+    "fault_type": "link_delay",
+    "variant": "netem",
+    "target": "B:eth0",
+    "parameters": {
+     "delay_ms": 200
+    },
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "control",
+   "expected": null,
+   "scenario": {
+    "scenario_id": "none-collectors",
+    "fault_type": "none_collector_restart",
+    "variant": "restart",
+    "target": "A",
+    "parameters": {},
+    "duration_s": 180
+   }
+  }
+ ]
+}
