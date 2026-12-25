@@ -59,11 +59,12 @@ The test networks come from one number, and **the number does not exist before t
 | 3 | No pings from the routers, and port counters only every 30 s |
 | 4 | Application and host data only |
 | Silent routers | Only 75, 50 or 25 % of the routers report pings and counters. Drawn 10 times for each run |
-| Side checks | Port counters alone, every second and every 30 s |
+| Side checks | Port counters alone, every second and every 30 s. Everything but the trace of our own fault tool |
 
 - The service checks (uptime from the client, and DNS) stay at every level except in the side checks.
 - Levels 2 to 4 have two forms. **As delivered:** the hidden pings are marked as missing, and PathLens then refuses to answer. **Left out:** the evidence has no such pings, which shows what the same rules can still find.
 - Every 30 s: the port values are worked out again from the counters as a collector would read them every 30 s. The moment of its first reading is drawn for each run.
+- **The trace of our own fault tool.** We make loss and delay with a queue on the broken port, and Linux counts the packets that this queue drops. A real cable does not tell its router what it loses. PathLens reads one of the port's two queues, by chance, so in some runs this count points at the right link. The rehearsal showed it: one of four right answers at level 2 rested on it. So every level except 1 is without this count. Level 1 keeps it, because it is what PathLens saw live, and a side check shows level 1 without it.
 - With nothing hidden, the engine must repeat every answer that it gave live. If one differs, no table is written.
 
 ## Pass marks
