@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         # On push: one slow fault and one that cuts the service off. By hand: the chosen ones, or all 14.
-        include: ${{ fromJSON((github.event_name == 'push' && '[{"group":"delay, down","scenarios":"f2-delay-l3 f4-down-l2"}]') || (inputs.scenarios != 'all' && format('[{{"group":"chosen","scenarios":{0}}}]', toJSON(inputs.scenarios))) || '[{"group":"loss, delay","scenarios":"f1-loss-l2 f1-loss-l3 f2-delay-l2 f2-delay-l3"},{"group":"congestion, microburst","scenarios":"f3-congestion-l2 f3-congestion-l3 f8-microburst-l2 f8-microburst-l3"},{"group":"down, DNS stop","scenarios":"f4-down-l2 f4-down-l3 f5-dns-stop"},{"group":"DNS delay, CPU, database","scenarios":"f5-dns-delay f6-db-overload f7-cpu-checkout"}]') }}
+        include: ${{ fromJSON((github.event_name == 'push' && '[{"group":"delay, down","scenarios":"f2-delay-l3 f4-down-l2"}]') || (inputs.scenarios != 'all' && format('[{{"group":"chosen","scenarios":{0}}}]', toJSON(inputs.scenarios))) || '[{"group":"loss, delay","scenarios":"f1-loss-l2 f1-loss-l3 f2-delay-l2 f2-delay-l3"},{"group":"congestion, microburst","scenarios":"f3-congestion-l2 f3-congestion-l3 f8-microburst-l2 f8-microburst-l3"},{"group":"down, DNS stop","scenarios":"f4-down-l2 f4-down-l3 f5-dns-stop"},{"group":"DNS delay, CPU, database","scenarios":"f5-dns-slow f6-db-overload f7-cpu-checkout"}]') }}
     env:
       COMPOSE: docker compose --env-file .env.example --profile lab
       SCENARIOS: ${{ matrix.scenarios }}
