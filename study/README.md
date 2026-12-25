@@ -85,11 +85,14 @@ Ranges are 95 %, calculated over the runs and over the 12 networks. The wider on
 
 Written down before any test network exists:
 
-- At most 84 of 96 right at level 1, because of the 12 weak delays.
+- **At most 84 of 96 right at level 1,** because of the 12 weak delays. Links that only DNS lookups use cost a few more:
+  - 2 % loss on such a link is not noticed. The dry run tried it three times. The application sends one small lookup per request, so few requests suffer.
+  - 200 ms delay on the DNS server's own link looks exactly like a slow DNS server, because it is the same delay at the other end of one cable. The rules then name the DNS server. We count that as wrong.
+  - That makes about 79, just above the pass mark of 77.
 - As often right as the simple comparison, and far less often wrong.
 - With half of the routers silent, about two of three noticed faults are still right.
 - Without router pings, PathLens as delivered gives no answer at all.
-- At level 4 about 15 answers, so the range of their 90 % will be wide.
+- At level 4 the rules find the 24 host faults, and blame the DNS server for faults on its own link. Their 90 % is in danger there, and the range will be wide.
 
 ## When does a run count?
 
@@ -102,7 +105,7 @@ Decided by [`score.py`](score.py), without looking at the answers:
 
 ## The freeze
 
-1. The tuning networks run. Until then the tools may change. The rules, their limits and the simple comparison may not.
+1. The tuning networks run, and a dry run of 12 made-up networks tries every shape. Until then the tools may change. The rules, their limits and the simple comparison may not.
 2. The tag `study-v1` holds the tools, this page and [`versions.json`](versions.json), the exact digest of every image.
 3. The first check run on the tag gives the number. The 12 networks and their fault lists are drawn from it and committed.
 4. The 12 networks run, side by side, each on its own GitHub machine.

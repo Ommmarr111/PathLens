@@ -1,0 +1,20 @@
+{
+ "busybox:1.37.0": "sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028",
+ "dockurr/dnsmasq:2.91": "sha256:7873ce2dae1b0aa51d2c13dd4bd3aad47890c233088b3c7f6eb099a01e6e4307",
+ "gcr.io/cadvisor/cadvisor:v0.55.1": "sha256:3de2bd5203120b866d74a9b283b2ffb8ec382fbf9dc321814700c6ea6f44ec57",
+ "grafana/grafana:13.3.1": "sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf",
+ "grafana/tempo:2.10.1": "sha256:9371af1b75b4e057eb77f22dc4dd4d9176cd6985e29f181527be6723b7f29c41",
+ "mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24": "sha256:21c3f9798416cba4c0576a947c286231cb71ea2884896cb968253f5c9668f930",
+ "mcr.microsoft.com/dotnet/sdk:10.0.404-alpine3.24": "sha256:0294f285d062afacc8b5f6d7febb0cd4ee879320e5585fa15f2f4ebf1feb9ba7",
+ "nginx:1.30.9-alpine3.24": "sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce",
+ "nicolaka/netshoot:v0.17": "sha256:7c6d613e96cbd29bc74f2d1d35035eeb2ec5e7b1cfbbc3277bd697bc3db7b40a",
+ "node:26.15.0-alpine3.24": "sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392",
+ "otel/opentelemetry-collector:0.163.1": "sha256:f0e23036dce3db3f9cb80d907c75a0d034cd32e93511a1943482d46129b9ae9c",
+ "postgres:17-alpine": "sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325",
+ "prom/blackbox-exporter:v0.30.0": "sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e",
+ "prom/node-exporter:v1.9.1": "sha256:d00a542e409ee618a4edc67da14dd48c5da66726bbd5537ab2af9c1dfc442c8a",
+ "prom/prometheus:v3.13.5": "sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9",
+ "python:3.13-alpine": "sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e",
+ "python:3.13.18-alpine3.25": "sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e",
+ "quay.io/prometheuscommunity/postgres-exporter:v0.21.1": "sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615"
+}
