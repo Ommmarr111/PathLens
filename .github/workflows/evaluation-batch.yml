@@ -22,7 +22,7 @@ permissions:
 jobs:
   tools:
     name: Checks of the study tools
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     outputs:
       networks: ${{ steps.list.outputs.networks }}
@@ -48,7 +48,7 @@ jobs:
     name: ${{ matrix.network }}, round ${{ matrix.round }}
     needs: tools
     if: ${{ inputs.networks != '' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 200
     strategy:
       fail-fast: false
