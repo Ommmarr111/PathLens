@@ -182,7 +182,7 @@ Copied exactly from `/contracts/openapi.yaml` (v1.1 §6.1). `Phase2PlaceholdersC
 |---|---|
 | Engine | Golden test: `contracts/ai/examples/evidence-bundle.l3-delay.json` → rank 1 `L3`, layer `network`. One stored bundle per fault type once Stage 2 runs exist. Determinism: same bundle twice → same result |
 | Engine negative cases | Fault 6 and 7 bundles never give a `network` rank 1 |
-| Engine refusal | A bundle with the key signals in `data_quality.missing` → `insufficient_evidence` |
+| Engine refusal | A bundle without link probes and with nothing else out of normal → `insufficient_evidence` |
 | Detector | `SymptomEvaluator` with recorded probe series and a fake clock: opens after `OpenAfter`, resolves after `HoldSeconds`, nothing when data is missing |
 | Evidence builder | Bundles built in integration tests are written to files; CI runs `python3 scripts/ai_contracts.py bundle` on each |
 | Analysis | Rule results and fake-AI results pass `ai_contracts.py result`; an invalid fake-AI answer is stored with `valid: false` |

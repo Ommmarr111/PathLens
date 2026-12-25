@@ -83,6 +83,10 @@ def expectations(run, before, during):
     elif fault == "dns_failure" and run["variant"] == "stop":
         yield max(during["dns ok %"]) == 0, "the DNS probe always fails"
         yield max(ok) == 0, "checkout never answers"
+    elif fault == "dns_failure" and run["variant"] == "slow_program":
+        yield mean(during["dns ms"]) >= 100, "DNS answers are late"
+        yield min(during["dns ok %"]) == 100, "every lookup gets an answer"
+        yield slow
     elif fault == "dns_failure":
         yield min(during["dns ms"]) >= run["parameters"]["delay_ms"], "every DNS answer has the delay"
         yield min(uptime) >= run["parameters"]["delay_ms"], "every checkout request has the delay"

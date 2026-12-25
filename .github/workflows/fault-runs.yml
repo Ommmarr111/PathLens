@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.scenarios && format('[{{"group":"chosen","scenarios":{0}}}]', toJSON(inputs.scenarios)) || '[{"group":"loss, delay","scenarios":"f1-loss-l2 f1-loss-l3 f2-delay-l2 f2-delay-l3"},{"group":"congestion, microburst","scenarios":"f3-congestion-l2 f3-congestion-l3 f8-microburst-l2 f8-microburst-l3"},{"group":"down, DNS","scenarios":"f4-down-l2 f4-down-l3 f5-dns-stop f5-dns-delay"},{"group":"CPU, database","scenarios":"f6-db-overload f7-cpu-checkout f6-db-overload f7-cpu-checkout"}]') }}
+        include: ${{ fromJSON(inputs.scenarios && format('[{{"group":"chosen","scenarios":{0}}}]', toJSON(inputs.scenarios)) || '[{"group":"loss, delay","scenarios":"f1-loss-l2 f1-loss-l3 f2-delay-l2 f2-delay-l3"},{"group":"congestion, microburst","scenarios":"f3-congestion-l2 f3-congestion-l3 f8-microburst-l2 f8-microburst-l3"},{"group":"down, DNS","scenarios":"f4-down-l2 f4-down-l3 f5-dns-stop f5-dns-slow"},{"group":"CPU, database","scenarios":"f6-db-overload f7-cpu-checkout f6-db-overload f7-cpu-checkout"}]') }}
     env:
       COMPOSE: docker compose --env-file .env.example --profile lab
       SCENARIOS: ${{ matrix.scenarios }}

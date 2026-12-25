@@ -42,6 +42,7 @@ public static class RulesFile
         var numbers = new Dictionary<string, double>
         {
             ["thresholds.latency_delta_ms"] = t.LatencyDeltaMs,
+            ["thresholds.latency_delta_ratio"] = t.LatencyDeltaRatio,
             ["thresholds.loss_delta_pct"] = t.LossDeltaPct,
             ["thresholds.link_down_loss_pct"] = t.LinkDownLossPct,
             ["thresholds.util_pct"] = t.UtilPct,

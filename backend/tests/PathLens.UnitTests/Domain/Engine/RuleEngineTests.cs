@@ -58,6 +58,27 @@ public class RuleEngineTests
         calls["client_ms"] = Both((server.Before + outside.Before, server.Now + outside.Now));
     }
 
+    private static void WithoutPings(JsonNode bundle)
+    {
+        var missing = bundle["data_quality"]!["missing"]!.AsArray();
+        var links = bundle["links"]!.AsArray();
+        for (var i = 0; i < links.Count; i++)
+        {
+            var probes = links[i]!["probes"]!.AsArray();
+            for (var j = 0; j < probes.Count; j++)
+            {
+                foreach (var name in new[] { "loss_pct", "latency_ms" })
+                {
+                    Signal(probes[j]![name]!, null, null, null, "upstream_error");
+                    if (!missing.Any(m => m!.GetValue<string>() == $"/links/{i}/probes/{j}/{name}"))
+                    {
+                        missing.Add($"/links/{i}/probes/{j}/{name}");
+                    }
+                }
+            }
+        }
+    }
+
     private static void Dns(JsonNode bundle, double success, double lookupMs)
     {
         Signal(bundle["service_probes"]!["dns"]!["success_pct"]!, 100, success, 100);
@@ -106,7 +127,7 @@ public class RuleEngineTests
 
         Assert.Equal(AnalysisStatus.Ok, result.Status);
         Assert.Equal(bundle.BundleId, result.BundleId);
-        Assert.Equal(new AnalyzerInfo(AnalyzerKind.Rules, "pathlens-rules", "0.2.0", null), result.Analyzer);
+        Assert.Equal(new AnalyzerInfo(AnalyzerKind.Rules, "pathlens-rules", "0.3.0", null), result.Analyzer);
         Assert.Equal(Layer.Network, result.Layer.Value);
         var top = result.Suspects[0];
         Assert.Equal((1, CandidateKind.Link, "L3", Layer.Network), (top.Rank, top.Kind, top.Id, top.Layer));
@@ -197,22 +218,56 @@ public class RuleEngineTests
     }
 
     [Fact]
-    public void EveryProbeMissing_InsufficientEvidence()
+    public void EveryProbeMissing_NothingElseWrong_InsufficientEvidence()
     {
         var bundle = Example();
-        foreach (var link in bundle["links"]!.AsArray())
-        {
-            foreach (var probe in link!["probes"]!.AsArray())
-            {
-                Signal(probe!["loss_pct"]!, null, null, null, "upstream_error");
-                Signal(probe["latency_ms"]!, null, null, null, "upstream_error");
-            }
-        }
+        WithoutPings(bundle);
 
-        var result = RuleEngine.Analyze(EvidenceJson.DeserializeBundle(bundle.ToJsonString()), Rules(), ProducedAt);
+        var (result, _) = Run("no-pings", bundle);
 
         Assert.Equal(AnalysisStatus.InsufficientEvidence, result.Status);
         Assert.Contains("probe", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryProbeMissing_AFullLinkIsStillFound()
+    {
+        var bundle = Quiet();
+        WithoutPings(bundle);
+        Signal(bundle["links"]![1]!["utilisation"]![0]!["util_pct"]!, 3.1, 91.4, 98.7);
+
+        var (result, _) = Run("full-l3-no-pings", bundle);
+
+        Assert.Equal("L3", Assert.Single(result.Suspects).Id);
+        Assert.Contains("No link probe was measured", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryProbeMissing_TimeLostOutsideTheDatabase_DoesNotBlameTheDatabase()
+    {
+        // Measured in the lab with 200 ms on L2: server_ms p95 tripled, but from 0.5 ms, while the calls lost 600 ms outside.
+        var bundle = Quiet();
+        WithoutPings(bundle);
+        Calls(bundle, server: (0.5, 1.6), outside: (1, 605));
+
+        var (result, _) = Run("slow-way-no-pings", bundle);
+
+        Assert.Equal(AnalysisStatus.InsufficientEvidence, result.Status);
+    }
+
+    [Theory]
+    [InlineData(0.1, 14.3, true)]       // a cable in the lab, 15 ms of delay
+    [InlineData(0.1, 4.9, false)]
+    [InlineData(60, 74.2, false)]       // the same rise is normal on a long line
+    [InlineData(60, 91, true)]
+    public void LatencyLimit_DependsOnTheNormalTimeOfTheLink(double before, double now, bool found)
+    {
+        var bundle = Quiet();
+        Signal(bundle["links"]![1]!["probes"]![0]!["latency_ms"]!, before, now, now);
+
+        var (result, _) = Run($"latency-{before}-{now}", bundle);
+
+        Assert.Equal(found ? ["L3"] : [], result.Suspects.Select(s => s.Id));
     }
 
     [Fact]
@@ -244,18 +299,60 @@ public class RuleEngineTests
     }
 
     [Fact]
-    public void Fault5_DnsDelay_BlamesDnsBeforeItsLink()
+    public void Fault5_SlowDnsServer_BlamesDns()
     {
-        // The delay sits on the interface of the dns host, so pings over L4 are late as well.
+        // The program is slow. The kernel of the dns host still answers pings at once, so L4 is normal.
+        var bundle = Quiet();
+        Dns(bundle, success: 100, lookupMs: 240);
+
+        var (result, _) = Run("f5-dns-slow", bundle);
+
+        Assert.Equal((CandidateKind.Node, "dns"), (Assert.Single(result.Suspects).Kind, result.Suspects[0].Id));
+    }
+
+    [Fact]
+    public void SlowLinkToDns_BlamesTheLinkBeforeDns()
+    {
         var bundle = Quiet();
         Dns(bundle, success: 100, lookupMs: 240);
         Signal(bundle["links"]![2]!["probes"]![0]!["latency_ms"]!, 0.2, 240, 301);
 
-        var (result, _) = Run("f5-dns-delay", bundle);
+        var (result, _) = Run("dns-link-slow", bundle);
 
-        Assert.Equal(["dns", "L4"], result.Suspects.Select(s => s.Id));
-        Assert.Equal(Layer.Dns, result.Layer.Value);
+        Assert.Equal(["L4", "dns"], result.Suspects.Select(s => s.Id));
+        Assert.Equal(Layer.Network, result.Layer.Value);
         Assert.Equal(0.667, result.Suspects[0].Confidence);
+    }
+
+    [Theory]
+    [InlineData("slow", 100, 240)]
+    [InlineData("failing", 14, 690)]
+    public void DnsTroubleWithoutPings_NamesTheServerAndItsLink(string name, double success, double lookupMs)
+    {
+        var bundle = Quiet();
+        WithoutPings(bundle);
+        Dns(bundle, success, lookupMs);
+        Signal(bundle["nodes"]![5]!["container_up"]!, 1, 1, 1);
+
+        var (result, _) = Run($"dns-{name}-no-pings", bundle);
+
+        Assert.Equal(["L4", "dns"], result.Suspects.Select(s => s.Id));
+        Assert.Equal([0.5, 0.5], result.Suspects.Select(s => s.Confidence));
+        Assert.Contains("equally well", result.Summary, StringComparison.Ordinal);
+        Assert.Equal("/links/2/probes", result.Suspects[0].Evidence[0].Pointer);
+    }
+
+    [Fact]
+    public void StoppedDnsServerWithoutPings_BlamesDnsAlone()
+    {
+        var bundle = Quiet();
+        WithoutPings(bundle);
+        Dns(bundle, success: 12, lookupMs: 0.4);
+        Signal(bundle["nodes"]![5]!["container_up"]!, 1, 0.165, 1);
+
+        var (result, _) = Run("dns-stop-no-pings", bundle);
+
+        Assert.Equal("dns", Assert.Single(result.Suspects).Id);
     }
 
     [Fact]
@@ -282,7 +379,7 @@ public class RuleEngineTests
 
         var top = Assert.Single(result.Suspects);
         Assert.Equal(("database", Layer.Database), (top.Id, top.Layer));
-        Assert.Contains("every link on their path is normal", top.Explanation, StringComparison.Ordinal);
+        Assert.Contains("no link on their path is out of its normal range", top.Explanation, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -310,7 +407,7 @@ public class RuleEngineTests
 
         var top = Assert.Single(result.Suspects);
         Assert.Equal(("checkout", Layer.Application), (top.Id, top.Layer));
-        Assert.Contains("every link on their path is normal", top.Explanation, StringComparison.Ordinal);
+        Assert.Contains("no link on their path is out of its normal range", top.Explanation, StringComparison.Ordinal);
     }
 
     [Fact]
