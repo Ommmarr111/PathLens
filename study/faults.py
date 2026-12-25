@@ -28,6 +28,8 @@ ON_HOSTS = {
     "database-busy": ("db_overload", "heavy_queries", "database", {"sessions": 16}),
     "checkout-busy": ("cpu_saturation", "busy_loops", "checkout", {"workers": 8}),
 }
+# Second round: the DNS program itself is slow. The delay of the first round sits on dns:eth0, which is one end of a link.
+SLOW_DNS_PROGRAM = ("dns_failure", "slow_program", "dns", {"pause_s": 0.3})
 DOUBLE_TRAFFIC = 5 * DURATION_S         # requests: client-load sends 5 a second, this sends 5 more
 MOST_FULL_MBPS = 20                     # iperf3 fills links up to this speed; the links of the hosts have 100
 
@@ -42,7 +44,7 @@ def deal(networks, rng):
     return list(zip(*decks))
 
 
-def write_plan(network, on_hosts, rng):
+def write_plan(network, on_hosts, rng, slow_dns_program=False):
     """Draws the runs, writes plan.json and returns them. `expected` is the part that we break, or none."""
     free = network.service_links()
     where = {"full": rng.choice([k for k in free if network.links[k]["capacity_mbps"] <= MOST_FULL_MBPS])}
@@ -61,7 +63,7 @@ def write_plan(network, on_hosts, rng):
         port = rng.choice([p for p in network.ends(link) if p.split(":")[0] in network.routers])
         add("link", f"{kind}-{link.lower()}", fault, variant, port, parameters, {"kind": "link", "id": link})
     for name in on_hosts:
-        fault, variant, target, parameters = ON_HOSTS[name]
+        fault, variant, target, parameters = SLOW_DNS_PROGRAM if name == "dns-slow" and slow_dns_program else ON_HOSTS[name]
         add("host", name, fault, variant, target, parameters, {"kind": "node", "id": target})
     add("control", "none-traffic", "none_double_traffic", "requests", "client", {"requests": DOUBLE_TRAFFIC}, None)
     busy = sorted({p.split(":")[0] for k in network.service_links() for p in network.ends(k)} & set(network.routers))

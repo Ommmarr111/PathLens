@@ -10,6 +10,9 @@ complete it. A whole batch does not count when the lab check, the independence c
 failed, or when one-second values are missing. Such runs are listed, and repeated in a batch named <network>-round-1b; the
 first valid run of a scenario counts. This is decided without looking at the answers.
 
+Second round (study/ROUND-2.md): the engine with the three changes (`rules`) gave the live answers. The engine of Phase 2 (`before`)
+and the simple comparison (`simple`) answer the same evidence afterwards, in levels.py.
+
 Writes results.json (one line per run) and results.md.
 """
 import collections
@@ -21,19 +24,22 @@ import sys
 
 import faults
 import lab
+from levels import first_of
 from networks import ROOT, Network
 
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "scripts/evaluation")]
 import ai_contracts  # noqa: E402
 import evaluate  # noqa: E402
 
-KINDS = ("rules", "simple")
+KINDS = ("rules", "before", "simple")
+TITLES = ("New engine", "Engine of Phase 2", "Simple comparison")
 T_95 = {1: 12.706, 2: 4.303, 3: 3.182, 11: 2.201}         # Student's t, for the range over the networks
 LEVELS = (
     ("1", "Everything"), ("2", "No router pings"), ("3", "No router pings, port counters every 30 s"), ("4", "Application and host data only"),
     ("silent-75", "75 % of the routers report"), ("silent-50", "50 % of the routers report"), ("silent-25", "25 % of the routers report"),
     ("1-clean", "Side check: everything but the trace of our own fault tool"), ("ports", "Side check: port counters alone"), ("ports-30", "Side check: port counters alone, every 30 s"))
-NAMES = ("right", "wrong", "no answer", "not noticed")
+NAMES = ("right", "one of two", "wrong", "no answer", "not noticed")
+LESS = ("2", "3", "4")
 
 
 # ---------------------------------------------------------------- reading
@@ -56,7 +62,10 @@ def outcome(expected, incident, said):
         return "not noticed"
     if said is None:
         return "no answer"
-    return "right" if (said["kind"], said["id"]) == (expected["kind"], expected["id"]) else "wrong"
+    broken, named = (expected["kind"], expected["id"]), [(p["kind"], p["id"]) for p in (said, said.get("also")) if p]
+    if len(named) == 2:         # the answer names two parts and says that it cannot tell them apart
+        return "one of two" if broken in named else "wrong"
+    return "right" if named == [broken] else "wrong"
 
 
 def load(folders, levels):
@@ -90,8 +99,9 @@ def load(folders, levels):
                    "fault": re.sub(r"-l\d+$", "", sid), "dns_only": bool(expected) and expected["id"] in plan["dns_only_links"],
                    "expected": expected, "incident": incident, "detection_s": line["detection_s"], "extra_incidents": line["extra_incidents"], "answers": {}}
             if incident:
-                first = {k: ((live.get(k) or {}).get("result") or {}).get("suspects") for k in KINDS}
-                first = {k: {x: s[0][x] for x in ("kind", "id", "confidence")} if s else None for k, s in first.items()}
+                first = {k: first_of(((live.get(k) or {}).get("result") or {}).get("suspects"), two=k == "rules") for k in KINDS}
+                if expected:        # the engine of Phase 2 did not run live
+                    first["before"] = said[folder.name, incident]["1", "delivered", 0]["before"]
                 run["answers"]["1/delivered/0"] = {**first, "outcome": {k: outcome(expected, incident, first[k]) for k in KINDS}}
             if incident and expected:
                 for key, row in said[folder.name, incident].items():
@@ -168,6 +178,11 @@ def right(runs, kind, level="1", form="delivered"):
     return Ratio(share(runs, level, form, kind, ("right",)), every(runs))
 
 
+def with_the_cause(runs, kind, level="1", form="delivered"):
+    """Of all answers, those that name the broken part, alone or as one of two."""
+    return Ratio(share(runs, level, form, kind, ("right", "one of two")), share(runs, level, form, kind, ("right", "one of two", "wrong")))
+
+
 def when_named(runs, kind, level="1", form="delivered"):
     return Ratio(share(runs, level, form, kind, ("right",)), share(runs, level, form, kind, ("right", "wrong")))
 
@@ -199,7 +214,12 @@ def report(title, runs, void, batches):
     main_batches = [b for b in batches if b["round"] == 1 and not b["void"]]
     alarms, hours = [a for b in main_batches for a in b["alarms_between_runs"]], sum(b["quiet_hours"] for b in main_batches)
     false = [r for r in controls if r["incident"]]
-    level = lambda name, form="left out": right(broken, "rules", name, form)  # noqa: E731
+    level = lambda name: right(broken, "rules", name)  # noqa: E731
+
+    def better(name, kinds, before_form, names=("right",)):
+        """On the same faults: how often only the one engine is right, and how often only the other."""
+        mine, theirs = (share(broken, name, form, k, names) for k, form in zip(kinds, ("delivered", before_form)))
+        return sum(m > t for (_, m), (_, t) in zip(mine, theirs)), sum(m < t for (_, m), (_, t) in zip(mine, theirs))
     out = [f"# {title}", "", f"Written by `study/score.py`: {len({r['network'] for r in first})} networks, {len(broken)} faults, {len(controls)} control runs. "
            "Ranges are 95 %, the wider one of two calculations: over the runs and over the networks.", ""]
     for b in batches:
@@ -207,18 +227,25 @@ def report(title, runs, void, batches):
 
     def mark(good):
         return "passed" if good else "**not passed**"
+    more, fewer = better("1", ("rules", "before"), "delivered")
+    contain, lost = better("2", ("rules", "before"), "left out", ("right", "one of two"))
+    wrong = [number(total(broken, "rules", "wrong", "2")), number(total(broken, "before", "wrong", "2", "left out"))]
     marks = [
-        ["Right first suspect, everything visible", "at least 80 %", right(broken, "rules"), mark(right(broken, "rules").p >= 0.8)],
+        ["Right, everything visible", "at least 80 %", level("1"), mark(level("1").p >= 0.8)],
         ["The same without the trace of our own fault tool", "at least 80 %", level("1-clean"), mark(level("1-clean").p >= 0.8)],
+        ["Better than the engine of Phase 2, everything visible", "more often right, and p below 0.05", f"only the new one {more} times, only the old one {fewer} times, p = {sign_test(more, fewer):.3f}",
+         mark(more > fewer and sign_test(more, fewer) < 0.05)],
+        ["Better than the engine of Phase 2 without router pings, even when that one skips the gap", "the cause is named at least as often, and fewer wrong answers",
+         f"only the new one {contain} times, only the old one {lost} times; wrong {wrong[0]} against {wrong[1]}", mark(contain >= lost and float(wrong[0]) < float(wrong[1]))],
         ["Level 2 beats application data alone and port counters alone", "more right than both", f"{number(level('2').part)} against {number(level('4').part)} and {number(level('ports').part)}",
          mark(level("2").part > max(level("4").part, level("ports").part))],
         ["Level 3 beats application data alone and port counters alone", "more right than both", f"{number(level('3').part)} against {number(level('4').part)} and {number(level('ports-30').part)}",
          mark(level("3").part > max(level("4").part, level("ports-30").part))]]
-    for name, words in LEVELS[:4]:
-        form = "delivered" if name == "1" else "left out"
-        ratio = when_named(broken, "rules", name, form)
-        marks.append([f"Right when one part is named, level {name}", "at least 90 %", f"{ratio}; coverage {coverage(broken, 'rules', name, form)}",
+    for name in ("1", *LESS):
+        ratio, cause = when_named(broken, "rules", name), with_the_cause(broken, "rules", name)
+        marks.append([f"Right when one part is named, level {name}", "at least 90 %", f"{ratio}; coverage {coverage(broken, 'rules', name)}",
                       mark(ratio.p >= 0.9) if ratio.whole else "no answers"])
+        marks.append([f"The answer holds the cause, alone or as one of two, level {name}", "at least 90 %", cause, mark(cause.p >= 0.9) if cause.whole else "no answers"])
     marks += [["False alarms in the control runs", "at most 1", f"{len(false)} in {len(controls)}", mark(len(false) <= 1)],
               ["False alarms in the quiet time", "at most 1", f"{len(alarms)} in {hours:.1f} hours", mark(len(alarms) <= 1)]]
     out += ["## Pass marks", "", *evaluate.table(["Measure", "Pass mark", "Result", ""], marks)]
@@ -226,38 +253,38 @@ def report(title, runs, void, batches):
     sure = {k: sum(r["answers"]["1/delivered/0"]["outcome"][k] == "wrong" and r["answers"]["1/delivered/0"][k]["confidence"] >= 0.8 for r in noticed) for k in KINDS}
     calls = [r for r in broken if not r["dns_only"]]
     seconds = sorted(r["detection_s"] for r in noticed)
-    rows = [["Faults noticed", Ratio(every(noticed), every(broken)), "the same incidents"],
-            ["**Right first suspect, of all faults**", *(right(broken, k) for k in KINDS)],
+    rows = [["Faults noticed", Ratio(every(noticed), every(broken)), "the same incidents", "the same incidents"],
+            ["**Right, of all faults**", *(right(broken, k) for k in KINDS)],
             ["The same without the links that only DNS uses", *(right(calls, k) for k in KINDS)],
             ["Coverage: one part named, of the noticed faults", *(coverage(broken, k) for k in KINDS)],
             ["Right when one part is named", *(when_named(broken, k) for k in KINDS)],
+            ["Two parts named, and one of them is the cause", *(number(total(broken, k, "one of two")) for k in KINDS)],
             ["Wrong part named", *(number(total(broken, k, "wrong")) for k in KINDS)],
             ["Right minus wrong", *(number(total(broken, k, "right") - total(broken, k, "wrong")) for k in KINDS)],
             ["Wrong with a confidence of 0.8 or more", *(sure[k] for k in KINDS)]]
-    out += ["", "## Everything visible (level 1)", "", *evaluate.table(["", "Rules of Phase 2", "Simple comparison"], rows)]
-    one = {k: {id(r) for r in broken if r["incident"] and r["answers"]["1/delivered/0"]["outcome"][k] == "right"} for k in KINDS}
-    only = len(one["rules"] - one["simple"]), len(one["simple"] - one["rules"])
-    out += ["", f"On the same faults: only the rules are right {only[0]} times, only the simple comparison {only[1]} times (sign test: p = {sign_test(*only):.2f}).", "",
+    out += ["", "## Everything visible (level 1)", "", *evaluate.table(["", *TITLES], rows)]
+    only = better("1", ("rules", "simple"), "delivered")
+    out += ["", f"On the same faults: only the new engine is right {more} times and only that of Phase 2 {fewer} times (sign test: p = {sign_test(more, fewer):.3f}). "
+            f"Only the new engine is right {only[0]} times and only the simple comparison {only[1]} times (p = {sign_test(*only):.3f}).", "",
             f"Detection took {seconds[len(seconds) // 2]:.1f} s in the middle and {seconds[-1]:.1f} s at most. "
             f"{sum(r['extra_incidents'] > 0 for r in broken)} runs had more than one incident; the first one is scored."]
 
     rows = []
     for name, words in LEVELS:
-        for form in ("delivered", "left out") if name != "1" else ("delivered",):
-            if name in ("1-clean", "ports", "ports-30") and form == "delivered":
-                continue
-            rows.append([name, words, {"delivered": "as delivered", "left out": "hidden pings left out"}[form] if name != "1" else "",
-                         right(broken, "rules", name, form), when_named(broken, "rules", name, form),
-                         *(number(total(broken, "rules", n, name, form)) for n in ("wrong", "no answer")),
-                         right(broken, "simple", name, form), number(total(broken, "simple", "wrong", name, form))])
+        side = name in ("1-clean", "ports", "ports-30")
+        rows.append([name, words, right(broken, "rules", name), *(number(total(broken, "rules", n, name)) for n in NAMES[1:4]), when_named(broken, "rules", name),
+                     "" if side else number(total(broken, "before", "right", name)), *(number(total(broken, "before", n, name, "delivered" if name == "1" else "left out")) for n in ("right", "wrong")),
+                     *(number(total(broken, "simple", n, name)) for n in ("right", "one of two", "wrong"))])
     out += ["", "## Less data", "", f"The same {len(broken)} faults at every level; {len(broken) - len(noticed)} were not noticed and count as not right everywhere. "
-            "Where routers are silent, the numbers are the average of 10 draws.", "",
-            *evaluate.table(["Level", "What the engine sees", "Form", "Rules: right", "Rules: right when named", "Rules: wrong", "Rules: no answer", "Simple: right", "Simple: wrong"], rows)]
+            "Where routers are silent, the numbers are the average of 10 draws. The new engine and the simple comparison get the evidence as PathLens delivers it. The engine of Phase 2 refuses "
+            "when every ping is missing, so it also gets the evidence with the missing pings left out.", "",
+            *evaluate.table(["Level", "What the engine sees", "New: right", "New: one of two", "New: wrong", "New: no answer", "New: right when one part is named", "Phase 2 as delivered: right",
+                             "Phase 2, gap left out: right", "Phase 2, gap left out: wrong", "Simple: right", "Simple: one of two", "Simple: wrong"], rows)]
 
     def split(title, key):
         groups = sorted({key(r) for r in broken})
-        return ["", f"## {title}", "", *evaluate.table([title.removeprefix("By "), "Faults", *(f"rules: {n}" for n in NAMES), "simple: right", "simple: wrong"], [
-            [g, len(mine), *(number(total(mine, "rules", n)) for n in NAMES), *(number(total(mine, "simple", n)) for n in NAMES[:2])]
+        return ["", f"## {title}", "", *evaluate.table([title.removeprefix("By "), "Faults", *(f"new: {n}" for n in NAMES), "Phase 2: right", "Phase 2: wrong", "simple: right", "simple: wrong"], [
+            [g, len(mine), *(number(total(mine, "rules", n)) for n in NAMES), *(number(total(mine, k, n)) for k in KINDS[1:] for n in ("right", "wrong"))]
             for g in groups for mine in [[r for r in broken if key(r) == g]]])]
     out += split("By network", lambda r: r["network"]) + split("By fault", lambda r: r["fault"])
     out += split("By place", lambda r: "host" if r["group"] == "host" else "link that only DNS uses" if r["dns_only"] else "link of the calls")
@@ -271,18 +298,18 @@ def report(title, runs, void, batches):
             return (said["kind"], said["id"]) if said else None
         rows = [["Noticed or not", sum(bool(a["incident"]) == bool(b["incident"]) for a, b in pairs)],
                 *([f"The same first suspect, {name}", sum(bool(a["incident"]) == bool(b["incident"]) and answer(a, k) == answer(b, k) for a, b in pairs)]
-                  for k, name in zip(KINDS, ("rules", "simple comparison")))]
+                  for k, name in zip(KINDS, TITLES) if k != "before")]
         out += ["", "## Can it be repeated?", "", *evaluate.table(["Both rounds agree on", f"Of {len(pairs)} pairs"], rows)]
         other = [f"{a['network']} {a['scenario']}: {answer(a, 'rules')} and {answer(b, 'rules')}" for a, b in pairs if answer(a, "rules") != answer(b, "rules")]
-        out += ["", "Other answers of the rules: " + "; ".join(other)] if other else []
+        out += ["", "Other answers of the new engine: " + "; ".join(other)] if other else []
 
     out += ["", "## Runs that do not count", ""]
     out += [f"- {v['batch']}, {v['scenario']}: {v['why']}" for v in void] or ["None."]
 
     def text(run, kind):
         said = run["incident"] and run["answers"]["1/delivered/0"][kind]
-        return f"{said['id']} ({said['confidence']})" if said else "—"
-    out += ["", "## Every run", "", *evaluate.table(["Batch", "Scenario", "Broken part", "Noticed after", "Rules", "", "Simple comparison", ""], [
+        return f"{said['id']}{' or ' + said['also']['id'] if 'also' in said else ''} ({said['confidence']})" if said else "—"
+    out += ["", "## Every run", "", *evaluate.table(["Batch", "Scenario", "Broken part", "Noticed after", "New engine", "", "Engine of Phase 2", "", "Simple comparison", ""], [
         [r["batch"], r["scenario"], r["expected"]["id"] if r["expected"] else "none", f"{r['detection_s']:.1f} s" if r["incident"] else "—",
          *(cell for k in KINDS for cell in (text(r, k), r["answers"]["1/delivered/0"]["outcome"][k] if r["incident"] else outcome(r["expected"], None, None)))]
         for r in runs])]

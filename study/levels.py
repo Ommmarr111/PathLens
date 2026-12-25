@@ -1,4 +1,5 @@
-"""What would the engine say with less data? Hides data from the stored evidence and asks the unchanged engine again.
+"""What would the engine say with less data? Hides data from the stored evidence and asks two engines: the one of this checkout,
+which gave the live answers, and the one of Phase 2 before the three changes. Both see exactly the same evidence.
 
     python3 study/levels.py <out.json> <folder of one batch> [<folder> ...]
 
@@ -18,8 +19,8 @@ The service checks (the uptime check of the client and the DNS check) stay at ev
 belong to the service, not to the routers. Every level but 1 is also without the trace. Each level comes in two forms: `delivered`, where the hidden pings are there but
 marked as missing, which is what PathLens would see, and `left out`, where the evidence has no such pings at all.
 
-The engine runs from the source of this checkout, in the .NET image that also builds the back-end (docker). First check: with
-nothing hidden, it must repeat every answer that PathLens gave live. If one differs, nothing is written.
+Both engines run from their source, in the .NET image that also builds the back-end (docker). First check: with nothing hidden,
+the engine of this checkout must repeat every answer that PathLens gave live. If one differs, nothing is written.
 """
 import copy
 import json
@@ -41,6 +42,7 @@ SHARES = (75, 50, 25)
 DRAWS = 10
 SLOW_S = 30
 FORMS = ("delivered", "left out")
+BEFORE = "989d5ad"      # main at the end of Phase 2: rules.json 0.2.0
 
 
 # ---------------------------------------------------------------- taking data out
@@ -171,12 +173,13 @@ def variants(bundle, net, ports, seed, port=None):
 
 # ---------------------------------------------------------------- asking the engine
 
-def ask_engine(lines_file, answers_file):
+def ask_engine(source, lines_file, answers_file):
+    """`source` holds the folder backend/ of the engine to ask."""
     image = re.search(r"^FROM (\S*dotnet/sdk\S*)", (ROOT / "backend/Dockerfile").read_text(encoding="utf-8"), re.M)[1]
     folder = lines_file.parent
     # The sources are copied, so the checkout gets no build output.
-    subprocess.run(["docker", "run", "--rm", "--network", "none", "-v", f"{ROOT}:/repo:ro", "-v", f"{folder}:/work", image, "sh", "-ec",
-                    "mkdir /src && cd /repo && cp -r backend /src/ && mkdir /src/study && cp -r study/replay /src/study/ && cd /src/study/replay && "
+    subprocess.run(["docker", "run", "--rm", "--network", "none", "-v", f"{source}:/engine:ro", "-v", f"{ROOT}/study/replay:/replay:ro", "-v", f"{folder}:/work", image, "sh", "-ec",
+                    "mkdir -p /src/study && cp -r /engine/backend /src/ && cp -r /replay /src/study/ && cd /src/study/replay && "
                     f"dotnet run -c Release -- /src/backend/config/rules.json /work/{lines_file.name} /work/{answers_file.name}"], check=True)
 
 
@@ -185,7 +188,7 @@ def main(argv):
         sys.exit(__doc__)
     rows, live = [], {}
     with tempfile.TemporaryDirectory(dir=ROOT / "study") as work:
-        lines_file, answers_file = pathlib.Path(work) / "bundles.jsonl", pathlib.Path(work) / "answers.jsonl"
+        lines_file = pathlib.Path(work) / "bundles.jsonl"
         with open(lines_file, "w", encoding="utf-8") as lines:
             for folder in map(pathlib.Path, argv[2:]):
                 net = Network.load(folder.name.rsplit("-round-", 1)[0])
@@ -200,14 +203,21 @@ def main(argv):
                         lines.write(json.dumps(changed) + "\n")
                         rows.append({"batch": folder.name, "incident": name, "level": level, "form": form, "draw": draw,
                                      "simple": first_of(biggest_change.analyze(changed)["suspects"])})
-        ask_engine(lines_file, answers_file)
-        with open(answers_file, encoding="utf-8") as answers:
-            said = [json.loads(line) for line in answers]
-    if len(said) != len(rows):
-        sys.exit("The engine did not answer every line")
+        old = pathlib.Path(work) / "before"
+        old.mkdir()
+        archive = subprocess.run(["git", "archive", BEFORE, "backend"], cwd=ROOT, capture_output=True, check=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(old)], input=archive, check=True)
+        said = {}
+        for name, source in (("rules", ROOT), ("before", old)):
+            answers_file = pathlib.Path(work) / f"{name}.jsonl"
+            ask_engine(source, lines_file, answers_file)
+            with open(answers_file, encoding="utf-8") as answers:
+                said[name] = [json.loads(line) for line in answers]
+            if len(said[name]) != len(rows):
+                sys.exit(f"The engine ({name}) did not answer every line")
     other = []
-    for row, suspects in zip(rows, said):
-        row["rules"] = first_of(suspects)
+    for row, suspects, before in zip(rows, said["rules"], said["before"]):
+        row["rules"], row["before"] = first_of(suspects, two=True), first_of(before)
         if row["level"] == "1" and suspects != [{k: s[k] for k in ("kind", "id", "confidence")} for s in live[row["batch"], row["incident"]]]:
             other.append((row["batch"], row["incident"]))
     if other:
@@ -216,8 +226,17 @@ def main(argv):
     pathlib.Path(argv[1]).write_text("[\n" + ",\n".join(json.dumps(r) for r in rows) + "\n]\n", encoding="utf-8")
 
 
-def first_of(suspects):
-    return {k: suspects[0][k] for k in ("kind", "id", "confidence")} if suspects else None
+def first_of(suspects, two=False):
+    """The part that an answer names. With `two`, two parts with the same confidence are one answer that names both (`also`).
+
+    Only the new engine says in its answer that it cannot tell two parts apart. The others are scored as in the first round.
+    """
+    if not suspects:
+        return None
+    first = {k: suspects[0][k] for k in ("kind", "id", "confidence")}
+    if two and len(suspects) > 1 and suspects[1]["confidence"] == first["confidence"]:
+        first["also"] = {k: suspects[1][k] for k in ("kind", "id")}
+    return first
 
 
 if __name__ == "__main__":

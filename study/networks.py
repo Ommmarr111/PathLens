@@ -1,10 +1,12 @@
 """The networks of the study: draws them, writes them down, and answers questions about them.
 
     python3 study/networks.py tuning            the two generated tuning networks, and the fault lists of all four
-    python3 study/networks.py test <number>     the 12 test networks and their fault lists
+    python3 study/networks.py test <number>     the 12 test networks of the first round and their fault lists
+    python3 study/networks.py new <number>      the 12 test networks of the second round (study/ROUND-2.md)
+    python3 study/networks.py trial <number>    12 networks of the second round's kind to try the tools on
 
 Every network is study/networks/<name>/topology.yaml, in the format of lab/topology.yaml, and plan.json with its ten runs
-(faults.py). drawn.json holds the number of the test networks and the frozen commit that drew them. The same number always gives the same networks. The test number does not exist before the freeze: it is the
+(faults.py). drawn.json holds the number of the test networks and the frozen commit that drew them, drawn-new.json that of the second round. The same number always gives the same networks. The test number does not exist before the freeze: it is the
 number that GitHub gives to the first check run of the frozen version (study/README.md).
 """
 import collections
@@ -221,24 +223,24 @@ def main(argv):
         for kind in TUNING:
             write(f"tuning-{kind}", kind, random.Random(f"{number} {kind}").choice(SIZES), number)
         names = ["v6", "pilot", *(f"tuning-{kind}" for kind in TUNING)]
-    elif len(argv) == 3 and argv[1] == "test" and argv[2].isdigit():
+    elif len(argv) == 3 and argv[1] in ("test", "new", "trial") and argv[2].isdigit():
         number, names = argv[2], []
         for kind in KINDS:
             for i, size in enumerate(sorted(random.Random(f"{number} {kind}").sample(SIZES, PER_KIND)), 1):
-                names.append(f"test-{kind}-{i}")
+                names.append(f"{argv[1]}-{kind}-{i}")
                 write(names[-1], kind, size, number)
     else:
         sys.exit(__doc__)
     import faults
     for name, on_hosts in zip(names, faults.deal(len(names), random.Random(f"{number} hosts"))):
         network = Network.load(name)
-        plan = faults.write_plan(network, on_hosts, random.Random(f"{number} faults {name}"))
+        plan = faults.write_plan(network, on_hosts, random.Random(f"{number} faults {name}"), slow_dns_program=argv[1] in ("new", "trial"))
         print(f"{name}: {len(network.routers)} routers, {len(network.links)} links, {len(network.service_links())} of them in use, "
               f"{len(network.dns_only_links())} only for DNS, {len(network.evidence_links())} in the evidence with ExtraHosts={','.join(network.extra_hosts())}\n"
               + "\n".join(f"  {r['group']:12} {r['scenario']['scenario_id']}" for r in plan))
-    if argv[1] == "test":
+    if argv[1] in ("test", "new"):
         frozen = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
-        (FOLDER / "drawn.json").write_text(json.dumps({"number": number, "frozen_commit": frozen}, indent=1) + "\n", encoding="utf-8")
+        (FOLDER / {"test": "drawn.json", "new": "drawn-new.json"}[argv[1]]).write_text(json.dumps({"number": number, "frozen_commit": frozen}, indent=1) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

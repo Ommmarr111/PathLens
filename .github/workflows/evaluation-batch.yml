@@ -1,4 +1,4 @@
-# BRANCH generalization-study ONLY: the runs of the generalization study (study/README.md). It has the name of the evaluation
+# BRANCH generalization-study-2 ONLY: the runs of the second round of the generalization study (study/ROUND-2.md). It has the name of the evaluation
 # batch of main because GitHub starts only workflows that exist there. Started by hand.
 # One job per network and round: its own machine, its own lab, ten runs, about 2 hours.
 name: Evaluation batch (NW-16)
@@ -71,7 +71,7 @@ jobs:
       - name: Install what the study tools need
         run: |
           pip install -r study/requirements.txt
-          git fetch --depth 1 origin main:refs/remotes/origin/main
+          git fetch --depth 1 origin main:refs/remotes/origin/main engine-0.3:refs/remotes/origin/engine-0.3
 
       - name: The host
         run: |

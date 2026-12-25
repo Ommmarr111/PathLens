@@ -99,13 +99,14 @@ class FaultLists(unittest.TestCase):
             self.assertEqual((plan["evidence_links"], plan["extra_hosts"]), (net.evidence_links(), net.extra_hosts()))
 
     def test_the_number_gives_the_test_networks_again(self):
-        if not (FOLDER / "drawn.json").exists():
-            self.skipTest("no test networks yet")
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(networks, "FOLDER", pathlib.Path(folder)), contextlib.redirect_stdout(io.StringIO()):
-            networks.main(["", "test", json.loads((FOLDER / "drawn.json").read_text(encoding="utf-8"))["number"]])
-            again = {f.relative_to(folder): f.read_bytes() for f in pathlib.Path(folder).glob("test-*/*")}
-        self.assertEqual(again, {f.relative_to(FOLDER): f.read_bytes() for f in FOLDER.glob("test-*/*")})
-        self.assertEqual(len(again), 24)
+        for kind, file in (("test", "drawn.json"), ("new", "drawn-new.json")):
+            if not (FOLDER / file).exists():
+                continue        # not drawn yet
+            with tempfile.TemporaryDirectory() as folder, mock.patch.object(networks, "FOLDER", pathlib.Path(folder)), contextlib.redirect_stdout(io.StringIO()):
+                networks.main(["", kind, json.loads((FOLDER / file).read_text(encoding="utf-8"))["number"]])
+                again = {f.relative_to(folder): f.read_bytes() for f in pathlib.Path(folder).glob(f"{kind}-*/*")}
+            self.assertEqual(again, {f.relative_to(FOLDER): f.read_bytes() for f in FOLDER.glob(f"{kind}-*/*")})
+            self.assertEqual(len(again), 24)
 
     def test_every_host_fault_comes_in_half_of_the_networks(self):
         for pair in zip(*faults.deal(12, random.Random(5))):
@@ -145,11 +146,11 @@ class LabFiles(unittest.TestCase):
                 text = "\n".join(line for line in written[path].splitlines() if not line.startswith("#"))
                 self.assertIsNone(re.search(r"10\.0\.\d|\bR\d\b", text), (name, path))
 
-    def test_engine_code_is_that_of_main(self):
-        main = subprocess.run(["git", "rev-parse", "--verify", "-q", "origin/main"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-        if not main:
-            self.skipTest("origin/main is not in this checkout; independence.sh checks this on every run")
-        self.assertEqual(subprocess.run(["git", "diff", "--quiet", "origin/main", "--", "backend", "ai-service", "lab", "scripts", "db"], cwd=ROOT).returncode, 0)
+    def test_the_engine_is_the_one_to_test(self):
+        for branch, folders in (("origin/engine-0.3", ("backend", "contracts")), ("origin/main", ("ai-service", "lab", "scripts", "db"))):
+            if subprocess.run(["git", "rev-parse", "--verify", "-q", branch], cwd=ROOT, capture_output=True).returncode:
+                self.skipTest(f"{branch} is not in this checkout; independence.sh checks this on every run")
+            self.assertEqual(subprocess.run(["git", "diff", "--quiet", branch, "--", *folders], cwd=ROOT).returncode, 0, branch)
 
 
 class LessData(unittest.TestCase):
@@ -236,9 +237,18 @@ class Scores(unittest.TestCase):
         self.assertAlmostEqual(score.sign_test(0, 6), 2 / 64)
 
     def test_outcomes(self):
-        link = {"kind": "link", "id": "L2"}
+        link, other = {"kind": "link", "id": "L2"}, {"kind": "link", "id": "L3"}
         self.assertEqual([score.outcome(*x) for x in ((None, None, None), (None, "i", link), (link, None, None), (link, "i", None), (link, "i", link), (link, "i", {"kind": "link", "id": "L3"}))],
                          ["quiet, as it should be", "false alarm", "not noticed", "no answer", "right", "wrong"])
+        dns = {"kind": "node", "id": "dns"}
+        self.assertEqual([score.outcome(link, "i", {**a, "also": b}) for a, b in ((link, dns), (dns, link), (other, dns))], ["one of two", "one of two", "wrong"])
+
+    def test_two_parts_with_the_same_confidence_are_one_answer(self):
+        suspects = [{"kind": "link", "id": "L4", "confidence": 0.5}, {"kind": "node", "id": "dns", "confidence": 0.5}]
+        self.assertEqual(levels.first_of(suspects, two=True), {**suspects[0], "also": {"kind": "node", "id": "dns"}})
+        self.assertEqual(levels.first_of(suspects), suspects[0], "the other analyzers are scored as in the first round")
+        suspects[1]["confidence"] = 0.4
+        self.assertEqual(levels.first_of(suspects, two=True), suspects[0])
 
 
 if __name__ == "__main__":

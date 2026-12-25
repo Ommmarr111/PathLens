@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Can the engine see the answer? Run after the faults, while everything is still up:  bash study/independence.sh <network> <batch folder>
-# 1. The back-end and the AI service are the code of main, and that code never names the fault list or the fault log.
+# 1. The back-end is the code of the branch engine-0.3, the AI service that of main, and that code never names the fault list or the fault log.
 # 2. No container can open the fault list, the fault log, the plan or the witness's notes.
 # 3. No evidence bundle contains a fault command, a scenario name or a run number.
 set -u
@@ -10,10 +10,10 @@ bad=0
 ok() { echo "PASS  $*"; }
 no() { echo "FAIL  $*"; bad=1; }
 
-if git diff --quiet origin/main -- backend ai-service db/platform/001_schema.sql db/platform/003_topology_path.sql; then
-  ok "back-end, rules and path search are the same as on main ($(git rev-parse --short origin/main))"
+if git diff --quiet origin/engine-0.3 -- backend && git diff --quiet origin/main -- ai-service db/platform/001_schema.sql db/platform/003_topology_path.sql; then
+  ok "back-end and rules are those of engine-0.3 ($(git rev-parse --short origin/engine-0.3)), the rest is that of main ($(git rev-parse --short origin/main))"
 else
-  no "back-end, rules or path search differ from main"
+  no "back-end, rules, AI service or path search are not the ones to test"
 fi
 if grep -rnE 'fault_log|scenario-catalogue|scenario_id|fault_type|plan\.json|witness' backend/src backend/config ai-service/pathlens_ai ai-service/prompts; then
   no "the code names the ground truth"

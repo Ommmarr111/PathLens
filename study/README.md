@@ -1,5 +1,7 @@
 # The generalization study
 
+**This page is the first round. The second round, with a changed engine, is in [`ROUND-2.md`](ROUND-2.md).**
+
 Can PathLens find the cause of a fault on networks that it has never seen, and what happens when some of the measurements are missing?
 
 **This page is written before the test networks exist.** After the freeze nothing on it changes. Results go to `study/results/`.

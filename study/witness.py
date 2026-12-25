@@ -66,7 +66,9 @@ def look(nodes, pids, networks, started):
     for node, name, line, start in programs(networks):
         running.add((node, name))
         key = None
-        if name == "iperf3" and " -c " in line:
+        if name == "sh" and "pkill -STOP -x dnsmasq" in line:
+            key = ("dns program slowed", node, "")
+        elif name == "iperf3" and " -c " in line:
             key = ("iperf3", node, line.split(" -c ")[1].split()[0])
         elif name == "sh" and "while :" in line and "seq" not in line:
             key = ("busy loops", node, "")
@@ -118,7 +120,8 @@ def expected(run_, far):
         "link_loss": lambda: [["port rule", target, f"loss {p['loss_pct']:g}%"]],
         "link_down": lambda: [["port down", target, ""]],
         "link_congestion": lambda: [["iperf3", node, far[target]]],
-        "dns_failure": lambda: [["port rule", "dns:eth0", f"delay {p['delay_ms']:g}ms"]] if p else [["dns server stopped", "dns", ""]],
+        "dns_failure": lambda: {"stop": [["dns server stopped", "dns", ""]], "slow_program": [["dns program slowed", "dns", ""]],
+                                "delay": [["port rule", "dns:eth0", f"delay {p.get('delay_ms', 0):g}ms"]]}[run_["variant"]],
         "db_overload": lambda: [["heavy queries", "database", ""]],
         "cpu_saturation": lambda: [["busy loops", "checkout", ""]],
         "none_double_traffic": lambda: [["extra requests", "client", ""]],
