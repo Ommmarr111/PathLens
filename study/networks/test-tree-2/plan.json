@@ -1,0 +1,196 @@
+{
+ "network": "test-tree-2",
+ "ways": {
+  "client to checkout": [
+   "L27",
+   "L26",
+   "L28",
+   "L23"
+  ],
+  "checkout to database": [
+   "L23",
+   "L21",
+   "L25"
+  ],
+  "checkout to dns": [
+   "L23",
+   "L28",
+   "L24"
+  ]
+ },
+ "dns_only_links": [
+  "L24"
+ ],
+ "extra_hosts": [
+  "dns"
+ ],
+ "evidence_links": [
+  "L21",
+  "L23",
+  "L24",
+  "L25",
+  "L26",
+  "L27",
+  "L28"
+ ],
+ "runs": [
+  {
+   "group": "host",
+   "expected": {
+    "kind": "node",
+    "id": "dns"
+   },
+   "scenario": {
+    "scenario_id": "dns-slow",
+    "fault_type": "dns_failure",
+    "variant": "delay",
+    "target": "dns",
+    "parameters": {
+     "delay_ms": 300
+    },
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "control",
+   "expected": null,
+   "scenario": {
+    "scenario_id": "none-traffic",
+    "fault_type": "none_double_traffic",
+    "variant": "requests",
+    "target": "client",
+    "parameters": {
+     "requests": 900
+    },
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L27"
+   },
+   "scenario": {
+    "scenario_id": "down-l27",
+    "fault_type": "link_down",
+    "variant": "ip_link",
+    "target": "C:eth1",
+    "parameters": {},
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "control",
+   "expected": null,
+   "scenario": {
+    "scenario_id": "none-collectors",
+    "fault_type": "none_collector_restart",
+    "variant": "restart",
+    "target": "E",
+    "parameters": {},
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L25"
+   },
+   "scenario": {
+    "scenario_id": "delay-weak-l25",
+    "fault_type": "link_delay",
+    "variant": "netem",
+    "target": "B:eth1",
+    "parameters": {
+     "delay_ms": 15
+    },
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L24"
+   },
+   "scenario": {
+    "scenario_id": "loss-strong-l24",
+    "fault_type": "link_loss",
+    "variant": "netem",
+    "target": "E:eth0",
+    "parameters": {
+     "loss_pct": 5
+    },
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L26"
+   },
+   "scenario": {
+    "scenario_id": "loss-weak-l26",
+    "fault_type": "link_loss",
+    "variant": "netem",
+    "target": "E:eth1",
+    "parameters": {
+     "loss_pct": 2
+    },
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L21"
+   },
+   "scenario": {
+    "scenario_id": "delay-strong-l21",
+    "fault_type": "link_delay",
+    "variant": "netem",
+    "target": "B:eth0",
+    "parameters": {
+     "delay_ms": 200
+    },
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "host",
+   "expected": {
+    "kind": "node",
+    "id": "checkout"
+   },
+   "scenario": {
+    "scenario_id": "checkout-busy",
+    "fault_type": "cpu_saturation",
+    "variant": "busy_loops",
+    "target": "checkout",
+    "parameters": {
+     "workers": 8
+    },
+    "duration_s": 180
+   }
+  },
+  {
+   "group": "link",
+   "expected": {
+    "kind": "link",
+    "id": "L28"
+   },
+   "scenario": {
+    "scenario_id": "full-l28",
+    "fault_type": "link_congestion",
+    "variant": "iperf3",
+    "target": "E:eth2",
+    "parameters": {},
+    "duration_s": 180
+   }
+  }
+ ]
+}
