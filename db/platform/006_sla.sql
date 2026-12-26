@@ -6,7 +6,7 @@ BEGIN;
 
 CREATE TABLE sla_daily (
     day                date NOT NULL,                       -- UTC day
-    service            text NOT NULL REFERENCES service (name),
+    service            text NOT NULL,                       -- no foreign key, as in incident (D-091)
     uptime_pct         double precision CHECK (uptime_pct BETWEEN 0 AND 100),
     uptime_status      text NOT NULL CHECK (uptime_status IN ('ok', 'no_data')),
     probe_samples      bigint NOT NULL CHECK (probe_samples >= 0),

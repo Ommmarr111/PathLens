@@ -17,13 +17,13 @@ public sealed class PrometheusProbeReader(PrometheusClient client, IOptions<Dete
     private const string Status = "probe_http_status_code";
     private const string Duration = "probe_duration_seconds";
 
-    public async Task<IReadOnlyList<ProbeSample>> ReadAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ProbeSample>> ReadAsync(
+        string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
     {
-        var options = detection.Value;
         var seconds = Math.Max(1, (int)Math.Ceiling((end - start).TotalSeconds));
         var query = string.Create(
             CultureInfo.InvariantCulture,
-            $"{{__name__=~\"{Success}|{Status}|{Duration}\",dst=\"{MetricCatalog.EscapeString(options.Service)}\",job=\"{MetricCatalog.EscapeString(options.UptimeJob)}\"}}[{seconds}s]");
+            $"{{__name__=~\"{Success}|{Status}|{Duration}\",dst=\"{MetricCatalog.EscapeString(service)}\",job=\"{MetricCatalog.EscapeString(detection.Value.UptimeJob)}\"}}[{seconds}s]");
         var series = await client.QuerySamplesAsync(query, end, cancellationToken);
 
         Dictionary<DateTimeOffset, double> Points(string name) => series

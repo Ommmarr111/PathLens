@@ -1,9 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using PathLens.Application.Common;
-using PathLens.Application.Options;
 using PathLens.Infrastructure.Tempo;
-using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace PathLens.UnitTests.Infrastructure.Tempo;
 
@@ -12,8 +10,7 @@ public class TempoTraceReaderTests
     private static readonly DateTimeOffset Start = DateTimeOffset.FromUnixTimeSeconds(1_796_323_500);
 
     private static TempoTraceReader Reader(FakeHttpHandler handler) => new(
-        new TempoClient(new HttpClient(handler) { BaseAddress = new Uri("http://tempo.test:3200/") }, NullLogger<TempoClient>.Instance),
-        MsOptions.Create(new TempoOptions { BaseUrl = "http://tempo.test:3200", ServiceName = "checkout" }));
+        new TempoClient(new HttpClient(handler) { BaseAddress = new Uri("http://tempo.test:3200/") }, NullLogger<TempoClient>.Instance));
 
     [Fact]
     public async Task GetSpansAsync_SearchThenEachTrace_ReturnsAllSpans()
@@ -24,7 +21,7 @@ public class TempoTraceReaderTests
             .Reply(HttpStatusCode.OK, Fixture.Read("trace-v2-post-checkout.json"))
             .Reply(HttpStatusCode.OK, Fixture.Read("trace-v2-get-products.json"));
 
-        var spans = await Reader(handler).GetSpansAsync(Start, Start.AddMinutes(15), 20, CancellationToken.None);
+        var spans = await Reader(handler).GetSpansAsync("checkout", Start, Start.AddMinutes(15), 20, CancellationToken.None);
 
         Assert.Equal(5, spans.Count);
         Assert.Equal("/api/v2/traces/0178606d23d05897322ff122e95c8e6e", handler.Requests[1].AbsolutePath);
@@ -39,7 +36,7 @@ public class TempoTraceReaderTests
             .Reply(HttpStatusCode.OK, search)
             .Reply(HttpStatusCode.OK, Fixture.Read("trace-v2-unknown.json"));
 
-        Assert.Empty(await Reader(handler).GetSpansAsync(Start, Start, 20, CancellationToken.None));
+        Assert.Empty(await Reader(handler).GetSpansAsync("checkout", Start, Start, 20, CancellationToken.None));
     }
 
     [Fact]

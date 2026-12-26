@@ -8,10 +8,13 @@ namespace PathLens.Application.Abstractions;
 /// </summary>
 public interface ITopologyRepository
 {
-    /// <summary>The latest seed, or <c>null</c> if the topology is not seeded (edge case 1).</summary>
+    /// <summary>The latest load, or <c>null</c> if no topology is stored (edge case 1).</summary>
     Task<TopologyMeta?> GetMetaAsync(CancellationToken cancellationToken);
 
     Task<TopologySnapshot> GetTopologyAsync(CancellationToken cancellationToken);
+
+    /// <summary>What PathLens watches in the stored network; <c>null</c> when its file names no service (D-091).</summary>
+    Task<Monitoring?> GetMonitoringAsync(CancellationToken cancellationToken);
 
     Task<bool> NodeExistsAsync(string nodeId, CancellationToken cancellationToken);
 

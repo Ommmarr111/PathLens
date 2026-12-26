@@ -22,6 +22,4 @@ public partial class SlaDaily
     public double? MttrS { get; set; }
 
     public DateTime ComputedAt { get; set; }
-
-    public virtual Service ServiceNavigation { get; set; } = null!;
 }

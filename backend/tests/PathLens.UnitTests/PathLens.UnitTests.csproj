@@ -25,6 +25,8 @@
   <!-- Real recorded replies (tests/fixtures), copied next to the tests. -->
   <ItemGroup>
     <None Include="..\fixtures\tempo\*.json" Link="Fixtures\tempo\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\fixtures\topology\*.yaml" Link="Fixtures\topology\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\lab\topology.yaml" Link="Fixtures\topology\lab.yaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\fixtures\prometheus\*.json" Link="Fixtures\prometheus\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\config\metric-catalog.json" Link="Fixtures\config\metric-catalog.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\config\rules.json" Link="Fixtures\config\rules.json" CopyToOutputDirectory="PreserveNewest" />

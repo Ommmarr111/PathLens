@@ -34,6 +34,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserSeeder>();
 builder.Services.AddHostedService<UserSeedingService>();
+builder.Services.AddScoped<TopologyImportService>();
+builder.Services.AddHostedService<TopologyFileService>();
 builder.Services.AddScoped<TopologyQueryService>();
 builder.Services.AddScoped<PathService>();
 builder.Services.AddScoped<HealthService>();

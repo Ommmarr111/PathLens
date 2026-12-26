@@ -196,7 +196,7 @@ public class AuthEndpointTests(PathLensApiFactory factory) : IClassFixture<PathL
         Assert.True(api.Count > 10);
         Assert.Equal(["api/auth/login", "api/auth/logout"], Routes(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null));
         Assert.Empty(Routes(e => e.Metadata.GetMetadata<IAuthorizeData>() is null));
-        Assert.Equal(["api/analysis"], Routes(e => e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => a.Roles == Roles.Admin)));
+        Assert.Equal(["api/analysis", "api/topology", "api/topology/check"], Routes(e => e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => a.Roles == Roles.Admin)));
     }
 
     private static string BadToken(string kind)

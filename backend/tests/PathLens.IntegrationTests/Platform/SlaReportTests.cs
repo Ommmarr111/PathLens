@@ -44,7 +44,7 @@ public sealed class SlaReportTests(PlatformDatabaseFixture database) : IAsyncLif
 
         public bool Down { get; set; }
 
-        public Task<IReadOnlyList<ProbeSample>> ReadAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<ProbeSample>> ReadAsync(string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<UptimeReading> ReadUptimeAsync(string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)

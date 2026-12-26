@@ -9,11 +9,11 @@ namespace PathLens.Application.Abstractions;
 public interface ITraceReader
 {
     /// <summary>
-    /// All spans of the configured service's traces in the time range, at most
+    /// All spans of the traces of <paramref name="service"/> in the time range, at most
     /// <paramref name="traceLimit"/> traces.
     /// </summary>
     Task<IReadOnlyList<SpanModel>> GetSpansAsync(
-        DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken);
+        string service, DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken);
 
     /// <summary>All spans of one trace, or <c>unknown_trace</c>.</summary>
     Task<Result<IReadOnlyList<SpanModel>>> GetTraceAsync(string traceId, CancellationToken cancellationToken);

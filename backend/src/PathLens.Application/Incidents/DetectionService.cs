@@ -8,12 +8,13 @@ namespace PathLens.Application.Incidents;
 
 /// <summary>
 /// One detection cycle (BE-12; Phase 2 Baseline §4.2): read the probe's recent past, evaluate it, and open, worsen or
-/// resolve the service's incident. It keeps no state between cycles. When Prometheus or the database fails, the exception
+/// resolve the incident of the watched service (<see cref="Domain.Topology.Monitoring"/>). It keeps no state between cycles. When Prometheus or the database fails, the exception
 /// goes to the loop and nothing opens or resolves.
 /// </summary>
 public sealed class DetectionService(
     IProbeReader probes,
     IIncidentRepository incidents,
+    ITopologyRepository topology,
     IOptions<DetectionOptions> detectionOptions,
     TimeProvider timeProvider,
     ILogger<DetectionService> logger)
@@ -23,26 +24,30 @@ public sealed class DetectionService(
 
     public async Task<IncidentDecision> RunCycleAsync(CancellationToken cancellationToken)
     {
-        var options = detectionOptions.Value;
-        var rules = options.Rules;
+        if ((await topology.GetMonitoringAsync(cancellationToken))?.Service is not { } service)
+        {
+            return new IncidentDecision.None();
+        }
+
+        var rules = detectionOptions.Value.Rules;
 
         // Evaluation times are multiples of the interval, so every cycle and a later replay judge the same windows.
         var to = FloorTo(timeProvider.GetUtcNow() - IngestDelay, rules.Interval);
         var from = to - IncidentLifecycle.HistoryLength(rules);
-        var samples = await probes.ReadAsync(from - rules.Window, to, cancellationToken);
+        var samples = await probes.ReadAsync(service, from - rules.Window, to, cancellationToken);
         var history = SymptomEvaluator.EvaluateRange(samples, from, to, rules);
 
-        var open = await incidents.FindOpenAsync(options.Service, cancellationToken);
+        var open = await incidents.FindOpenAsync(service, cancellationToken);
         var decision = IncidentLifecycle.Decide(history, open, rules);
         switch (decision)
         {
             case IncidentDecision.Open o:
-                var incident = Incident.Open(options.Service, o.Symptom, o.OpenedAt);
+                var incident = Incident.Open(service, o.Symptom, o.OpenedAt);
                 if (await incidents.OpenAsync(incident, cancellationToken))
                 {
                     logger.LogInformation(
                         "Incident {IncidentId} opened for {Service}: {Kind}, {Description}",
-                        incident.IncidentId, options.Service, o.Symptom.Kind, o.Symptom.Description);
+                        incident.IncidentId, service, o.Symptom.Kind, o.Symptom.Description);
                 }
 
                 break;
