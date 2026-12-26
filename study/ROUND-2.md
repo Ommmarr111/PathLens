@@ -50,10 +50,12 @@ The comparison with the simple comparison is reported without a pass mark, as be
 
 `python3 study/networks.py new <number>`: 3 trees, 3 rings, 3 campus networks and 3 meshes, by the same rules, with the names `new-...`. The number is again the id of the first check run of the frozen version.
 
+**New means new.** The script draws again when a network has the shape of an older one: the same links between the routers, and the four hosts at the same places, whatever the names. It compares with every network in `study/networks`, and with the new ones before it. A mesh of 4 routers has only one shape, which is used up, so new meshes have 5 to 8. The first round had no such rule, and its `test-campus-1` has the shape of `tuning-campus`. That did not help the engine of the first round, which was finished before both were drawn. The new engine was built after we had seen both.
+
 ## Before the freeze
 
 - **The stored evidence.** Both engines answered the 158 noticed faults of the first round and of the tuning networks again. Every right answer of the old engine stayed right, except the 10 delays at `dns:eth0` described above.
-- **A short trial in the lab:** three made-up networks (`trial-...`, number 0), each with the slow DNS program and one control run.
+- **A short trial in the lab** (GitHub run 51865327018): three made-up networks (`trial-tree-1`, `trial-campus-2`, `trial-mesh-1`, number 0), each with the slow DNS program and one control run. The witness saw every fault, and nothing broken between the runs. DNS lookups went from about 0.25 ms to 117 to 128 ms, and no link became slower. The new engine named the DNS server in 3 of 3 cases when it saw everything, and the server or its link without router pings. No false alarm. Nothing in the engine or the tools changed after it, except the rule about shapes above.
 
 ## The freeze
 

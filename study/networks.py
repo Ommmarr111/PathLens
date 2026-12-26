@@ -6,7 +6,8 @@
     python3 study/networks.py trial <number>    12 networks of the second round's kind to try the tools on
 
 Every network is study/networks/<name>/topology.yaml, in the format of lab/topology.yaml, and plan.json with its ten runs
-(faults.py). drawn.json holds the number of the test networks and the frozen commit that drew them, drawn-new.json that of the second round. The same number always gives the same networks. The test number does not exist before the freeze: it is the
+(faults.py). drawn.json holds the number of the test networks and the frozen commit that drew them, drawn-new.json that of the
+second round. The same number always gives the same networks. The number of a round does not exist before its freeze: it is the
 number that GitHub gives to the first check run of the frozen version (study/README.md).
 """
 import collections
@@ -26,6 +27,7 @@ HOSTS = ("client", "checkout", "database", "dns")
 TRAFFIC = {"client to checkout": ("client", "checkout"), "checkout to database": ("checkout", "database"), "checkout to dns": ("checkout", "dns")}
 KINDS = ("tree", "ring", "campus", "mesh")
 SIZES = range(4, 9)             # routers
+NEW_SIZES = {"mesh": range(5, 9)}   # second round: a mesh of 4 routers has only one shape, and the first round used it
 MOST_LINKS = 4                  # links to other routers on one router; the two cores of a campus may have more
 TUNING_NUMBER = 1
 TUNING = ("ring", "campus")     # v6 is a tree and the pilot network is a mesh
@@ -209,12 +211,34 @@ class Network:
         return self.in_order(links)
 
 
-def write(name, kind, size, number):
+def same_shape(a, b):
+    """Are two networks one drawing with other names? Same links between routers, and the four hosts at the same places."""
+    if len(a.routers) != len(b.routers) or len(a.links) != len(b.links):
+        return False
+
+    def fits(name):
+        done = len(name)
+        if done == len(a.routers):
+            return True
+        r = a.routers[done]
+        hosts = {h for h in HOSTS if a.place[h] == r}
+        return any(fits({**name, r: s}) for s in b.routers if s not in name.values() and hosts == {h for h in HOSTS if b.place[h] == s}
+                   and len(a.neighbours[r]) == len(b.neighbours[s])
+                   and all((o in a.neighbours[r]) == (t in b.neighbours[s]) for o, t in name.items()))
+    return fits({})
+
+
+def write(name, kind, size, number, used=()):
+    """Draws one network. A shape that is in `used` is drawn again: a rule of the second round, where new means new."""
     rng = random.Random(f"{number} {name}")
-    topology = topology_of(*draw(kind, size, rng), rng)
+    while True:
+        topology = topology_of(*draw(kind, size, rng), rng)
+        if not any(same_shape(Network(name, topology), other) for other in used):
+            break
     (FOLDER / name).mkdir(parents=True, exist_ok=True)
     title = f"{name}: a {kind} of {size} routers, drawn by study/networks.py from the number {number}. The rules are those of lab/topology.yaml."
     (FOLDER / name / "topology.yaml").write_text(as_yaml(topology, title), encoding="utf-8")
+    return Network(name, topology)
 
 
 def main(argv):
@@ -225,10 +249,13 @@ def main(argv):
         names = ["v6", "pilot", *(f"tuning-{kind}" for kind in TUNING)]
     elif len(argv) == 3 and argv[1] in ("test", "new", "trial") and argv[2].isdigit():
         number, names = argv[2], []
+        used = [Network.load(d.name) for d in sorted(FOLDER.iterdir()) if d.is_dir() and not d.name.startswith("new-")] if argv[1] == "new" else []
         for kind in KINDS:
-            for i, size in enumerate(sorted(random.Random(f"{number} {kind}").sample(SIZES, PER_KIND)), 1):
+            for i, size in enumerate(sorted(random.Random(f"{number} {kind}").sample(NEW_SIZES.get(kind, SIZES) if argv[1] == "new" else SIZES, PER_KIND)), 1):
                 names.append(f"{argv[1]}-{kind}-{i}")
-                write(names[-1], kind, size, number)
+                network = write(names[-1], kind, size, number, used)
+                if argv[1] == "new":
+                    used.append(network)
     else:
         sys.exit(__doc__)
     import faults

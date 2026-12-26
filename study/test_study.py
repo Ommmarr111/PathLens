@@ -81,6 +81,27 @@ class DrawnNetworks(unittest.TestCase):
             self.assertEqual(drawn(kind, 6, "x").topology, drawn(kind, 6, "x").topology)
 
 
+    def test_a_new_network_never_has_an_older_shape(self):
+        old = [Network.load(d.name) for d in sorted(FOLDER.iterdir()) if d.is_dir() and not d.name.startswith("new-")]
+        for network in old:
+            self.assertTrue(networks.same_shape(network, network))
+        self.assertTrue(networks.same_shape(Network.load("test-campus-1"), Network.load("tuning-campus")))
+        self.assertFalse(networks.same_shape(Network.load("test-campus-1"), Network.load("test-campus-2")))
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(networks, "FOLDER", pathlib.Path(folder)):
+            for number in range(5):
+                used = list(old)
+                for kind in KINDS:
+                    for size in networks.NEW_SIZES.get(kind, SIZES):
+                        network = networks.write(f"new-{kind}-{size}", kind, size, number, used)
+                        self.assertFalse(any(networks.same_shape(network, other) for other in used))
+                        used.append(network)
+        drawn_new = sorted(FOLDER.glob("new-*"))
+        if drawn_new:
+            new = [Network.load(d.name) for d in drawn_new]
+            self.assertEqual(len(new), 12)
+            self.assertFalse([(a.name, b.name) for a in new for b in old if networks.same_shape(a, b)])
+
+
 class FaultLists(unittest.TestCase):
     def plans(self):
         for folder in sorted(f for f in FOLDER.iterdir() if f.is_dir()):
