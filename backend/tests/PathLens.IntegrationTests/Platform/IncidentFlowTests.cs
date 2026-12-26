@@ -392,6 +392,14 @@ public sealed class IncidentFlowTests(PlatformDatabaseFixture database) : IAsync
         var found = await Call(r => r.FindAsync(incident.IncidentId, Ct));
         Assert.Equal((opened.AddSeconds(30), true), (found!.Incident.ResolvedAt, found.EvidenceReady));
         Assert.Null(found.TopSuspect);
+
+        // The incidents that a baseline window has to avoid (D-093): opened before, and open at that time or later.
+        Task<IReadOnlyList<Incident>> Earlier(int openFrom, int openedBefore, string service = "checkout") =>
+            Call(r => r.ListEarlierAsync(service, opened.AddSeconds(openFrom), opened.AddSeconds(openedBefore), Ct));
+        Assert.Equal(incident.IncidentId, Assert.Single(await Earlier(30, 1)).IncidentId);
+        Assert.Empty(await Earlier(31, 1));
+        Assert.Empty(await Earlier(-60, 0));
+        Assert.Empty(await Earlier(30, 1, "database"));
     }
 
     [Theory]

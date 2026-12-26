@@ -50,6 +50,8 @@ public class IncidentQueryServiceTests
         public Task<bool> ResolveAsync(string incidentId, DateTimeOffset resolvedAt, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<Incident>> ListWithoutEvidenceAsync(DateTimeOffset openedFrom, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Incident>> ListEarlierAsync(string service, DateTimeOffset openFrom, DateTimeOffset openedBefore, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     // Evidence and analyses are not reached in these cases.

@@ -148,6 +148,7 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
             time);
         return new EvidenceBuilder(
             repository,
+            new IncidentRepository(context),
             new PathFinder(context),
             new TopologyHealthService(linkMetrics, MsOptions.Create(new TopologyHealthOptions())),
             windows,
@@ -187,7 +188,7 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
-    private static async Task AddIncidentAsync(PlatformDbContext context, string id)
+    private static async Task AddIncidentAsync(PlatformDbContext context, string id, int opened = 0, int? resolved = null)
     {
         context.Incident.Add(new Incident
         {
@@ -195,8 +196,9 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
             AffectedService = "checkout",
             SymptomKind = "slow",
             SymptomDescription = "DB calls p95 rose",
-            Status = "open",
-            OpenedAt = OpenedAt.UtcDateTime,
+            Status = resolved is null ? "open" : "resolved",
+            OpenedAt = OpenedAt.AddSeconds(opened).UtcDateTime,
+            ResolvedAt = resolved is { } seconds ? OpenedAt.AddSeconds(seconds).UtcDateTime : null,
             Detector = "static",
             DetectorVersion = "1",
         });
@@ -298,7 +300,7 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         await WriteResultAsync("be15-l3-delay", first.ResultJson!);
 
         var row = await context.Analysis.AsNoTracking().SingleAsync(a => a.AnalysisId == "inc-be15-l3-rules-1", Ct);
-        Assert.Equal(("rules", "pathlens-rules", "0.3.0", true, "ok", "network"), (row.AnalyzerKind, row.AnalyzerName, row.AnalyzerVersion, row.Valid, row.Status, row.Layer));
+        Assert.Equal(("rules", "pathlens-rules", "0.3.1", true, "ok", "network"), (row.AnalyzerKind, row.AnalyzerName, row.AnalyzerVersion, row.Valid, row.Status, row.Layer));
         Assert.Null(row.Model);
         Assert.Equal("inc-be15-l3-b1", row.BundleId);
 
@@ -359,6 +361,47 @@ public class EvidenceBuilderTests(PlatformDatabaseFixture database)
         Assert.Equal(signals, bundle.DataQuality.Missing.Count);
 
         await WriteAsync("be15-no-data", Infrastructure.Evidence.EvidenceJson.Serialize(bundle));
+    }
+
+    /// <summary>
+    /// The same link cut twice in a few minutes: with the first cut in the baseline, the second one looked normal and the
+    /// engine named nobody (D-093). Times are seconds from <c>opened_at</c>; the usual window is -345 to -45.
+    /// </summary>
+    [Theory]
+    [InlineData(-900, -400, -345, -45)]     // over long enough: nothing changes
+    [InlineData(-400, -200, -170, -45)]     // the time since then is enough
+    [InlineData(-300, -90, -645, -345)]     // too little time since then: before it
+    public async Task EarlierIncident_IsNotInTheBaseline(int opened, int resolved, int start, int end)
+    {
+        database.RequireDocker();
+        await using var context = Context();
+        await using var transaction = await context.Database.BeginTransactionAsync(Ct);
+        await AddIncidentAsync(context, "inc-earlier", opened, resolved);
+        await AddIncidentAsync(context, "inc-now");
+        var windows = new FakeWindows(L3Delay, "mem");
+
+        var bundle = (await Builder(context, windows, new FakeTraces(_ => 2.5), new PgLog()).BuildAsync(NewIncident("inc-now"), Ct)).Value;
+
+        var expected = new TimeWindow(OpenedAt.AddSeconds(start), OpenedAt.AddSeconds(end));
+        Assert.Equal(expected, bundle.Windows.Baseline);
+        Assert.Equal([expected.End, Now], windows.Asked.Where(a => a.Canonical == "loss_pct").Select(a => a.End).Distinct().Order());
+        Assert.Equal(end != -45 || start != -345, bundle.DataQuality.Notes.Any(n => n.StartsWith("An earlier incident is close", StringComparison.Ordinal)));
+        await WriteAsync($"earlier-incident{resolved}", Infrastructure.Evidence.EvidenceJson.Serialize(bundle));
+    }
+
+    [Fact]
+    public async Task EarlierIncident_AndNothingMeasuredBeforeIt_TheUsualBaselineWithANote()
+    {
+        database.RequireDocker();
+        await using var context = Context();
+        await using var transaction = await context.Database.BeginTransactionAsync(Ct);
+        await AddIncidentAsync(context, "inc-earlier", -300, -90);
+        var windows = new FakeWindows((canonical, target, incident) => incident ? L3Delay(canonical, target, incident) : WindowReading.None, "mem");
+
+        var bundle = (await Builder(context, windows, new FakeTraces(_ => 2.5), new PgLog()).BuildAsync(NewIncident("inc-now"), Ct)).Value;
+
+        Assert.Equal(new TimeWindow(OpenedAt.AddSeconds(-345), OpenedAt.AddSeconds(-45)), bundle.Windows.Baseline);
+        Assert.Contains(bundle.DataQuality.Notes, n => n.StartsWith("The baseline window touches an earlier incident", StringComparison.Ordinal));
     }
 
     /// <summary>

@@ -30,8 +30,7 @@ public static class RuleEngine
         ArgumentNullException.ThrowIfNull(rules);
 
         var analyzer = new AnalyzerInfo(AnalyzerKind.Rules, Name, rules.Version, null);
-        var probeSignals = bundle.Links.SelectMany(l => l.Probes).SelectMany(p => new[] { p.LatencyMs, p.LossPct }).ToList();
-        var noProbes = probeSignals.All(s => s.Status != ValueStatus.Ok);
+        var noProbes = bundle.Links.SelectMany(l => l.Probes).All(p => p.LatencyMs.Status != ValueStatus.Ok && p.LossPct.Current is null);
 
         var findings = Findings(bundle, rules);
         var favoured = LayerRules.Apply(bundle, findings, rules.Thresholds);
@@ -119,7 +118,8 @@ public static class RuleEngine
                         $"RTT from {probe.SrcIf} to {probe.Dst} rose from {N(latency.Baseline)} ms to {N(latency.Current)} ms");
                 }
 
-                if (!IsOk(loss))
+                // A link that works loses nothing, so without a value from before the loss counts from zero (D-093).
+                if (loss.Current is not double lost)
                 {
                     continue;
                 }
@@ -129,10 +129,12 @@ public static class RuleEngine
                     Add(FindingType.LinkDown, CandidateKind.Link, link.LinkId, w.LinkDown, cap, $"/links/{i}/probes/{j}/loss_pct",
                         $"The probe from {probe.SrcIf} to {probe.Dst} lost {N(loss.Max)} % of packets at its worst: the link looks down");
                 }
-                else if (loss.Current - loss.Baseline is double more && more >= t.LossDeltaPct)
+                else if (lost - (loss.Baseline ?? 0) is var more && more >= t.LossDeltaPct)
                 {
                     Add(FindingType.Loss, CandidateKind.Link, link.LinkId, w.Loss, more / t.LossDeltaPct, $"/links/{i}/probes/{j}/loss_pct",
-                        $"Loss from {probe.SrcIf} to {probe.Dst} rose from {N(loss.Baseline)} % to {N(loss.Current)} %");
+                        loss.Baseline is null
+                            ? $"The probe from {probe.SrcIf} to {probe.Dst} lost {N(lost)} % of packets, and no value from before the incident is known"
+                            : $"Loss from {probe.SrcIf} to {probe.Dst} rose from {N(loss.Baseline)} % to {N(lost)} %");
                 }
             }
 

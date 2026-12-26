@@ -21,6 +21,13 @@ public interface IIncidentRepository
     /// <summary>Incidents opened at or after <paramref name="openedFrom"/> that have no evidence bundle, oldest first.</summary>
     Task<IReadOnlyList<Incident>> ListWithoutEvidenceAsync(DateTimeOffset openedFrom, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Incidents of the service opened before <paramref name="openedBefore"/> that were still open at
+    /// <paramref name="openFrom"/> or later, oldest first.
+    /// </summary>
+    Task<IReadOnlyList<Incident>> ListEarlierAsync(
+        string service, DateTimeOffset openFrom, DateTimeOffset openedBefore, CancellationToken cancellationToken);
+
     /// <summary>The newest <paramref name="limit"/> incidents opened in [start, end], newest first.</summary>
     Task<IReadOnlyList<IncidentSummary>> ListAsync(
         IncidentStatus? status, DateTimeOffset start, DateTimeOffset end, int limit, CancellationToken cancellationToken);

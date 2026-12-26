@@ -144,7 +144,7 @@ Builds a bundle that passes `scripts/ai_contracts.py bundle` [Confirmed tool, AI
 
 **Windows** [shape Confirmed from the AI-1 example: 5 min baseline ending 30 s before the incident window; values Assumption]:
 - `incident` = [`opened_at` − `WindowSeconds`, build time]
-- `baseline` = 300 s, ending 30 s before the incident window starts
+- `baseline` = 300 s, ending 30 s before the incident window starts. When an earlier incident is that close, it covers only the time without one: shorter (at least 30 s), or before that incident (D-093)
 
 **Sources per section**
 
