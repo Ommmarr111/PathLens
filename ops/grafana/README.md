@@ -12,6 +12,7 @@ Image `grafana/grafana:13.3.1`, service `grafana` in `/compose.yaml` (decisions.
 
 Open http://localhost:3000 (or `GRAFANA_PORT`), user `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env`.
 Without the lab there is no Prometheus, so the panels are empty and the data source shows an error.
+Grafana does not download its own extra plugins at the start (`GF_PLUGINS_PREINSTALL_DISABLED`, D-094). Prometheus and Tempo are in the image.
 
 ## The links dashboard
 
