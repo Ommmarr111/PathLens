@@ -46,4 +46,5 @@ With less data, every wrong answer has the same cause. All 10 wrong answers at l
 - The 15 faults on links that only DNS uses need the setting `Evidence:ExtraHosts`. Without it these links are not in the evidence, so at most 68 of 96 could be right.
 - We make the DNS server slow at its network card. A DNS server with a slow program would have normal pings, and this test does not contain one.
 - One fault at a time, 4 to 8 routers, one shortest way between every two hosts, one service.
+- Found after the test: `test-campus-1` has the same shape as `tuning-campus`, with other names, speeds and faults (4 routers leave few shapes). The engine was finished before both were drawn, so this network was new to the engine, but not to us. Without it 70 of 88 are right (80 %, rounded up from 79.5 %).
 - These 12 networks have now been seen. A changed engine needs new ones.
