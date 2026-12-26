@@ -36,3 +36,6 @@ export function formatDuration(seconds) {
 
 // Analyzer confidence, 0 to 1 -> "82 %".
 export const formatConfidence = (value) => (isMissing(value) ? MISSING : `${Math.round(value * 100)} %`)
+
+// Link capacity: 100 Mbps, 1 Gbps.
+export const formatCapacity = (mbps) => (mbps >= 1000 ? `${mbps / 1000} Gbps` : `${mbps} Mbps`)

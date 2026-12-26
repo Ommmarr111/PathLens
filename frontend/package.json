@@ -9,6 +9,7 @@
     "mock": "prism mock ../contracts/openapi.yaml --port 4600 --host 127.0.0.1",
     "build": "vite build",
     "lint": "eslint . && node scripts/gen-api.js --check",
+    "test": "node --test",
     "preview": "vite preview",
     "api:gen": "node scripts/gen-api.js"
   },
