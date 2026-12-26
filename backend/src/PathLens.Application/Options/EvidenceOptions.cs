@@ -14,9 +14,23 @@ public sealed class EvidenceOptions
     [Range(1, 86_400)]
     public int BaselineSeconds { get; set; } = 300;
 
-    /// <summary>Quiet gap between the end of the baseline window and the start of the incident window.</summary>
+    /// <summary>
+    /// Quiet gap between the baseline window and an incident: before the incident window, and after an earlier incident was
+    /// resolved. Not shorter than <c>Metrics:LossWindowSeconds</c>, or the loss of the earlier incident is still in it.
+    /// </summary>
     [Range(0, 86_400)]
     public int BaselineGapSeconds { get; set; } = 30;
+
+    /// <summary>
+    /// The baseline window may be this short when an earlier incident is close; with less free time it moves back before
+    /// that incident (D-093).
+    /// </summary>
+    [Range(1, 86_400)]
+    public int BaselineMinSeconds { get; set; } = 30;
+
+    /// <summary>The baseline window moves back at most this far before its usual place.</summary>
+    [Range(0, 604_800)]
+    public int BaselineLookbackSeconds { get; set; } = 86_400;
 
     /// <summary>The incident window starts this long before <c>opened_at</c> (the detection window, <c>Detection:WindowSeconds</c>).</summary>
     [Range(0, 86_400)]

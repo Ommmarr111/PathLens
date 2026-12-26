@@ -127,7 +127,7 @@ public class RuleEngineTests
 
         Assert.Equal(AnalysisStatus.Ok, result.Status);
         Assert.Equal(bundle.BundleId, result.BundleId);
-        Assert.Equal(new AnalyzerInfo(AnalyzerKind.Rules, "pathlens-rules", "0.3.0", null), result.Analyzer);
+        Assert.Equal(new AnalyzerInfo(AnalyzerKind.Rules, "pathlens-rules", "0.3.1", null), result.Analyzer);
         Assert.Equal(Layer.Network, result.Layer.Value);
         var top = result.Suspects[0];
         Assert.Equal((1, CandidateKind.Link, "L3", Layer.Network), (top.Rank, top.Kind, top.Id, top.Layer));
@@ -193,6 +193,28 @@ public class RuleEngineTests
         Assert.Equal(["L2", "R2"], result.Suspects.Select(s => s.Id));
         Assert.Contains("looks down", result.Suspects[0].Evidence[0].Observation, StringComparison.Ordinal);
         Assert.True(result.Suspects[0].Confidence > 0.9);
+    }
+
+    [Theory]
+    [InlineData(71.2, 100, "looks down")]
+    [InlineData(60.2, 96.667, "no value from before the incident is known")]
+    public void LossWithoutABaseline_CountsFromZero(double current, double max, string observation)
+    {
+        // The network had just started when L2 was cut: no probe value from before.
+        var bundle = Quiet();
+        foreach (var probe in bundle["links"]!.AsArray().SelectMany(l => l!["probes"]!.AsArray()))
+        {
+            Signal(probe!["loss_pct"]!, null, 0, 0, "no_data");
+            Signal(probe["latency_ms"]!, null, 0.4, 0.5, "no_data");
+        }
+
+        Signal(bundle["links"]![0]!["probes"]![0]!["loss_pct"]!, null, current, max, "no_data");
+
+        var (result, _) = Run($"loss-no-baseline-{current:0}", bundle);
+
+        Assert.Equal("L2", Assert.Single(result.Suspects).Id);
+        Assert.Contains(observation, result.Suspects[0].Evidence[0].Observation, StringComparison.Ordinal);
+        Assert.DoesNotContain("No link probe was measured", result.Summary, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -90,6 +90,18 @@ public sealed class IncidentRepository(Scaffolded.PlatformDbContext db) : IIncid
             return rows.Select(ToDomain).ToList();
         });
 
+    public Task<IReadOnlyList<Incident>> ListEarlierAsync(
+        string service, DateTimeOffset openFrom, DateTimeOffset openedBefore, CancellationToken cancellationToken) =>
+        PlatformDb.CallAsync<IReadOnlyList<Incident>>(async () =>
+        {
+            var (from, before) = (openFrom.UtcDateTime, openedBefore.UtcDateTime);
+            var rows = await db.Incident.AsNoTracking()
+                .Where(i => i.AffectedService == service && i.OpenedAt < before && (i.ResolvedAt == null || i.ResolvedAt >= from))
+                .OrderBy(i => i.OpenedAt)
+                .ToListAsync(cancellationToken);
+            return rows.Select(ToDomain).ToList();
+        });
+
     public Task<IReadOnlyList<IncidentSummary>> ListAsync(
         IncidentStatus? status, DateTimeOffset start, DateTimeOffset end, int limit, CancellationToken cancellationToken) =>
         PlatformDb.CallAsync(async () =>

@@ -163,6 +163,7 @@ public class OptionsValidationTests
     {
         Assert.Empty(Validate(new EvidenceOptions()));
         Assert.NotEmpty(Validate(new EvidenceOptions { BaselineSeconds = 0 }));
+        Assert.NotEmpty(Validate(new EvidenceOptions { BaselineMinSeconds = 0 }));
     }
 
     private static List<ValidationResult> Validate(object options)

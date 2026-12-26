@@ -16,7 +16,8 @@ namespace PathLens.Application.Evidence;
 /// Builds the evidence bundle of one incident (BE-15; Phase 2 Baseline §4.4; <c>contracts/ai/evidence-bundle.schema.json</c>).
 /// <list type="bullet">
 /// <item>Windows: incident = [<c>opened_at</c> − <c>IncidentLeadSeconds</c>, build time]; baseline = <c>BaselineSeconds</c>
-/// ending <c>BaselineGapSeconds</c> before the incident window.</item>
+/// ending <c>BaselineGapSeconds</c> before the incident window, or shorter or earlier when an earlier incident is that
+/// close (<see cref="BaselineWindow"/>, D-093).</item>
 /// <item>Paths: client → the service's node, then the service's node → its database (<see cref="Monitoring"/>).</item>
 /// <item>Candidates: every link and node on the paths and on the way to the dns node, except the client.</item>
 /// <item>Signals: Prometheus means and max over each window; health and reachability: the map colours at build time.</item>
@@ -28,6 +29,7 @@ namespace PathLens.Application.Evidence;
 /// </summary>
 public sealed class EvidenceBuilder(
     ITopologyRepository repository,
+    IIncidentRepository incidents,
     IPathFinder pathFinder,
     TopologyHealthService health,
     IWindowMetricsReader metrics,
@@ -55,9 +57,6 @@ public sealed class EvidenceBuilder(
             return Error.Validation(new Dictionary<string, string[]> { ["opened_at"] = ["must be before the build time"] });
         }
 
-        var baselineEnd = incidentWindow.Start.AddSeconds(-options.BaselineGapSeconds);
-        var windows = new BundleWindows(new TimeWindow(baselineEnd.AddSeconds(-options.BaselineSeconds), baselineEnd), incidentWindow);
-
         if (await repository.GetMetaAsync(cancellationToken) is not { } meta)
         {
             return CommonErrors.TopologyNotLoaded;
@@ -71,6 +70,9 @@ public sealed class EvidenceBuilder(
                 ["affected_service"] = [$"'{incident.AffectedService}' is not the watched service of the topology"],
             });
         }
+
+        var notes = new List<string>();
+        var windows = new BundleWindows(await BaselineAsync(incident, incidentWindow, notes, cancellationToken), incidentWindow);
 
         // Paths of the service's calls: client → service, service → database.
         var paths = new List<NetworkPath>();
@@ -157,8 +159,6 @@ public sealed class EvidenceBuilder(
         await Task.WhenAll(reads.Values.SelectMany(r => new[] { r.Baseline, r.Current }));
         var read = reads.ToDictionary(r => r.Key, r => (Baseline: r.Value.Baseline.Result, Current: r.Value.Current.Result), StringComparer.Ordinal);
 
-        var notes = new List<string>();
-
         var linkEvidence = links.Select((link, i) =>
         {
             var linkHealth = healthResult.Value.Links.First(h => h.LinkId == link.Id);
@@ -240,6 +240,43 @@ public sealed class EvidenceBuilder(
             new DataQuality([], notes));
 
         return bundle with { DataQuality = new DataQuality(MissingPointers(bundle), notes) };
+    }
+
+    /// <summary>The usual baseline window, or free time next to it when an earlier incident touches it, with a note that says so.</summary>
+    private async Task<TimeWindow> BaselineAsync(
+        BundleIncident incident, TimeWindow incidentWindow, List<string> notes, CancellationToken cancellationToken)
+    {
+        var options = evidenceOptions.Value;
+        var gap = TimeSpan.FromSeconds(options.BaselineGapSeconds);
+        var shortest = TimeSpan.FromSeconds(Math.Min(options.BaselineMinSeconds, options.BaselineSeconds));
+        var end = incidentWindow.Start - gap;
+        var usual = new TimeWindow(end.AddSeconds(-options.BaselineSeconds), end);
+        var earliest = usual.Start.AddSeconds(-options.BaselineLookbackSeconds);
+
+        var earlier = await incidents.ListEarlierAsync(incident.AffectedService, earliest - gap, incident.OpenedAt, cancellationToken);
+        var busy = earlier.Select(i => new TimeWindow(
+            i.OpenedAt.AddSeconds(-options.IncidentLeadSeconds) - gap, (i.ResolvedAt ?? incident.OpenedAt) + gap));
+        var chosen = BaselineWindow.Choose(usual, busy, shortest, earliest);
+        if (chosen == usual)
+        {
+            return usual;
+        }
+
+        if (chosen is not null)
+        {
+            // Free of incidents can also mean that nothing ran yet. The probe that the detector uses tells; half of the
+            // shortest window is enough, because single samples can be missing.
+            var probe = await metrics.ReadWindowAsync(
+                "uptime_success_pct", [Target(("dst", incident.AffectedService))], chosen.Start, chosen.End, cancellationToken);
+            if (probe.Readings[0].PresentShare * (chosen.End - chosen.Start) >= shortest / 2)
+            {
+                notes.Add("An earlier incident is close, so the baseline window is not the usual one: it covers only time without an incident.");
+                return chosen;
+            }
+        }
+
+        notes.Add("The baseline window touches an earlier incident and there is no other measured time without one, so a part that was already broken then can look normal.");
+        return usual;
     }
 
     private DbCalls DbCallsOf(

@@ -157,7 +157,9 @@ Copied exactly from `/contracts/openapi.yaml` (v1.1 §6.1). `Phase2PlaceholdersC
 | `Analysis:DelaySeconds` | 60 | after `opened_at`, or at resolve if earlier (D-072) |
 | `Analysis:AutoAnalyzers` | `rules` | `rules,ai` in Compose, `ANALYSIS_AUTO_ANALYZERS` in `.env` (D-080); `ai` runs in its own loop (D-082) |
 | `Evidence:BaselineSeconds` | 300 | AI-1 example; fits `quiet_before_s` = 420 (D-069) |
-| `Evidence:BaselineGapSeconds` | 30 | AI-1 example |
+| `Evidence:BaselineGapSeconds` | 30 | AI-1 example; also kept after an earlier incident (D-093) |
+| `Evidence:BaselineMinSeconds` | 30 | shortest baseline window beside an earlier incident (D-093) |
+| `Evidence:BaselineLookbackSeconds` | 86400 | how far the baseline window may move back (D-093) |
 | `Rules:Path` | `config/rules.json` | thresholds and weights; version = `analyzer.version` |
 | `AiService:BaseUrl` | — (env) | Required when `ai` is in `AutoAnalyzers` |
 | `AiService:TimeoutSeconds` | 60 | Longer than `AI_MODEL_TIMEOUT_S` (55) of the service (D-080) |
