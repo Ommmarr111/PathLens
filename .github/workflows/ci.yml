@@ -365,7 +365,7 @@ jobs:
 
       # Settings: /.yamllint.yaml
       - name: Lint
-        run: yamllint --strict lab/topology.yaml
+        run: yamllint --strict lab/topology.yaml lab/examples/*.yaml
 
   lab:
     name: Lab network (routes, shaping, qdisc drops, checkout in the lab)
@@ -499,6 +499,64 @@ jobs:
       - name: Stop
         if: always()
         run: $COMPOSE down -v
+
+  other-network:
+    name: Another network from its file (lab/network.sh)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE: docker compose --env-file .env.example --profile lab
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Passwords for this run only
+        run: |
+          for name in DEMO_DB_PASSWORD PLATFORM_DB_PASSWORD AUTH_ADMIN_PASSWORD AUTH_VIEWER_PASSWORD AUTH_JWT_SIGNING_KEY GRAFANA_ADMIN_PASSWORD; do
+            password="$(openssl rand -hex 16)"
+            echo "::add-mask::$password"
+            echo "$name=$password" >> "$GITHUB_ENV"
+          done
+
+      - name: Bridge traffic through iptables (br_netfilter), as on hosts where Docker turns it on
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
+
+      # D-092: other names, addresses and roles than the lab, two ways of the same length and a second cable. The command ends
+      # only when every ping, the uptime probe and the DNS probe answer.
+      - name: Start the example network (lab/examples/shop.yaml)
+        run: bash lab/network.sh up lab/examples/shop.yaml
+
+      # A cut link that only the database calls cross, then a slow link on the way of the users: one incident each, and the
+      # rules name the link.
+      - name: A cut link and a slow link are found
+        run: |
+          open_incidents() { $COMPOSE exec -T platform-db psql -U platform -d platform -Atc "SELECT count(*) FROM incident WHERE status = 'open';"; }
+          quiet() { for _ in $(seq 1 48); do [ "$(open_incidents)" = 0 ] && return 0; sleep 5; done; echo "::error::An incident stays open"; return 1; }
+          runs=""
+          for fault in "L7 cut link_down farm:p5" "L2 slow link_delay edge:ge-0.0.1"; do
+            read -r link how type port <<< "$fault"
+            quiet
+            start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            bash lab/network.sh break "$link" "$how"
+            sleep 75
+            bash lab/network.sh repair "$link"
+            end="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            runs="$runs${runs:+, }{\"run_id\": \"$link\", \"scenario_id\": \"$link-$how\", \"fault_type\": \"$type\", \"target\": \"$port\", \"target_link\": \"$link\", \"start\": \"$start\", \"end\": \"$end\", \"status\": \"completed\"}"
+          done
+          quiet
+          echo "{\"runs\": [$runs]}" | $COMPOSE --profile e2e run --rm -T e2e-check python -I /e2e/incident-check.py /dev/stdin
+
+      - name: Logs
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs pathlens-backend-1 2>&1 | grep -v '"LogLevel":"Information"' | tail -100
+          docker logs web1 2>&1 | tail -50
+
+      - name: Stop
+        if: always()
+        run: bash lab/network.sh down
 
   full-stack-lab:
     name: Full stack on the lab (back-end on real lab data)
