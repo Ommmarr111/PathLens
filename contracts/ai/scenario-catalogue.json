@@ -141,7 +141,7 @@
       "negative_case": false,
       "expected_symptom": ["slow", "errors", "unavailable"],
       "expected_signals": [
-        "the DNS probe (dns_lookup_s, DO-5b) fails (stop) or slows by delay_ms (delay)",
+        "the DNS probe (dns_lookup_s, DO-5b) fails (stop) or gets slow (slow_program, delay)",
         "links and DB calls stay normal"
       ],
       "variants": {
@@ -159,7 +159,16 @@
           "inject": ["docker exec pathlens-dns tc qdisc replace dev eth0 root netem delay {delay_ms}ms"],
           "undo": ["docker exec pathlens-dns sh /lab/apply-tbf.sh"],
           "confirmed_on_lab": true,
-          "notes": "The commands use the node container pathlens-dns, which has tc; dnsmasq shares its network namespace. The delay is on dns:eth0 (L4), so a network analyzer can also see it as extra latency on L4; the expected answer is still layer dns, node dns."
+          "notes": "The commands use the node container pathlens-dns, which has tc; dnsmasq shares its network namespace. The delay is on dns:eth0, which is one end of L4, so every ping over L4 is late as well and nothing tells it from a slow L4. No scenario uses it since D-089: slow_program is the slow DNS server."
+        },
+        "slow_program": {
+          "parameters": {
+            "pause_s": {"type": "number", "default": 0.3, "min": 0.05, "max": 0.7, "unit": "s"}
+          },
+          "inject": ["docker exec -d {container} sh -c 'while :; do pkill -STOP -x dnsmasq; sleep {pause_s}; pkill -CONT -x dnsmasq; sleep 0.02; done'"],
+          "undo": ["docker exec {container} pkill -f while", "docker exec {container} pkill -CONT -x dnsmasq"],
+          "confirmed_on_lab": false,
+          "notes": "The DNS program itself is slow (D-089): it stands still for pause_s, works for 20 ms, and so on. A lookup waits up to pause_s. The kernel of the node still answers pings at once, so L4 stays normal."
         }
       }
     },
@@ -266,7 +275,7 @@
     {"scenario_id": "f4-down-l2", "fault_type": "link_down", "variant": "ip_link", "target": "R1:eth0", "parameters": {}, "duration_s": 60},
     {"scenario_id": "f4-down-l3", "fault_type": "link_down", "variant": "ip_link", "target": "R1:eth1", "parameters": {}, "duration_s": 60},
     {"scenario_id": "f5-dns-stop", "fault_type": "dns_failure", "variant": "stop", "target": "dns", "parameters": {}, "duration_s": 90},
-    {"scenario_id": "f5-dns-delay", "fault_type": "dns_failure", "variant": "delay", "target": "dns", "parameters": {"delay_ms": 300}, "duration_s": 90},
+    {"scenario_id": "f5-dns-slow", "fault_type": "dns_failure", "variant": "slow_program", "target": "dns", "parameters": {"pause_s": 0.3}, "duration_s": 90},
     {"scenario_id": "f6-db-overload", "fault_type": "db_overload", "variant": "heavy_queries", "target": "database", "parameters": {"sessions": 16}, "duration_s": 90},
     {"scenario_id": "f7-cpu-checkout", "fault_type": "cpu_saturation", "variant": "busy_loops", "target": "checkout", "parameters": {"workers": 8}, "duration_s": 90},
     {"scenario_id": "f8-microburst-l2", "fault_type": "microburst", "variant": "iperf3_bursts", "target": "R1:eth0", "parameters": {"bursts": 5, "burst_s": 2, "gap_s": 13}, "duration_s": 75},

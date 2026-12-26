@@ -13,9 +13,9 @@ namespace PathLens.Domain.Engine;
 /// <item>Findings: link probes (latency up, loss up, loss 100 % = down), utilisation, queue drops; node unreachable,
 /// container down, CPU up; DB time up on the database node; DNS lookups slow or failing on the dns node. Only <c>ok</c> Signals count.</item>
 /// <item>Score: Σ weight × min(deviation ÷ threshold, cap) per candidate, × <c>OffPathFactor</c> when the candidate is on
-/// no path, × <c>LayerFactor</c> when <see cref="LayerRules"/> favour it. A router is a suspect only through a node finding, so network faults land on links.</item>
+/// no path, × <c>LayerFactor</c> when <see cref="LayerRules"/> favour it. Two parts that the evidence cannot tell apart get the same score. A router is a suspect only through a node finding, so network faults land on links.</item>
 /// <item>Rank by score (on-path first on ties, then candidate order); confidence = score ÷ total, 3 decimals.</item>
-/// <item>Refuse (<c>insufficient_evidence</c>) when nothing has a score, or when every link probe Signal is missing.</item>
+/// <item>Refuse (<c>insufficient_evidence</c>) when nothing has a score. Without any link probe the other Signals still count (D-089).</item>
 /// </list>
 /// </summary>
 public static class RuleEngine
@@ -31,13 +31,15 @@ public static class RuleEngine
 
         var analyzer = new AnalyzerInfo(AnalyzerKind.Rules, Name, rules.Version, null);
         var probeSignals = bundle.Links.SelectMany(l => l.Probes).SelectMany(p => new[] { p.LatencyMs, p.LossPct }).ToList();
-        if (probeSignals.Count > 0 && probeSignals.All(s => s.Status != ValueStatus.Ok))
-        {
-            return Refuse(bundle, analyzer, producedAt, "Every link probe value is missing, so the rule engine cannot tell where the problem is.");
-        }
+        var noProbes = probeSignals.All(s => s.Status != ValueStatus.Ok);
 
         var findings = Findings(bundle, rules);
         var favoured = LayerRules.Apply(bundle, findings, rules.Thresholds);
+        if (LayerRules.LinkLikeDns(bundle, findings) is { } link)
+        {
+            findings.Add(link);
+        }
+
         var onPath = bundle.Paths.SelectMany(p => p.Links.Select(l => (CandidateKind.Link, l)))
             .Concat(bundle.Paths.SelectMany(p => p.Hops.SelectMany(h => new[] { (CandidateKind.Node, h.FromNode), (CandidateKind.Node, h.ToNode) })))
             .ToHashSet();
@@ -59,7 +61,9 @@ public static class RuleEngine
 
         if (scored.Count == 0)
         {
-            return Refuse(bundle, analyzer, producedAt, "No link or node in the bundle is out of its normal range, so the rule engine names no suspect.");
+            return Refuse(bundle, analyzer, producedAt, noProbes
+                ? "Every link probe value is missing and nothing else is out of its normal range, so the rule engine cannot tell where the problem is."
+                : "No link or node in the bundle is out of its normal range, so the rule engine names no suspect.");
         }
 
         var total = scored.Sum(s => s.Score);
@@ -74,8 +78,13 @@ public static class RuleEngine
 
         var top = suspects[0];
         var layerConfidence = Rounding.Round3(scored.Where(s => s.Candidate.Layer == top.Layer).Sum(s => s.Score) / total);
-        var summary = $"{bundle.Incident.AffectedService} is {Symptom(bundle)}. The rule engine blames the {Text(top.Layer)} layer, "
-                      + $"most likely {Text(top.Kind)} {top.Id}: {top.Evidence[0].Observation}.";
+        // Equal confidence means that the evidence fits both parts (D-089).
+        var summary = $"{bundle.Incident.AffectedService} is {Symptom(bundle)}. "
+                      + (suspects.Count > 1 && suspects[1].Confidence == top.Confidence
+                          ? $"The evidence fits {Text(top.Kind)} {top.Id} and {Text(suspects[1].Kind)} {suspects[1].Id} equally well: "
+                            + $"{top.Evidence[0].Observation}; {suspects[1].Evidence[0].Observation}."
+                          : $"The rule engine blames the {Text(top.Layer)} layer, most likely {Text(top.Kind)} {top.Id}: {top.Evidence[0].Observation}.")
+                      + (noProbes ? " No link probe was measured, so a slow or broken link can stay unseen." : "");
 
         return new AnalysisResult(
             AnalysisResult.CurrentSchemaVersion,
@@ -103,9 +112,10 @@ public static class RuleEngine
             {
                 var probe = link.Probes[j];
                 var (latency, loss) = (probe.LatencyMs, probe.LossPct);
-                if (IsOk(latency) && latency.Current - latency.Baseline is double rise && rise >= t.LatencyDeltaMs)
+                var limit = Math.Max(t.LatencyDeltaMs, t.LatencyDeltaRatio * latency.Baseline ?? 0);
+                if (IsOk(latency) && latency.Current - latency.Baseline is double rise && rise >= limit)
                 {
-                    Add(FindingType.Latency, CandidateKind.Link, link.LinkId, w.Latency, rise / t.LatencyDeltaMs, $"/links/{i}/probes/{j}/latency_ms",
+                    Add(FindingType.Latency, CandidateKind.Link, link.LinkId, w.Latency, rise / limit, $"/links/{i}/probes/{j}/latency_ms",
                         $"RTT from {probe.SrcIf} to {probe.Dst} rose from {N(latency.Baseline)} ms to {N(latency.Current)} ms");
                 }
 
@@ -169,8 +179,11 @@ public static class RuleEngine
             }
         }
 
-        var server = bundle.DbCalls.ServerMs;
+        // Calls that lost more time outside the database than inside it do not point at the database.
+        var (server, outside) = (bundle.DbCalls.ServerMs, bundle.DbCalls.OutsideDbMs);
+        var lostOutside = outside.Current.P95 - outside.Baseline.P95 ?? 0;
         if (server.Baseline.P95 is > 0 and double before && server.Current.P95 is double now && now / before >= t.ServerMsRatio
+            && now - before >= lostOutside
             && bundle.Nodes.Any(n => n.NodeId == bundle.DbCalls.To))
         {
             Add(FindingType.DbTime, CandidateKind.Node, bundle.DbCalls.To, w.DbTime, now / before / t.ServerMsRatio, "/db_calls/server_ms",

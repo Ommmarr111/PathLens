@@ -1,4 +1,5 @@
 using PathLens.Domain.Evidence;
+using PathLens.Domain.Metrics;
 
 namespace PathLens.Domain.Engine;
 
@@ -9,7 +10,7 @@ namespace PathLens.Domain.Engine;
 /// </summary>
 public static class LayerRules
 {
-    private static readonly FindingType[] LinkBroken = [FindingType.LinkDown, FindingType.Loss];
+    private static readonly FindingType[] SlowsDns = [FindingType.LinkDown, FindingType.Loss, FindingType.Latency];
 
     public static IReadOnlyList<FavouredCandidate> Apply(EvidenceBundle bundle, IReadOnlyCollection<Finding> findings, RuleThresholds thresholds)
     {
@@ -21,6 +22,35 @@ public static class LayerRules
         DbCallRules(bundle, findings, thresholds, favoured);
         DnsRules(bundle, findings, favoured);
         return favoured;
+    }
+
+    /// <summary>
+    /// The link to the dns host when it explains slow or failing lookups as well as the server does: no ping over it was
+    /// measured, and the server's program runs. Null when the evidence decides between the two.
+    /// </summary>
+    public static Finding? LinkLikeDns(EvidenceBundle bundle, IReadOnlyCollection<Finding> findings)
+    {
+        ArgumentNullException.ThrowIfNull(bundle);
+        ArgumentNullException.ThrowIfNull(findings);
+
+        var dns = bundle.ServiceProbes.Dns.Target;
+        if (!OnlyDnsSuffers(bundle, findings) || Has(findings, FindingType.NodeDown, dns))
+        {
+            return null;
+        }
+
+        for (var i = 0; i < bundle.Links.Count; i++)
+        {
+            var link = bundle.Links[i];
+            if (IsLinkOf(link, dns) && !findings.Any(f => f.Kind == CandidateKind.Link && f.Id == link.LinkId)
+                && link.Probes.All(p => p.LatencyMs.Status != ValueStatus.Ok && p.LossPct.Status != ValueStatus.Ok))
+            {
+                return new Finding(FindingType.Unchecked, CandidateKind.Link, link.LinkId, findings.Where(f => f.Id == dns).Sum(f => f.Score),
+                    $"/links/{i}/probes", $"No ping over {link.LinkId}, the link to {dns}, was measured, and a fault on it looks the same");
+            }
+        }
+
+        return null;
     }
 
     private static void DbCallRules(EvidenceBundle bundle, IReadOnlyCollection<Finding> findings, RuleThresholds thresholds, List<FavouredCandidate> favoured)
@@ -48,7 +78,7 @@ public static class LayerRules
             {
                 favoured.AddRange(new[] { calls.From, calls.To }.Where(node => Has(findings, FindingType.Cpu, node)).Select(node =>
                     new FavouredCandidate(CandidateKind.Node, node, "/db_calls/outside_db_ms",
-                        $"DB calls got slower ({measured}) while every link on their path is normal, so they wait for the busy {node} host")));
+                        $"DB calls got slower ({measured}) while no link on their path is out of its normal range, so they wait for the busy {node} host")));
             }
         }
         else if (serverUp)
@@ -68,28 +98,37 @@ public static class LayerRules
     private static void DnsRules(EvidenceBundle bundle, IReadOnlyCollection<Finding> findings, List<FavouredCandidate> favoured)
     {
         var dns = bundle.ServiceProbes.Dns.Target;
-        var onCallPath = bundle.Paths.SelectMany(p => p.Links).ToHashSet();
-        if (!(Has(findings, FindingType.DnsFailed, dns) || Has(findings, FindingType.DnsTime, dns))
-            || findings.Any(f => f.Kind == CandidateKind.Link && onCallPath.Contains(f.Id)))
+        if (!OnlyDnsSuffers(bundle, findings))
         {
             return;
         }
 
-        // A link that is down or loses packets explains the DNS failure. Latency alone does not decide: a slow dns host
-        // answers pings late too, so its link shows the same rise.
+        // A link that is down, loses packets or is slow explains the DNS trouble. The dns host answers pings in its kernel, so a
+        // slow server program leaves them as fast as before (D-089).
         var broken = bundle.Links
-            .Where(l => l.Utilisation.Any(u => u.FromNode == dns || u.ToNode == dns))
-            .Where(l => findings.Any(f => f.Kind == CandidateKind.Link && f.Id == l.LinkId && LinkBroken.Contains(f.Type)))
+            .Where(l => IsLinkOf(l, dns))
+            .Where(l => findings.Any(f => f.Kind == CandidateKind.Link && f.Id == l.LinkId && SlowsDns.Contains(f.Type)))
             .Select(l => l.LinkId)
             .ToList();
         favoured.AddRange(broken.Select(link => new FavouredCandidate(CandidateKind.Link, link, "/service_probes/dns",
             $"DNS lookups suffer, and {link} is the link to {dns}")));
-        if (broken.Count == 0)
+        if (broken.Count == 0 && LinkLikeDns(bundle, findings) is null)
         {
             favoured.Add(new FavouredCandidate(CandidateKind.Node, dns, "/service_probes/dns",
-                "DNS lookups suffer while every link on the call paths of the service is normal"));
+                "DNS lookups suffer, and no link on the call paths of the service is out of its normal range"));
         }
     }
+
+    /// <summary>Lookups are slow or fail, and no link on a call path has a finding.</summary>
+    private static bool OnlyDnsSuffers(EvidenceBundle bundle, IReadOnlyCollection<Finding> findings)
+    {
+        var dns = bundle.ServiceProbes.Dns.Target;
+        var onCallPath = bundle.Paths.SelectMany(p => p.Links).ToHashSet();
+        return (Has(findings, FindingType.DnsFailed, dns) || Has(findings, FindingType.DnsTime, dns))
+               && !findings.Any(f => f.Kind == CandidateKind.Link && onCallPath.Contains(f.Id));
+    }
+
+    private static bool IsLinkOf(LinkEvidence link, string node) => link.Utilisation.Any(u => u.FromNode == node || u.ToNode == node);
 
     private static bool Has(IEnumerable<Finding> findings, FindingType type, string node) =>
         findings.Any(f => f.Type == type && f.Kind == CandidateKind.Node && f.Id == node);

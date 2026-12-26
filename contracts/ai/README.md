@@ -77,7 +77,7 @@ analysis result (rules | AI) + its evidence bundle ──► evaluation ◄─�
 | 2 | `link_delay` | network | `R1:eth0`, `R1:eth1` | link L2 / L3 | 200 ms netem delay, 90 s |
 | 3 | `link_congestion` | network | `R1:eth0`, `R1:eth1` (10 Mbit only) | link L2 / L3 | iperf3 R1 → far end, 60 s |
 | 4 | `link_down` | network | `R1:eth0`, `R1:eth1` | link L2 / L3 | `ip link set down`, 60 s |
-| 5 | `dns_failure` | dns | `dns` | node dns | container stopped; 300 ms delay |
+| 5 | `dns_failure` | dns | `dns` | node dns | container stopped; slow DNS program (stands still for 0.3 s at a time) |
 | 6 | `db_overload` | database | `database` | node database | 16 CPU-bound sessions in PostgreSQL, 90 s |
 | 7 | `cpu_saturation` | application | `checkout` | node checkout | 8 busy loops in the checkout container, 90 s |
 | 8 | `microburst` | network | `R1:eth0`, `R1:eth1` (10 Mbit only) | link L2 / L3 | 5 × 2 s iperf3 bursts, 13 s apart |
@@ -122,7 +122,7 @@ False positives (incidents that belong to no run) and consistency across repeats
 
 1. **George's NW-9 runs and this format.** `lab-runs.py` writes `runs.json` (phases with a free-text `where`). Its congestion and loss commands are the same as scenarios `f3-congestion-l2` and `f1-loss-l3` (tests check that), but the loss there was 10 %, not the catalogue's 5 %. The Phase 2 fault runner should write `fault_log.json` in this format directly.
 2. **Values to agree** (`evaluation` in the catalogue): 2 repeats per scenario (28 runs ≥ 20), 420 s quiet before each run (agreed by Omar, D-069: the baseline window reaches about 345 s back), 60 s grace.
-3. **Fault 5 (closed by NW-11, D-064).** checkout resolves the database through `dnsmasq` on every request and a DNS probe runs every second. The scenarios stop the container `dnsmasq` or delay `dns:eth0`; NW-14 confirmed both.
+3. **Fault 5 (closed by NW-11, D-064).** checkout resolves the database through `dnsmasq` on every request and a DNS probe runs every second. The scenarios stop the container `dnsmasq` or slow its program; NW-14 confirmed the first one. Until D-089 the second one delayed `dns:eth0`, which is one end of L4.
 4. **CPU limits for faults 6 and 7 (closed by NW-12, D-065).** `checkout` and `database` run with `cpus: 0.5`. NW-14 raised the defaults from 2 to 8 workers and from 4 to 16 sessions (D-071): with 2 workers the uptime probe sometimes saw nothing (5 ms, as without a fault), now it goes from 3 to 10 ms to about 80 to 300 ms.
 5. **All 14 scenarios confirmed on the lab (closed by NW-14, D-071).** Each was injected by the fault runner and gave its expected signals from Prometheus (workflow "Fault runs", run 51105760199). `server_ms` and `outside_db_ms` were not checked there. 5 % loss on L2 made 19 % of the uptime probes time out, and with `dnsmasq` stopped every probe gets no answer, so `errors` was added to the expected symptoms of `link_loss` and `unavailable` to those of `dns_failure`; a microburst on L3 raises the probe's mean only from 3 to 8 ms.
 6. **netem replaces tbf** on the target interface while loss or delay runs (as in NW-9), so that link is unshaped during the fault. Fine for loss and delay; to keep shaping, netem and tbf would have to be chained.
