@@ -45,7 +45,7 @@ public sealed class IncidentFlowTests(PlatformDatabaseFixture database) : IAsync
     /// <summary>A probe every second: 205 ms during the 90 s fault, else 5 ms.</summary>
     private sealed class FakeProbe(DateTimeOffset faultStart) : IProbeReader
     {
-        public Task<IReadOnlyList<ProbeSample>> ReadAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ProbeSample>> ReadAsync(string service, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
         {
             var samples = new List<ProbeSample>();
             for (var t = start.AddSeconds(1); t <= end; t = t.AddSeconds(1))
@@ -79,7 +79,7 @@ public sealed class IncidentFlowTests(PlatformDatabaseFixture database) : IAsync
 
     private sealed class NoTraces : ITraceReader
     {
-        public Task<IReadOnlyList<SpanModel>> GetSpansAsync(DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<SpanModel>> GetSpansAsync(string service, DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<SpanModel>>([]);
 
         public Task<Result<IReadOnlyList<SpanModel>>> GetTraceAsync(string traceId, CancellationToken cancellationToken) => throw new NotSupportedException();

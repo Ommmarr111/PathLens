@@ -1,6 +1,6 @@
 -- PathLens platform database: schema (Baseline §4.1, §6; decisions.md D-021).
 -- Plain SQL, no EF migrations. Run order: 001_schema.sql, 002_seed.sql, 003_topology_path.sql.
--- The back-end reads these tables only (EF Core database-first, Guidelines §9.1).
+-- The back-end writes these tables in one place only, when it loads another topology file (D-091).
 
 BEGIN;
 
@@ -39,11 +39,20 @@ CREATE TABLE alias (
     node_id text NOT NULL REFERENCES node (id)
 );
 
--- One row per seed.
+-- What PathLens watches in this network: the `monitoring` section of the file (D-091). No row = nothing is watched.
+CREATE TABLE monitoring (
+    service       text PRIMARY KEY REFERENCES service (name),
+    client_node   text NOT NULL REFERENCES node (id),              -- the users' side: the HTTP probe starts here
+    database_node text REFERENCES node (id),                       -- null: the service calls no database
+    dns_node      text REFERENCES node (id)                        -- null: the network has no resolver
+);
+
+-- One row per load; the newest one describes the topology that is stored now.
 CREATE TABLE topology_meta (
     version_label text,
     source_hash   text NOT NULL,
-    loaded_at     timestamptz NOT NULL DEFAULT now()
+    loaded_at     timestamptz NOT NULL DEFAULT now(),
+    source        text NOT NULL DEFAULT 'file' CHECK (source IN ('file', 'upload'))
 );
 
 COMMIT;

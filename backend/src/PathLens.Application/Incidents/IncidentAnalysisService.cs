@@ -20,6 +20,7 @@ public sealed class IncidentAnalysisService(
     EvidenceBuilder builder,
     IEvidenceRepository evidence,
     AnalysisService analysis,
+    ITopologyRepository topology,
     IOptions<AnalysisOptions> analysisOptions,
     TimeProvider timeProvider,
     ILogger<IncidentAnalysisService> logger)
@@ -36,8 +37,10 @@ public sealed class IncidentAnalysisService(
         var options = analysisOptions.Value;
         var now = timeProvider.GetUtcNow();
         var waiting = await incidents.ListWithoutEvidenceAsync(now - MaxAge, cancellationToken);
+        var watched = (await topology.GetMonitoringAsync(cancellationToken))?.Service;
         var done = new List<string>();
-        foreach (var incident in waiting.Where(i => i.Status == IncidentStatus.Resolved || i.OpenedAt.AddSeconds(options.DelaySeconds) <= now))
+        // Evidence is built on the stored topology, so an incident from another network gets none.
+        foreach (var incident in waiting.Where(i => i.AffectedService == watched).Where(i => i.Status == IncidentStatus.Resolved || i.OpenedAt.AddSeconds(options.DelaySeconds) <= now))
         {
             var built = await builder.BuildAsync(
                 new BundleIncident(incident.IncidentId, incident.OpenedAt, incident.AffectedService, incident.Symptom), cancellationToken);

@@ -11,6 +11,9 @@
 #   - aliases = node id, container name, every IP of the node
 #   - service names under `services` are the exact from/to names in traces (R5)
 #   - `subnet` on links is informational (LN = 10.0.N.0/24)
+#   - `label` is the name PathLens shows for this network
+#   - `monitoring` says what PathLens watches (D-091): the service, the node its
+#     users sit on, and the nodes it calls. `database` and `dns` can be left out
 #   - monitoring (Prometheus, Grafana, back end) runs on a separate management
 #     network and is NOT part of this graph
 #
@@ -23,6 +26,13 @@
 #   checkout -> database : L5, L2, L3, L6   (crosses R2, R1, R3)
 
 version: 1
+label: v6
+
+monitoring:
+  service: checkout
+  client: client
+  database: database
+  dns: dns
 
 nodes:
   # ------------------------------------------------------------- routers

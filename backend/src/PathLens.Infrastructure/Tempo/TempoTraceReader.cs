@@ -1,7 +1,5 @@
-using Microsoft.Extensions.Options;
 using PathLens.Application.Abstractions;
 using PathLens.Application.Common;
-using PathLens.Application.Options;
 
 namespace PathLens.Infrastructure.Tempo;
 
@@ -10,12 +8,12 @@ namespace PathLens.Infrastructure.Tempo;
 /// range, then fetch each trace. Keeping the DB CLIENT spans and the record rules are the
 /// TraceRecordService's job (Guidelines §7).
 /// </summary>
-public sealed class TempoTraceReader(TempoClient client, IOptions<TempoOptions> options) : ITraceReader
+public sealed class TempoTraceReader(TempoClient client) : ITraceReader
 {
     public async Task<IReadOnlyList<SpanModel>> GetSpansAsync(
-        DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken)
+        string service, DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken)
     {
-        var searchReply = await client.SearchAsync(options.Value.ServiceName, start, end, traceLimit, cancellationToken);
+        var searchReply = await client.SearchAsync(service, start, end, traceLimit, cancellationToken);
         var traceIds = TempoSpanParser.ParseSearch(searchReply);
 
         var spans = new List<SpanModel>();

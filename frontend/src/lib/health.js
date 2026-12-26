@@ -1,3 +1,5 @@
+import { rolesOf } from './monitoring.js'
+
 // Joins the topology with TopologyHealth and LinkMetricsSnapshot. A link or node that the health
 // response does not list, or every one of them when health is null (request failed), is "unknown":
 // no evidence, so never green. Colours come only from `status` (D-015), never from the numbers.
@@ -26,8 +28,10 @@ export function linkRows(topology, health, metrics) {
 export function nodeRows(topology, health) {
   if (!topology) return []
   const byId = new Map((health?.nodes ?? []).map((h) => [h.node_id, h]))
+  const roles = rolesOf(topology.monitoring)
   return topology.nodes.map((node) => ({
     ...node,
+    role: roles[node.id],
     status: byId.get(node.id)?.status ?? 'unknown',
     reasons: byId.get(node.id)?.reasons ?? [],
   }))

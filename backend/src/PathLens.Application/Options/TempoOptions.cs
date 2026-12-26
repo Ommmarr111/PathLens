@@ -17,9 +17,6 @@ public sealed class TempoOptions : IValidatableObject
     [Range(1, int.MaxValue)]
     public int TimeoutSeconds { get; set; } = 10;
 
-    [Required]
-    public string ServiceName { get; set; } = "checkout";
-
     /// <summary>
     /// <c>Tempo:Attributes:*</c>: span attribute names from <c>/contracts/span-attributes.md</c>. No defaults in
     /// code (Guidelines §10): the values are in appsettings.json, and the app does not start without them.

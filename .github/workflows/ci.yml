@@ -589,7 +589,8 @@ jobs:
           }
           failed=0
           echo "--- Everything except analysis"
-          run --exclude-checks positive_data_acceptance --exclude-tag analysis --exclude-operation-id getLinkMetricsRange || failed=1
+          # Not importTopology: a file that the test makes up could replace the lab's network. checkTopology reads the same way.
+          run --exclude-checks positive_data_acceptance --exclude-tag analysis --exclude-operation-id getLinkMetricsRange --exclude-operation-id importTopology || failed=1
           echo "--- Analysis"
           run --exclude-checks positive_data_acceptance,not_a_server_error --include-tag analysis || failed=1
           exit "$failed"

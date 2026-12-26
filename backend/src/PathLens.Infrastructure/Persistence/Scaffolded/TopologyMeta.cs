@@ -10,4 +10,6 @@ public partial class TopologyMeta
     public string SourceHash { get; set; } = null!;
 
     public DateTime LoadedAt { get; set; }
+
+    public string Source { get; set; } = null!;
 }

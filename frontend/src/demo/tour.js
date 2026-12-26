@@ -31,8 +31,8 @@ const STEPS = [
     page: '/overview',
     element: '#tour-path',
     popover: {
-      title: 'The demo path',
-      description: 'Every checkout → database call crosses L5, L2, L3 and L6. Each link shows its live status.',
+      title: 'The path of the calls',
+      description: 'Every database call of the watched service crosses these links. Each link shows its live status.',
     },
   },
   {
@@ -47,8 +47,8 @@ const STEPS = [
     page: '/topology',
     element: '#tour-map',
     popover: {
-      title: 'The lab topology',
-      description: 'Routers, hosts and links with their capacity. The dots run along the demo path. Select a link for its metrics.',
+      title: 'The network',
+      description: 'Routers, hosts and links with their capacity. The dots run along the path of the calls. Select a link for its metrics.',
     },
   },
   {

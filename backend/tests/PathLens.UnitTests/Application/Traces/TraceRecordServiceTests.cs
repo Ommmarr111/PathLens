@@ -23,7 +23,7 @@ public class TraceRecordServiceTests
     {
         public int? AskedTraceLimit { get; private set; }
 
-        public Task<IReadOnlyList<SpanModel>> GetSpansAsync(DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<SpanModel>> GetSpansAsync(string service, DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken)
         {
             AskedTraceLimit = traceLimit;
             return Task.FromResult<IReadOnlyList<SpanModel>>(spans);
@@ -38,17 +38,20 @@ public class TraceRecordServiceTests
         }
     }
 
-    private sealed class FakeTopology(bool seeded = true) : ITopologyRepository
+    private sealed class FakeTopology(bool seeded = true, bool watched = true) : ITopologyRepository
     {
         private static readonly Dictionary<string, string> Aliases = new()
         {
-            ["checkout"] = "checkout", ["database"] = "database", ["10.0.6.10"] = "database",
+            ["database"] = "database", ["10.0.6.10"] = "database",
         };
 
         public Task<TopologyMeta?> GetMetaAsync(CancellationToken cancellationToken) =>
             Task.FromResult(seeded ? new TopologyMeta("v6", "sha256:00", Now) : null);
 
         public Task<TopologySnapshot> GetTopologyAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<Monitoring?> GetMonitoringAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(watched ? new Monitoring("checkout", "checkout", "client", "database", "dns") : null);
 
         public Task<bool> NodeExistsAsync(string nodeId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -92,9 +95,9 @@ public class TraceRecordServiceTests
         new(trace, "aaaaaaaaaaaaaaaa", null, SpanKind.Server, Ns(Now.AddSeconds(-secondsAgo)), Ns(Now.AddSeconds(-secondsAgo + 1)), "checkout",
             new Dictionary<string, string>());
 
-    private static TraceRecordService Service(FakeTraces traces, OneMsRtt? source = null, bool seeded = true) => new(
+    private static TraceRecordService Service(FakeTraces traces, OneMsRtt? source = null, bool seeded = true, bool watched = true) => new(
         traces,
-        new FakeTopology(seeded),
+        new FakeTopology(seeded, watched),
         source ?? new OneMsRtt(),
         MsOptions.Create(new TempoOptions
         {
@@ -124,6 +127,17 @@ public class TraceRecordServiceTests
         Assert.Null(first.OutsideDbMs);   // edge case 16
         Assert.Equal(new SkippedCounts(0, 0), list.Skipped);
         Assert.False(list.Truncated);
+    }
+
+    [Fact]
+    public async Task ListAsync_NothingIsWatched_HasNoRecordsAndDoesNotAskTempo()
+    {
+        var traces = new FakeTraces(Db(Trace1, "00f067aa0ba902b7", 30, 12.4));
+
+        var list = (await Service(traces, watched: false).ListAsync(null, null, null, CancellationToken.None)).Value;
+
+        Assert.Empty(list.Records);
+        Assert.Null(traces.AskedTraceLimit);
     }
 
     [Fact]

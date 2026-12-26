@@ -1,12 +1,12 @@
 -- PathLens platform database: incidents, evidence bundles, analyses (Phase 2; P2 Baseline §4.1,
 -- §4.3; Guidelines Phase 2 Addendum §4). Plain SQL, no EF migrations. Runs after 004_users.sql.
--- The back-end writes these tables; the topology tables stay read-only.
+-- The back-end writes these tables.
 
 BEGIN;
 
 CREATE TABLE incident (
     incident_id         text PRIMARY KEY CHECK (incident_id ~ '^[A-Za-z0-9._-]{1,64}$'),  -- OpenAPI IncidentId
-    affected_service    text NOT NULL REFERENCES service (name),
+    affected_service    text NOT NULL,  -- no foreign key: an incident outlives the network it was on (D-091)
     symptom_kind        text NOT NULL CHECK (symptom_kind IN ('slow', 'errors', 'unavailable')),
     symptom_description text NOT NULL,
     status              text NOT NULL CHECK (status IN ('open', 'resolved')),

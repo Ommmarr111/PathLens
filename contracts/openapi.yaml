@@ -1,9 +1,10 @@
 openapi: 3.0.3
 info:
   title: PathLens API
-  version: 1.1.0
+  version: 1.2.0
   description: |
-    PathLens API contract, version 1.1 (Dec 24, 2026, D-085): Phase 1 v1.0 plus the Phase 2 operations.
+    PathLens API contract, version 1.2 (Dec 26, 2026, D-091): version 1.1 (Phase 1 and Phase 2, D-085) plus
+    `checkTopology`, `importTopology` and `Topology.monitoring`.
     To change it, open a PR with the `contract-change` label. The back-end lead approves it (Execution Plan §6).
 
     Conventions
@@ -19,7 +20,8 @@ info:
     - Authentication (Phase 2): every operation needs a token (JWT) except `login` and `logout`.
       The UI sends it in the HttpOnly cookie `pathlens_token` that `login` sets; other clients send
       `Authorization: Bearer <access_token>`. If both are sent, the header counts.
-      Role `viewer` may call every GET; role `admin` may also call `runAnalysis`.
+      Role `viewer` may call every GET; role `admin` may also call `runAnalysis`,
+      `checkTopology` and `importTopology`.
       No or bad token → 401 `unauthorized`; wrong role → 403 `forbidden`.
     - Evidence bundles and analysis results are defined by `/contracts/ai/evidence-bundle.schema.json` and
       `/contracts/ai/analysis-result.schema.json` (JSON Schema 2020-12). This file refers to them as opaque objects;
@@ -75,7 +77,7 @@ paths:
     get:
       tags: [topology]
       operationId: getTopology
-      summary: Static topology graph (seeded from Topology.yaml)
+      summary: The stored network (loaded from a topology file)
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '200':
@@ -83,37 +85,57 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Topology' }
-              example:
-                version_label: v6
-                nodes:
-                  - { id: R1, type: router, services: [], interfaces: [
-                      { id: 'R1:eth0', ifname: eth0, ip: 10.0.2.1, link_id: L2 },
-                      { id: 'R1:eth1', ifname: eth1, ip: 10.0.3.1, link_id: L3 },
-                      { id: 'R1:eth2', ifname: eth2, ip: 10.0.4.1, link_id: L4 },
-                      { id: 'R1:eth3', ifname: eth3, ip: 10.0.7.1, link_id: L7 } ] }
-                  - { id: R2, type: router, services: [], interfaces: [
-                      { id: 'R2:eth0', ifname: eth0, ip: 10.0.2.2, link_id: L2 },
-                      { id: 'R2:eth1', ifname: eth1, ip: 10.0.5.1, link_id: L5 } ] }
-                  - { id: R3, type: router, services: [], interfaces: [
-                      { id: 'R3:eth0', ifname: eth0, ip: 10.0.3.2, link_id: L3 },
-                      { id: 'R3:eth1', ifname: eth1, ip: 10.0.6.1, link_id: L6 } ] }
-                  - { id: checkout, type: host, services: [checkout], interfaces: [
-                      { id: 'checkout:eth0', ifname: eth0, ip: 10.0.5.10, link_id: L5 } ] }
-                  - { id: database, type: host, services: [database], interfaces: [
-                      { id: 'database:eth0', ifname: eth0, ip: 10.0.6.10, link_id: L6 } ] }
-                  - { id: client, type: host, services: [], interfaces: [
-                      { id: 'client:eth0', ifname: eth0, ip: 10.0.7.10, link_id: L7 } ] }
-                  - { id: dns, type: host, services: [], interfaces: [
-                      { id: 'dns:eth0', ifname: eth0, ip: 10.0.4.10, link_id: L4 } ] }
-                links:
-                  - { id: L2, a: 'R1:eth0', b: 'R2:eth0', capacity_mbps: 10, subnet: 10.0.2.0/24 }
-                  - { id: L3, a: 'R1:eth1', b: 'R3:eth0', capacity_mbps: 10, subnet: 10.0.3.0/24 }
-                  - { id: L4, a: 'R1:eth2', b: 'dns:eth0', capacity_mbps: 100, subnet: 10.0.4.0/24 }
-                  - { id: L5, a: 'R2:eth1', b: 'checkout:eth0', capacity_mbps: 100, subnet: 10.0.5.0/24 }
-                  - { id: L6, a: 'R3:eth1', b: 'database:eth0', capacity_mbps: 100, subnet: 10.0.6.0/24 }
-                  - { id: L7, a: 'R1:eth3', b: 'client:eth0', capacity_mbps: 100, subnet: 10.0.7.0/24 }
+              examples:
+                v6: { $ref: '#/components/examples/TopologyV6' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [topology]
+      operationId: importTopology
+      summary: Replace the stored network by the one of a topology file
+      description: |
+        Checks the file like `checkTopology` and stores it in one step: the map, paths, detection and reports use the new
+        network from then on. Earlier incidents and SLA days are kept. An open incident of a service that the new network
+        does not watch is resolved. Metrics appear once Prometheus has series with the names of the new network.
+        Admin only.
+      requestBody:
+        $ref: '#/components/requestBodies/TopologyFile'
+      responses:
+        '200':
+          description: The network that is stored now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Topology' }
+              examples:
+                v6: { $ref: '#/components/examples/TopologyV6' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/topology/check:
+    post:
+      tags: [topology]
+      operationId: checkTopology
+      summary: Read a topology file without storing it
+      description: |
+        Returns the network that `importTopology` would store, or 400 `validation_failed` with every problem of the file
+        under `errors.content`. Nothing changes. Admin only.
+      requestBody:
+        $ref: '#/components/requestBodies/TopologyFile'
+      responses:
+        '200':
+          description: The network of the file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Topology' }
+              examples:
+                v6: { $ref: '#/components/examples/TopologyV6' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /api/topology/health:
     get:
@@ -707,6 +729,71 @@ components:
       required: true
       schema: { type: string, format: date }
 
+  requestBodies:
+    TopologyFile:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/TopologyFile' }
+          example:
+            content: |
+              version: 1
+              label: small-shop
+              monitoring:
+                service: shop
+                client: laptop
+              nodes:
+                - id: R1
+                  type: router
+                  interfaces:
+                    - {id: "R1:eth0", ip: 10.0.1.1, link: L1}
+                    - {id: "R1:eth1", ip: 10.0.2.1, link: L2}
+                - id: laptop
+                  type: host
+                  interfaces:
+                    - {id: "laptop:eth0", ip: 10.0.1.10, link: L1}
+                - id: web
+                  type: host
+                  services: [shop]
+                  interfaces:
+                    - {id: "web:eth0", ip: 10.0.2.10, link: L2}
+              links:
+                - {id: L1, a: "R1:eth0", b: "laptop:eth0", capacity_mbps: 100, subnet: 10.0.1.0/24}
+                - {id: L2, a: "R1:eth1", b: "web:eth0", capacity_mbps: 100, subnet: 10.0.2.0/24}
+
+  examples:
+    TopologyV6:
+      value:
+        version_label: v6
+        monitoring: { service: checkout, service_node: checkout, client_node: client, database_node: database, dns_node: dns }
+        nodes:
+          - { id: R1, type: router, services: [], interfaces: [
+              { id: 'R1:eth0', ifname: eth0, ip: 10.0.2.1, link_id: L2 },
+              { id: 'R1:eth1', ifname: eth1, ip: 10.0.3.1, link_id: L3 },
+              { id: 'R1:eth2', ifname: eth2, ip: 10.0.4.1, link_id: L4 },
+              { id: 'R1:eth3', ifname: eth3, ip: 10.0.7.1, link_id: L7 } ] }
+          - { id: R2, type: router, services: [], interfaces: [
+              { id: 'R2:eth0', ifname: eth0, ip: 10.0.2.2, link_id: L2 },
+              { id: 'R2:eth1', ifname: eth1, ip: 10.0.5.1, link_id: L5 } ] }
+          - { id: R3, type: router, services: [], interfaces: [
+              { id: 'R3:eth0', ifname: eth0, ip: 10.0.3.2, link_id: L3 },
+              { id: 'R3:eth1', ifname: eth1, ip: 10.0.6.1, link_id: L6 } ] }
+          - { id: checkout, type: host, services: [checkout], interfaces: [
+              { id: 'checkout:eth0', ifname: eth0, ip: 10.0.5.10, link_id: L5 } ] }
+          - { id: database, type: host, services: [database], interfaces: [
+              { id: 'database:eth0', ifname: eth0, ip: 10.0.6.10, link_id: L6 } ] }
+          - { id: client, type: host, services: [], interfaces: [
+              { id: 'client:eth0', ifname: eth0, ip: 10.0.7.10, link_id: L7 } ] }
+          - { id: dns, type: host, services: [], interfaces: [
+              { id: 'dns:eth0', ifname: eth0, ip: 10.0.4.10, link_id: L4 } ] }
+        links:
+          - { id: L2, a: 'R1:eth0', b: 'R2:eth0', capacity_mbps: 10, subnet: 10.0.2.0/24 }
+          - { id: L3, a: 'R1:eth1', b: 'R3:eth0', capacity_mbps: 10, subnet: 10.0.3.0/24 }
+          - { id: L4, a: 'R1:eth2', b: 'dns:eth0', capacity_mbps: 100, subnet: 10.0.4.0/24 }
+          - { id: L5, a: 'R2:eth1', b: 'checkout:eth0', capacity_mbps: 100, subnet: 10.0.5.0/24 }
+          - { id: L6, a: 'R3:eth1', b: 'database:eth0', capacity_mbps: 100, subnet: 10.0.6.0/24 }
+          - { id: L7, a: 'R1:eth3', b: 'client:eth0', capacity_mbps: 100, subnet: 10.0.7.0/24 }
+
   responses:
     BadRequest:
       description: Validation failed (`validation_failed`) or invalid time range (`invalid_time_range`)
@@ -847,11 +934,33 @@ components:
 
     Topology:
       type: object
-      required: [version_label, nodes, links]
+      required: [version_label, monitoring, nodes, links]
       properties:
-        version_label: { type: string, nullable: true }
+        version_label: { type: string, nullable: true, description: 'The name of the network: `label` in its file' }
+        monitoring:
+          allOf: [ { $ref: '#/components/schemas/Monitoring' } ]
+          nullable: true
+          description: What PathLens watches in this network. `null` if its file has no `monitoring` section; then no incident opens
         nodes: { type: array, items: { $ref: '#/components/schemas/Node' } }
         links: { type: array, items: { $ref: '#/components/schemas/Link' } }
+    Monitoring:
+      type: object
+      required: [service, service_node, client_node, database_node, dns_node]
+      properties:
+        service: { type: string, description: 'The watched service: `dst` of the HTTP probe and `service.name` of its traces' }
+        service_node: { allOf: [ { $ref: '#/components/schemas/NodeId' } ], description: The node the service runs on }
+        client_node: { allOf: [ { $ref: '#/components/schemas/NodeId' } ], description: The node its users sit on }
+        database_node: { allOf: [ { $ref: '#/components/schemas/NodeId' } ], nullable: true, description: The database the service calls }
+        dns_node: { allOf: [ { $ref: '#/components/schemas/NodeId' } ], nullable: true, description: The resolver the service asks }
+    TopologyFile:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 262144
+          description: The text of the file, YAML or JSON, in the form of `/lab/topology.yaml`
     Node:
       type: object
       required: [id, type, services, interfaces]

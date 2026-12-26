@@ -153,7 +153,6 @@ Copied exactly from `/contracts/openapi.yaml` (v1.1 §6.1). `Phase2PlaceholdersC
 | `Detection:HoldSeconds` | 60 | D-070 |
 | `Detection:SlowMs` | 15 | calibration run (D-070) |
 | `Detection:ErrorsPct` | 10 | calibration run (D-070) |
-| `Detection:Service` | `checkout` | the monitored service; the probe's `dst` label |
 | `Detection:UptimeJob` | `uptime_checkout` | Metrics.md R2 |
 | `Analysis:DelaySeconds` | 60 | after `opened_at`, or at resolve if earlier (D-072) |
 | `Analysis:AutoAnalyzers` | `rules` | `rules,ai` in Compose, `ANALYSIS_AUTO_ANALYZERS` in `.env` (D-080); `ai` runs in its own loop (D-082) |

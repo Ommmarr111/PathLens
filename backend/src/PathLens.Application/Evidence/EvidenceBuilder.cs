@@ -17,10 +17,10 @@ namespace PathLens.Application.Evidence;
 /// <list type="bullet">
 /// <item>Windows: incident = [<c>opened_at</c> − <c>IncidentLeadSeconds</c>, build time]; baseline = <c>BaselineSeconds</c>
 /// ending <c>BaselineGapSeconds</c> before the incident window.</item>
-/// <item>Paths: client → the service's node, then the service's node → each <c>DependsOn</c> node.</item>
-/// <item>Candidates: every link and node on the paths except the client, plus the <c>ExtraHosts</c> and their links.</item>
+/// <item>Paths: client → the service's node, then the service's node → its database (<see cref="Monitoring"/>).</item>
+/// <item>Candidates: every link and node on the paths and on the way to the dns node, except the client.</item>
 /// <item>Signals: Prometheus means and max over each window; health and reachability: the map colours at build time.</item>
-/// <item><c>db_calls</c>: the Phase 1 trace records of each window, from the service's node to the first <c>DependsOn</c> node.</item>
+/// <item><c>db_calls</c>: the Phase 1 trace records of each window, from the service's node to the database.</item>
 /// <item><c>data_quality</c>: a JSON Pointer for every Signal that is not <c>ok</c>, and a note saying why.</item>
 /// </list>
 /// The builder reads only; storing the bundle is <see cref="IEvidenceRepository"/>. Prometheus, Tempo or the database
@@ -36,6 +36,9 @@ public sealed class EvidenceBuilder(
     IOptions<EvidenceOptions> evidenceOptions,
     TimeProvider timeProvider)
 {
+    /// <summary>The bundle needs a DNS target even when the network has no resolver.</summary>
+    private const string NoDns = "none";
+
     private static readonly string[] HttpProbe = ["uptime_success_pct", "uptime_duration_ms"];
     private static readonly string[] DnsProbe = ["dns_success_pct", "dns_lookup_ms"];
     private static readonly string[] Canonicals = ["tx_bps", "rx_bps", "loss_pct", "latency_ms", "qdisc_drops", "cpu_pct", "mem", .. HttpProbe, .. DnsProbe];
@@ -61,19 +64,23 @@ public sealed class EvidenceBuilder(
         }
 
         var topology = await repository.GetTopologyAsync(cancellationToken);
-        var serviceNode = topology.Nodes.FirstOrDefault(n => n.Services.Contains(incident.AffectedService, StringComparer.Ordinal));
-        if (serviceNode is null)
+        if (topology.Monitoring is not { } watched || watched.Service != incident.AffectedService)
         {
             return Error.Validation(new Dictionary<string, string[]>
             {
-                ["affected_service"] = [$"'{incident.AffectedService}' is not a service in the topology"],
+                ["affected_service"] = [$"'{incident.AffectedService}' is not the watched service of the topology"],
             });
         }
 
-        // Paths: client → service, service → each dependency.
+        // Paths of the service's calls: client → service, service → database.
         var paths = new List<NetworkPath>();
-        foreach (var (from, to) in options.DependsOnNodes.Select(d => (serviceNode.Id, d)).Prepend((options.ClientNode, serviceNode.Id)))
+        foreach (var (from, to) in new[] { (watched.ClientNode, watched.ServiceNode), (watched.ServiceNode, watched.DatabaseNode) })
         {
+            if (to is null)
+            {
+                continue;
+            }
+
             var hops = await pathFinder.FindPathAsync(from, to, cancellationToken);
             if (hops.Count == 0)
             {
@@ -83,26 +90,18 @@ public sealed class EvidenceBuilder(
             paths.Add(new NetworkPath(from, to, hops));
         }
 
+        // The way of the DNS lookups is not a call path (the engine weighs it differently), but every link and router on it
+        // can be the cause.
+        var toDns = watched.DnsNode is null ? [] : await pathFinder.FindPathAsync(watched.ServiceNode, watched.DnsNode, cancellationToken);
+
         // Candidates, in topology order (routers first, then hosts; links by number).
-        var extraHosts = options.ExtraHostNodes.ToHashSet(StringComparer.Ordinal);
-        var nodeIds = paths.SelectMany(p => p.Hops.SelectMany(h => new[] { h.FromNode, h.ToNode }))
-            .Concat(extraHosts)
-            .Where(id => id != options.ClientNode)
-            .ToHashSet(StringComparer.Ordinal);
-        var linkIds = paths.SelectMany(p => p.Links)
-            .Concat(topology.Links.Where(l => extraHosts.Contains(l.ANodeId) || extraHosts.Contains(l.BNodeId)).Select(l => l.Id))
-            .ToHashSet(StringComparer.Ordinal);
+        var allHops = paths.SelectMany(p => p.Hops).Concat(toDns).ToList();
+        var nodeIds = allHops.SelectMany(h => new[] { h.FromNode, h.ToNode }).Where(id => id != watched.ClientNode).ToHashSet(StringComparer.Ordinal);
+        var linkIds = allHops.Select(h => h.LinkId).ToHashSet(StringComparer.Ordinal);
         var nodes = topology.Nodes.Where(n => nodeIds.Contains(n.Id)).ToList();
         var links = topology.Links.Where(l => linkIds.Contains(l.Id)).ToList();
-        var unknown = nodeIds.Except(nodes.Select(n => n.Id)).Order(StringComparer.Ordinal).ToList();
-        if (unknown.Count > 0)
-        {
-            throw new InvalidOperationException($"Evidence:ExtraHosts names nodes that are not in the topology: {string.Join(", ", unknown)}.");
-        }
-
-        var layers = options.HostLayerMap;
         var candidates = links.Select(l => new Candidate(CandidateKind.Link, l.Id, Layer.Network))
-            .Concat(nodes.Select(n => new Candidate(CandidateKind.Node, n.Id, LayerOf(n, layers))))
+            .Concat(nodes.Select(n => new Candidate(CandidateKind.Node, n.Id, LayerOf(n.Id, watched))))
             .ToList();
 
         // Map colours at build time, then aliases (both use the database, so one at a time).
@@ -130,8 +129,9 @@ public sealed class EvidenceBuilder(
         var containerTargets = containers.Select(c => Target(("name", c.Alias))).ToList();
 
         // The service probes: HTTP from the client to the service (NW-10), DNS to the resolver (NW-11).
-        var dnsTarget = nodes.FirstOrDefault(n => n.Type == NodeType.Host && layers.GetValueOrDefault(n.Id) == Layer.Dns)?.Id
-                        ?? options.ExtraHostNodes.FirstOrDefault() ?? "dns";
+        // A network without a resolver has no DNS probe: nothing is read, and both values are not_available.
+        var dnsTarget = watched.DnsNode ?? NoDns;
+        var canonicals = watched.DnsNode is null ? Canonicals.Except(DnsProbe).ToList() : [.. Canonicals];
 
         IReadOnlyList<IReadOnlyDictionary<string, string>> TargetsOf(string canonical) => canonical switch
         {
@@ -142,7 +142,7 @@ public sealed class EvidenceBuilder(
             _ => interfaces,
         };
 
-        var reads = Canonicals.ToDictionary(
+        var reads = canonicals.ToDictionary(
             c => c,
             c => (
                 Baseline: metrics.ReadWindowAsync(c, TargetsOf(c), windows.Baseline.Start, windows.Baseline.End, cancellationToken),
@@ -151,8 +151,8 @@ public sealed class EvidenceBuilder(
 
         // Trace records while Prometheus answers (the database is used by one call at a time).
         var maxTraces = options.MaxTracesPerWindow;
-        var baselineRecords = await traces.ReadWindowAsync(windows.Baseline.Start, windows.Baseline.End, maxTraces, cancellationToken);
-        var incidentRecords = await traces.ReadWindowAsync(windows.Incident.Start, windows.Incident.End, maxTraces, cancellationToken);
+        var baselineRecords = await traces.ReadWindowAsync(watched, windows.Baseline.Start, windows.Baseline.End, maxTraces, cancellationToken);
+        var incidentRecords = await traces.ReadWindowAsync(watched, windows.Incident.Start, windows.Incident.End, maxTraces, cancellationToken);
 
         await Task.WhenAll(reads.Values.SelectMany(r => new[] { r.Baseline, r.Current }));
         var read = reads.ToDictionary(r => r.Key, r => (Baseline: r.Value.Baseline.Result, Current: r.Value.Current.Result), StringComparer.Ordinal);
@@ -193,8 +193,10 @@ public sealed class EvidenceBuilder(
         }).ToList();
 
         var serviceProbes = new ServiceProbes(
-            new HttpUptimeEvidence(options.ClientNode, incident.AffectedService, SignalAt(read["uptime_success_pct"], 0), SignalAt(read["uptime_duration_ms"], 0)),
-            new DnsEvidence(dnsTarget, SignalAt(read["dns_success_pct"], 0), SignalAt(read["dns_lookup_ms"], 0)));
+            new HttpUptimeEvidence(watched.ClientNode, incident.AffectedService, SignalAt(read["uptime_success_pct"], 0), SignalAt(read["uptime_duration_ms"], 0)),
+            watched.DnsNode is null
+                ? new DnsEvidence(dnsTarget, Signal.NotAvailable, Signal.NotAvailable)
+                : new DnsEvidence(dnsTarget, SignalAt(read["dns_success_pct"], 0), SignalAt(read["dns_lookup_ms"], 0)));
         if (serviceProbes.HttpUptime.SuccessPct.Status == ValueStatus.NoData)
         {
             notes.Add("The HTTP uptime probe has no samples in the baseline or the incident window.");
@@ -205,7 +207,12 @@ public sealed class EvidenceBuilder(
             notes.Add("The DNS probe has no samples in the baseline or the incident window.");
         }
 
-        foreach (var canonical in Canonicals.Where(c => !read[c].Current.Available))
+        if (watched.DnsNode is null)
+        {
+            notes.Add("The topology names no dns node, so there is no DNS probe.");
+        }
+
+        foreach (var canonical in canonicals.Where(c => !read[c].Current.Available))
         {
             notes.Add($"The metric catalogue has no PromQL for {canonical}, so its values are not_available.");
         }
@@ -215,7 +222,7 @@ public sealed class EvidenceBuilder(
             notes.Add($"No cAdvisor series has a container name equal to an alias of {string.Join(", ", noContainer)}, so their cpu_pct and container_up are no_data.");
         }
 
-        var dbCalls = DbCallsOf(serviceNode.Id, options.DependsOnNodes.FirstOrDefault() ?? serviceNode.Id, baselineRecords, incidentRecords, maxTraces, notes);
+        var dbCalls = DbCallsOf(watched.ServiceNode, watched.DatabaseNode ?? watched.ServiceNode, baselineRecords, incidentRecords, maxTraces, notes);
 
         var bundle = new EvidenceBundle(
             EvidenceBundle.CurrentSchemaVersion,
@@ -387,12 +394,12 @@ public sealed class EvidenceBuilder(
         return missing;
     }
 
-    private static Layer LayerOf(Node node, IReadOnlyDictionary<string, Layer> hostLayers) =>
-        node.Type == NodeType.Router
-            ? Layer.Network
-            : hostLayers.TryGetValue(node.Id, out var layer)
-                ? layer
-                : throw new InvalidOperationException($"Evidence:HostLayers has no layer for host '{node.Id}'.");
+    /// <summary>Every other node on a path is a router: only routers are transit nodes.</summary>
+    private static Layer LayerOf(string nodeId, Monitoring watched) =>
+        nodeId == watched.ServiceNode ? Layer.Application
+        : nodeId == watched.DatabaseNode ? Layer.Database
+        : nodeId == watched.DnsNode ? Layer.Dns
+        : Layer.Network;
 
     private static string Ifname(string interfaceId) => interfaceId[(interfaceId.IndexOf(':') + 1)..];
 

@@ -3,13 +3,14 @@ using Microsoft.Extensions.Options;
 using PathLens.Application.Abstractions;
 using PathLens.Application.Common;
 using PathLens.Application.Options;
+using PathLens.Domain.Topology;
 using PathLens.Domain.Traces;
 
 namespace PathLens.Application.Traces;
 
 /// <summary>
 /// <c>GET /api/trace-records</c> and <c>/api/trace-records/{trace_id}</c> (Baseline §4.2, §7.2; Guidelines §7):
-/// read spans, keep the DB CLIENT spans, skip invalid spans, resolve the peer through the alias table,
+/// read the spans of the watched service, keep its DB CLIENT spans, skip invalid spans, resolve the peer through the alias table,
 /// get <c>server_ms</c>, run the timing rules, count what was skipped. Limit and order: D-024.
 /// </summary>
 public sealed partial class TraceRecordService(
@@ -52,12 +53,17 @@ public sealed partial class TraceRecordService(
             return CommonErrors.TopologyNotLoaded;
         }
 
+        if (await repository.GetMonitoringAsync(cancellationToken) is not { } watched)
+        {
+            return new TraceRecordList([], new SkippedCounts(0, 0), false);
+        }
+
         // One trace has at least one DB call, so limit + 1 traces tell whether there is more (D-024).
-        var spans = await traceReader.GetSpansAsync(from, to, max + 1, cancellationToken);
+        var spans = await traceReader.GetSpansAsync(watched.Service, from, to, max + 1, cancellationToken);
         var traceCount = spans.Select(s => s.TraceId).Distinct(StringComparer.Ordinal).Count();
         var inRange = spans.Where(s => s.StartNs >= ToUnixNs(from) && s.StartNs <= ToUnixNs(to)).ToList();
 
-        var (built, skipped) = await BuildAsync(inRange, cancellationToken);
+        var (built, skipped) = await BuildAsync(watched, inRange, cancellationToken);
         var records = built.Select(b => b.Record).ToList();
 
         // Keep the newest `limit` records, returned oldest first.
@@ -84,24 +90,29 @@ public sealed partial class TraceRecordService(
             return trace.Error;
         }
 
-        var (built, skipped) = await BuildAsync(trace.Value, cancellationToken);
+        if (await repository.GetMonitoringAsync(cancellationToken) is not { } watched)
+        {
+            return new TraceRecordsForTrace(traceId, [], new SkippedCounts(0, 0));
+        }
+
+        var (built, skipped) = await BuildAsync(watched, trace.Value, cancellationToken);
         var records = built.Select(b => b.Record).ToList();
         return new TraceRecordsForTrace(traceId, records.OrderBy(r => r.StartTime).ThenBy(r => r.SpanId, StringComparer.Ordinal).ToList(), skipped);
     }
 
     /// <summary>
-    /// Every trace record that starts in [<paramref name="start"/>, <paramref name="end"/>], with its span's ERROR flag,
+    /// Every trace record of <paramref name="watched"/> that starts in [<paramref name="start"/>, <paramref name="end"/>], with its span's ERROR flag,
     /// from at most <paramref name="traceLimit"/> traces (the evidence builder, Phase 2 Baseline §4.4). No range or limit
     /// checks: the caller owns the window. <c>Truncated</c> is true when the limit was reached.
     /// </summary>
     public async Task<TraceRecordWindow> ReadWindowAsync(
-        DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken)
+        Monitoring watched, DateTimeOffset start, DateTimeOffset end, int traceLimit, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(traceLimit, 1);
-        var spans = await traceReader.GetSpansAsync(start, end, traceLimit, cancellationToken);
+        var spans = await traceReader.GetSpansAsync(watched.Service, start, end, traceLimit, cancellationToken);
         var traceCount = spans.Select(s => s.TraceId).Distinct(StringComparer.Ordinal).Count();
         var inRange = spans.Where(s => s.StartNs >= ToUnixNs(start) && s.StartNs <= ToUnixNs(end)).ToList();
-        var (records, skipped) = await BuildAsync(inRange, cancellationToken);
+        var (records, skipped) = await BuildAsync(watched, inRange, cancellationToken);
         return new TraceRecordWindow(
             records.OrderBy(r => r.Record.StartTime).ThenBy(r => r.Record.SpanId, StringComparer.Ordinal).ToList(),
             skipped,
@@ -109,22 +120,20 @@ public sealed partial class TraceRecordService(
     }
 
     private async Task<(List<ObservedTraceRecord> Records, SkippedCounts Skipped)> BuildAsync(
-        IReadOnlyList<SpanModel> spans, CancellationToken cancellationToken)
+        Monitoring watched, IReadOnlyList<SpanModel> spans, CancellationToken cancellationToken)
     {
         var tempo = tempoOptions.Value;
         var dbSpans = spans
             .Where(s => s.Kind == SpanKind.Client
-                        && s.ServiceName == tempo.ServiceName
+                        && s.ServiceName == watched.Service
                         && s.Attributes.ContainsKey(tempo.Attributes.DbSystem))
             .ToList();
 
         // from: the node that runs the traced service; to: the peer through the alias table (Baseline §4.1).
         var peers = dbSpans.Select(s => s.Attributes.GetValueOrDefault(tempo.Attributes.PeerAddress))
             .OfType<string>()
-            .Append(tempo.ServiceName)
             .ToList();
         var nodes = await repository.ResolveAliasesAsync(peers, cancellationToken);
-        var fromNode = nodes.GetValueOrDefault(tempo.ServiceName);
 
         var invalid = 0;
         var unresolved = 0;
@@ -140,13 +149,13 @@ public sealed partial class TraceRecordService(
             }
 
             var peer = span.Attributes.GetValueOrDefault(tempo.Attributes.PeerAddress);
-            if (fromNode is null || peer is null || !nodes.TryGetValue(peer, out var toNode))
+            if (peer is null || !nodes.TryGetValue(peer, out var toNode))
             {
                 unresolved++;
                 continue;
             }
 
-            requests.Add(new ServerTimeRequest(timing, fromNode, toNode));
+            requests.Add(new ServerTimeRequest(timing, watched.ServiceNode, toNode));
             errors.Add(span.IsError);
         }
 

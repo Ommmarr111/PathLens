@@ -4,7 +4,6 @@ using PathLens.Application.Common;
 using PathLens.Application.Options;
 using PathLens.Domain.Traces;
 using PathLens.Infrastructure.Tempo;
-using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace PathLens.IntegrationTests.Tempo;
 
@@ -21,13 +20,13 @@ public class LiveTempoTests(ITestOutputHelper output)
     {
         var url = Environment.GetEnvironmentVariable("TEMPO_URL")
             ?? throw new InvalidOperationException("TEMPO_URL is not set: this test needs a running Tempo.");
-        var options = new TempoOptions { BaseUrl = url, ServiceName = "checkout" };
+        var options = new TempoOptions { BaseUrl = url };
         var http = new HttpClient
         {
             BaseAddress = new Uri(url.TrimEnd('/') + "/"),
             Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds),
         };
-        return new TempoTraceReader(new TempoClient(http, NullLogger<TempoClient>.Instance), MsOptions.Create(options));
+        return new TempoTraceReader(new TempoClient(http, NullLogger<TempoClient>.Instance));
     }
 
     private static List<SpanModel> DbClientSpans(IEnumerable<SpanModel> spans) => spans
@@ -38,7 +37,7 @@ public class LiveTempoTests(ITestOutputHelper output)
     public async Task GetSpansAsync_RecentCheckoutTraces_PrintsTraceRecords()
     {
         var end = DateTimeOffset.UtcNow;
-        var spans = await Reader().GetSpansAsync(end.AddMinutes(-15), end, 20, TestContext.Current.CancellationToken);
+        var spans = await Reader().GetSpansAsync("checkout", end.AddMinutes(-15), end, 20, TestContext.Current.CancellationToken);
         var dbSpans = DbClientSpans(spans);
 
         Assert.NotEmpty(dbSpans);
@@ -65,7 +64,7 @@ public class LiveTempoTests(ITestOutputHelper output)
     {
         var end = DateTimeOffset.UtcNow;
         var reader = Reader();
-        var any = (await reader.GetSpansAsync(end.AddMinutes(-15), end, 1, TestContext.Current.CancellationToken)).First();
+        var any = (await reader.GetSpansAsync("checkout", end.AddMinutes(-15), end, 1, TestContext.Current.CancellationToken)).First();
 
         var result = await reader.GetTraceAsync(any.TraceId, TestContext.Current.CancellationToken);
 

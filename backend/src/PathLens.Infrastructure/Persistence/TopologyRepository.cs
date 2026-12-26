@@ -1,9 +1,11 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using PathLens.Application.Abstractions;
 using PathLens.Domain.Topology;
 using PathLens.Infrastructure.Persistence.Scaffolded;
 using DomainInterface = PathLens.Domain.Topology.Interface;
 using DomainLink = PathLens.Domain.Topology.Link;
+using DomainMonitoring = PathLens.Domain.Topology.Monitoring;
 using DomainNode = PathLens.Domain.Topology.Node;
 using DomainTopologyMeta = PathLens.Domain.Topology.TopologyMeta;
 
@@ -29,7 +31,12 @@ public sealed class TopologyRepository(PlatformDbContext db) : ITopologyReposito
     public Task<TopologySnapshot> GetTopologyAsync(CancellationToken cancellationToken) =>
         PlatformDb.CallAsync(async () =>
         {
+            // One snapshot for all the queries: a topology that is replaced in between (TopologyStore) is not seen half.
+            await using var snapshot = db.Database.CurrentTransaction is null
+                ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
+                : null;
             var meta = await GetMetaAsync(cancellationToken);
+            var monitoring = await GetMonitoringAsync(cancellationToken);
             var nodes = await db.Node.AsNoTracking()
                 .Include(n => n.Interface).ThenInclude(i => i.LinkAInterface)
                 .Include(n => n.Interface).ThenInclude(i => i.LinkBInterface)
@@ -41,8 +48,14 @@ public sealed class TopologyRepository(PlatformDbContext db) : ITopologyReposito
             return new TopologySnapshot(
                 meta?.VersionLabel,
                 nodes.OrderBy(n => n.Type == "router" ? 0 : 1).ThenBy(n => n.Id, StringComparer.Ordinal).Select(ToDomain).ToList(),
-                links.OrderBy(l => l.Id.Length).ThenBy(l => l.Id, StringComparer.Ordinal).Select(ToDomain).ToList());
+                links.OrderBy(l => l.Id.Length).ThenBy(l => l.Id, StringComparer.Ordinal).Select(ToDomain).ToList(),
+                monitoring);
         });
+
+    public Task<DomainMonitoring?> GetMonitoringAsync(CancellationToken cancellationToken) =>
+        PlatformDb.CallAsync(() => db.Monitoring.AsNoTracking()
+            .Select(m => new DomainMonitoring(m.Service, m.ServiceNavigation.NodeId, m.ClientNode, m.DatabaseNode, m.DnsNode))
+            .SingleOrDefaultAsync(cancellationToken));
 
     public Task<bool> NodeExistsAsync(string nodeId, CancellationToken cancellationToken) =>
         PlatformDb.CallAsync(() => db.Node.AsNoTracking().AnyAsync(n => n.Id == nodeId, cancellationToken));

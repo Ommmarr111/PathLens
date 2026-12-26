@@ -55,6 +55,7 @@ export const loginResponse = {
 // GET /api/topology
 export const topology = {
   version_label: 'v6',
+  monitoring: { service: 'checkout', service_node: 'checkout', client_node: 'client', database_node: 'database', dns_node: 'dns' },
   nodes: [
     {
       id: 'R1',

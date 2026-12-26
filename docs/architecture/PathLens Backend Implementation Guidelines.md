@@ -315,8 +315,8 @@ Every options class is validated at startup. If a required value is missing, the
 | `Prometheus:TimeoutSeconds` | 5 | |
 | `Tempo:BaseUrl` | — (env) | Required |
 | `Tempo:TimeoutSeconds` | 10 | |
-| `Tempo:ServiceName` | `checkout` | From topology.yaml services |
 | `Tempo:Attributes:*` | — | From `span-attributes.md` |
+| `Topology:File` | — | Topology file to load at start-up; the watched service, its client, database and DNS server come from its `monitoring` section (D-091) |
 | `MetricCatalog:Path` | `config/metric-catalog.json` | |
 | `Metrics:RateWindowSeconds` | 5 | Metrics.md R2 |
 | `Metrics:LossWindowSeconds` | 30 | Metrics.md R2 |

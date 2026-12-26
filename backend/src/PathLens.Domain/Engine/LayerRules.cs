@@ -89,7 +89,7 @@ public static class LayerRules
         else if (calls.ServerMs is { Baseline.P95: not null, Current.P95: not null })
         {
             var probe = bundle.ServiceProbes.HttpUptime;
-            favoured.AddRange(LinksWithFinding(bundle, findings, probe.Source, probe.Target).Select(link =>
+            favoured.AddRange(LinksWithFinding(bundle, findings, probe.Source, calls.From).Select(link =>
                 new FavouredCandidate(CandidateKind.Link, link, "/service_probes/http_uptime/duration_ms",
                     $"The DB calls that were made took their normal time, and {link} is on the path from {probe.Source} to {probe.Target}")));
         }

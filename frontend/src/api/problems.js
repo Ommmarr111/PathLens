@@ -31,4 +31,7 @@ export function problemMessage(error) {
   return 'Cannot reach the back-end. Check that it is running.'
 }
 
+// The problems of a refused topology file, one sentence each; empty for any other error.
+export const fileProblems = (error) => (error instanceof ApiError ? error.problem?.errors?.content : null) ?? []
+
 export const problemCode = (error) => (error instanceof ApiError ? error.problem?.code ?? null : null)

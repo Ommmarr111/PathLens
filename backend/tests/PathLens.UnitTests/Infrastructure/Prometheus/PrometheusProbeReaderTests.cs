@@ -30,7 +30,7 @@ public class PrometheusProbeReaderTests
             ("probe_http_status_code", "[998.25,\"200\"],[999.25,\"0\"]"),
             ("probe_success", "[998.25,\"1\"],[999.25,\"0\"],[999.9,\"1\"]")));
 
-        var samples = await Reader(handler).ReadAsync(End.AddSeconds(-15), End, TestContext.Current.CancellationToken);
+        var samples = await Reader(handler).ReadAsync("checkout", End.AddSeconds(-15), End, TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [new ProbeSample(End.AddSeconds(-1.75), true, 200, 5.2), new ProbeSample(End.AddSeconds(-0.75), false, 0, 901)],
@@ -45,7 +45,7 @@ public class PrometheusProbeReaderTests
     [Fact]
     public async Task ReadAsync_NoSeries_IsEmpty()
     {
-        Assert.Empty(await Reader(new FakeHttpHandler().Reply(HttpStatusCode.OK, Matrix())).ReadAsync(End.AddSeconds(-15), End, TestContext.Current.CancellationToken));
+        Assert.Empty(await Reader(new FakeHttpHandler().Reply(HttpStatusCode.OK, Matrix())).ReadAsync("checkout", End.AddSeconds(-15), End, TestContext.Current.CancellationToken));
     }
 
     /// <summary>86 400 probes with 432 failures: 99.5 %.</summary>
@@ -81,6 +81,6 @@ public class PrometheusProbeReaderTests
     {
         var handler = new FakeHttpHandler().Reply(HttpStatusCode.OK, "{\"status\":\"success\",\"data\":{\"resultType\":\"vector\",\"result\":[]}}");
 
-        await Assert.ThrowsAsync<UpstreamErrorException>(() => Reader(handler).ReadAsync(End.AddSeconds(-15), End, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<UpstreamErrorException>(() => Reader(handler).ReadAsync("checkout", End.AddSeconds(-15), End, TestContext.Current.CancellationToken));
     }
 }

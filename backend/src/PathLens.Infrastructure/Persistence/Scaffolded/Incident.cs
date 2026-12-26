@@ -23,8 +23,6 @@ public partial class Incident
 
     public string DetectorVersion { get; set; } = null!;
 
-    public virtual Service AffectedServiceNavigation { get; set; } = null!;
-
     public virtual ICollection<Analysis> Analysis { get; set; } = new List<Analysis>();
 
     public virtual EvidenceBundle? EvidenceBundle { get; set; }

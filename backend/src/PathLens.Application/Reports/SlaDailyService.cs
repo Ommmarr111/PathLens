@@ -8,7 +8,7 @@ using PathLens.Domain.Reports;
 namespace PathLens.Application.Reports;
 
 /// <summary>
-/// The daily SLA job (BE-19; Phase 2 Baseline §4.7): stores one row for every UTC day that has ended, for the monitored
+/// The daily SLA job (BE-19; Phase 2 Baseline §4.7): stores one row for every UTC day that has ended, for the watched
 /// service. It continues after the newest stored day, so a back-end that was off fills the days it missed. A day that
 /// Prometheus no longer holds completely has no uptime data; its incidents are still in the platform database.
 /// </summary>
@@ -16,7 +16,7 @@ public sealed class SlaDailyService(
     IProbeReader probes,
     IIncidentRepository incidents,
     ISlaRepository days,
-    IOptions<DetectionOptions> detectionOptions,
+    ITopologyRepository topology,
     IOptions<UptimeOptions> uptimeOptions,
     IOptions<SlaOptions> slaOptions,
     TimeProvider timeProvider,
@@ -32,7 +32,11 @@ public sealed class SlaDailyService(
     public async Task<IReadOnlyList<DateOnly>> RunCycleAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        var service = detectionOptions.Value.Service;
+        if ((await topology.GetMonitoringAsync(cancellationToken))?.Service is not { } service)
+        {
+            return [];
+        }
+
         var lastEnded = DayOf(now - SettleTime).AddDays(-1);
         var firstInPrometheus = DayOf(now - TimeSpan.FromDays(uptimeOptions.Value.MaxRangeDays)).AddDays(1);
 

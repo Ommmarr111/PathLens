@@ -14,6 +14,7 @@ using PathLens.Infrastructure.Prometheus;
 using PathLens.Infrastructure.ServerTime;
 using PathLens.Infrastructure.Persistence.Scaffolded;
 using PathLens.Infrastructure.Tempo;
+using PathLens.Infrastructure.Topology;
 
 namespace PathLens.Infrastructure;
 
@@ -26,6 +27,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddValidatedOptions<ConnectionStringsOptions>(configuration, ConnectionStringsOptions.SectionName);
+        services.AddValidatedOptions<TopologyFileOptions>(configuration, TopologyFileOptions.SectionName);
         services.AddValidatedOptions<PrometheusOptions>(configuration, PrometheusOptions.SectionName);
         services.AddValidatedOptions<TempoOptions>(configuration, TempoOptions.SectionName);
         services.AddValidatedOptions<MetricCatalogOptions>(configuration, MetricCatalogOptions.SectionName);
@@ -47,12 +49,14 @@ public static class DependencyInjection
             (analysis, ai) => !analysis.AutoAnalyzerNames.Contains(AnalysisService.Ai) || ai.Value.IsConfigured,
             "AiService:BaseUrl is required when ai is in Analysis:AutoAnalyzers.");
 
-        // Platform database (Guidelines §9.1): no tracking by default (topology is read-only; Phase 2 tables are written, Addendum §4), connection string from the environment.
+        // Platform database (Guidelines §9.1): no tracking by default, connection string from the environment.
         services.AddDbContext<PlatformDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<IOptions<ConnectionStringsOptions>>().Value.Platform)
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         services.AddScoped<ITopologyRepository, TopologyRepository>();
         services.AddScoped<IPathFinder, PathFinder>();
+        services.AddScoped<ITopologyStore, TopologyStore>();
+        services.AddSingleton<ITopologyFileReader, YamlTopologyFileReader>();
 
         // Users and JWT (P2 Baseline §4.8; Phase 2 Addendum §6.4).
         services.AddScoped<IUserRepository, UserRepository>();

@@ -13,7 +13,6 @@ namespace PathLens.IntegrationTests.Platform;
 public class Phase2TablesTests(PlatformDatabaseFixture database)
 {
     private const string UniqueViolation = "23505";
-    private const string ForeignKeyViolation = "23503";
     private const string CheckViolation = "23514";
 
     private static readonly DateTime T0 = new(2027, 2, 10, 14, 5, 42, DateTimeKind.Utc);
@@ -91,13 +90,14 @@ public class Phase2TablesTests(PlatformDatabaseFixture database)
         Assert.Equal(2, await context.Incident.CountAsync(i => i.Status == "open", Ct));
     }
 
+    /// <summary>The network can be replaced, and its incidents are kept (D-091).</summary>
     [Fact]
-    public async Task Incident_UnknownService_Rejected()
+    public async Task Incident_ServiceOfAnEarlierNetwork_IsKept()
     {
         await using var context = await ContextInTransactionAsync();
-        context.Incident.Add(OpenIncident("inc-a", service: "no-such-service"));
+        context.Incident.Add(OpenIncident("inc-a", service: "earlier-service"));
 
-        Assert.Equal(ForeignKeyViolation, await SaveFailsWithAsync(context));
+        Assert.Equal(1, await context.SaveChangesAsync(Ct));
     }
 
     [Theory]

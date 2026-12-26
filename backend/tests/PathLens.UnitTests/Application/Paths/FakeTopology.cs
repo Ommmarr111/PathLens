@@ -14,6 +14,8 @@ internal sealed class FakeTopology(bool seeded = true, params string[] nodes) : 
     public Task<TopologySnapshot> GetTopologyAsync(CancellationToken cancellationToken) =>
         Task.FromResult(new TopologySnapshot("v6", [], []));
 
+    public Task<Monitoring?> GetMonitoringAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public Task<bool> NodeExistsAsync(string nodeId, CancellationToken cancellationToken) =>
         Task.FromResult(nodes.Contains(nodeId));
 

@@ -46,6 +46,19 @@ public sealed class PlatformDatabaseFixture : IAsyncLifetime
         UnseededConnectionString = SeededConnectionString.Replace("Database=platform", "Database=unseeded", StringComparison.Ordinal);
     }
 
+    /// <summary>Another seeded database, for one test that changes the topology. Returns its connection string.</summary>
+    public async Task<string> CreateDatabaseAsync(string name)
+    {
+        RequireDocker();
+        await RunAsync("platform", $"CREATE DATABASE {name};");
+        foreach (var script in Scripts)
+        {
+            await RunAsync(name, await ReadScriptAsync(script));
+        }
+
+        return SeededConnectionString.Replace("Database=platform", $"Database={name}", StringComparison.Ordinal);
+    }
+
     /// <summary>Skips the calling test when Docker is not running.</summary>
     public void RequireDocker() =>
         Assert.SkipWhen(_container is null, "Docker is not running, so the platform database tests are skipped.");

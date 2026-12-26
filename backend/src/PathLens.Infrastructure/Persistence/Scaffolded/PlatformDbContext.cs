@@ -25,6 +25,8 @@ public partial class PlatformDbContext : DbContext
 
     public virtual DbSet<Link> Link { get; set; }
 
+    public virtual DbSet<Monitoring> Monitoring { get; set; }
+
     public virtual DbSet<Node> Node { get; set; }
 
     public virtual DbSet<Service> Service { get; set; }
@@ -151,11 +153,6 @@ public partial class PlatformDbContext : DbContext
             entity.Property(e => e.Status).HasColumnName("status");
             entity.Property(e => e.SymptomDescription).HasColumnName("symptom_description");
             entity.Property(e => e.SymptomKind).HasColumnName("symptom_kind");
-
-            entity.HasOne(d => d.AffectedServiceNavigation).WithMany(p => p.Incident)
-                .HasForeignKey(d => d.AffectedService)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("incident_affected_service_fkey");
         });
 
         modelBuilder.Entity<Interface>(entity =>
@@ -206,6 +203,36 @@ public partial class PlatformDbContext : DbContext
                 .HasConstraintName("link_b_interface_id_fkey");
         });
 
+        modelBuilder.Entity<Monitoring>(entity =>
+        {
+            entity.HasKey(e => e.Service).HasName("monitoring_pkey");
+
+            entity.ToTable("monitoring");
+
+            entity.Property(e => e.Service).HasColumnName("service");
+            entity.Property(e => e.ClientNode).HasColumnName("client_node");
+            entity.Property(e => e.DatabaseNode).HasColumnName("database_node");
+            entity.Property(e => e.DnsNode).HasColumnName("dns_node");
+
+            entity.HasOne(d => d.ClientNodeNavigation).WithMany(p => p.MonitoringClientNodeNavigation)
+                .HasForeignKey(d => d.ClientNode)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("monitoring_client_node_fkey");
+
+            entity.HasOne(d => d.DatabaseNodeNavigation).WithMany(p => p.MonitoringDatabaseNodeNavigation)
+                .HasForeignKey(d => d.DatabaseNode)
+                .HasConstraintName("monitoring_database_node_fkey");
+
+            entity.HasOne(d => d.DnsNodeNavigation).WithMany(p => p.MonitoringDnsNodeNavigation)
+                .HasForeignKey(d => d.DnsNode)
+                .HasConstraintName("monitoring_dns_node_fkey");
+
+            entity.HasOne(d => d.ServiceNavigation).WithOne(p => p.Monitoring)
+                .HasForeignKey<Monitoring>(d => d.Service)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("monitoring_service_fkey");
+        });
+
         modelBuilder.Entity<Node>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("node_pkey");
@@ -246,11 +273,6 @@ public partial class PlatformDbContext : DbContext
             entity.Property(e => e.ProbeSamples).HasColumnName("probe_samples");
             entity.Property(e => e.UptimePct).HasColumnName("uptime_pct");
             entity.Property(e => e.UptimeStatus).HasColumnName("uptime_status");
-
-            entity.HasOne(d => d.ServiceNavigation).WithMany(p => p.SlaDaily)
-                .HasForeignKey(d => d.Service)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("sla_daily_service_fkey");
         });
 
         modelBuilder.Entity<TopologyMeta>(entity =>
@@ -262,6 +284,9 @@ public partial class PlatformDbContext : DbContext
             entity.Property(e => e.LoadedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("loaded_at");
+            entity.Property(e => e.Source)
+                .HasDefaultValueSql("'file'::text")
+                .HasColumnName("source");
             entity.Property(e => e.SourceHash).HasColumnName("source_hash");
             entity.Property(e => e.VersionLabel).HasColumnName("version_label");
         });

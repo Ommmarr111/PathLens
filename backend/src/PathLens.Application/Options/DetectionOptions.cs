@@ -11,11 +11,7 @@ public sealed class DetectionOptions
     /// <summary>False switches the detector and the automatic analysis off (tests).</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>The monitored service, as named in the topology and in the probe's <c>dst</c> label.</summary>
-    [Required]
-    public string Service { get; set; } = "checkout";
-
-    /// <summary>Prometheus job of the HTTP uptime probe.</summary>
+    /// <summary>Prometheus job of the HTTP uptime probe. Its <c>dst</c> label is the watched service of the topology (D-091).</summary>
     [Required]
     public string UptimeJob { get; set; } = "uptime_checkout";
 

@@ -36,6 +36,8 @@ public class EstimatedServerTimeSourceTests
                 new Link("L5", "R2:eth1", "checkout:eth0", 100, null), new Link("L6", "R3:eth1", "database:eth0", 100, null),
             ]));
 
+        public Task<Monitoring?> GetMonitoringAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<bool> NodeExistsAsync(string nodeId, CancellationToken cancellationToken) => Task.FromResult(true);
 
         public Task<IReadOnlyDictionary<string, string>> ResolveAliasesAsync(IReadOnlyCollection<string> aliases, CancellationToken cancellationToken) =>

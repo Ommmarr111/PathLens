@@ -70,12 +70,25 @@ docker compose --profile no-lab up -d --build
 
 Never run both profiles at the same time. Stop one before you start the other.
 
+### Another network
+
+PathLens draws and watches the network of a topology file. Two ways to load one:
+
+- In the UI, as admin: Topology page, "Load a network", choose the file. The page lists what is wrong in the file, or shows
+  the network before you use it.
+- At start-up: `TOPOLOGY_FILE=path/to/file.yaml` in `.env`, then `docker compose --profile lab up -d`.
+
+[`lab/topology.yaml`](lab/topology.yaml) is a complete example. A new network stays grey until Prometheus has measurements with
+its node and interface names, the lab only measures its own. A network loaded in the UI stays until another one is loaded or the
+file changes.
+
 ### If something goes wrong
 
 | Problem | What to do |
 |---|---|
 | A port is already in use | Change `BACKEND_PORT`, `FRONTEND_PORT` or `GRAFANA_PORT` in `.env`, then start again |
 | Health shows `degraded` right after start | Wait 1 to 2 minutes for Tempo, then reload |
+| Every page shows an internal error after an update | The database is older than the code. Upgrade it, and keep the incidents: [`db/platform`](db/platform/README.md#an-existing-database) |
 | A service keeps restarting | `docker compose --profile lab logs <service>` shows why |
 | Login fails | The user name must be an e-mail, exactly as `AUTH_ADMIN_USERNAME` in `.env`. Users are created only on a new database volume: after changing them, `docker compose down -v` |
 | `E2E NOT OK` | The `FAIL` lines name the step. Run `bash scripts/e2e/e2e.sh` again once Tempo is ready |

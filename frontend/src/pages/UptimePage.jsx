@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Timer, TrendingUp } from 'lucide-react'
-import { useTrend } from '../api/live.js'
+import { useTopology, useTrend } from '../api/live.js'
 import ErrorNote from '../components/ErrorNote.jsx'
 import LiveBadge from '../components/LiveBadge.jsx'
+import NoServiceNote from '../components/NoServiceNote.jsx'
 import Panel from '../components/Panel.jsx'
 import Segmented from '../components/Segmented.jsx'
 import Stagger from '../components/Stagger.jsx'
@@ -13,12 +14,16 @@ import { RANGES } from '../lib/trend.js'
 
 const pick = (points, field) => points.map((p) => ({ ...p, value: p[field] }))
 
-// FE-12: uptime and mean time to resolve (MTTR) of checkout, the only monitored service in v6.
+// FE-12: uptime and mean time to resolve (MTTR) of the service that the network's file names.
 export default function UptimePage() {
   const [range, setRange] = useState('24h')
   const trend = useTrend(range)
+  const topology = useTopology()
+  const monitoring = topology.data?.monitoring
   const { uptime, mttr, points } = trend.data ?? {}
   const { slice, days } = RANGES[range]
+
+  if (topology.data && !monitoring) return <NoServiceNote />
 
   return (
     <Stagger className="space-y-5">
@@ -35,9 +40,9 @@ export default function UptimePage() {
           <ErrorNote error={mttr.error} prefix="MTTR is incomplete:" />
           <div id="tour-uptime" className="grid gap-5 md:grid-cols-3">
             <StatTile
-              label="Uptime of checkout"
+              label={`Uptime of ${monitoring?.service ?? 'the service'}`}
               value={formatUptime(uptime.pct)}
-              note={uptime.samples ? `${uptime.samples.toLocaleString('en')} probes from client` : 'No probes in this period'}
+              note={uptime.samples ? `${uptime.samples.toLocaleString('en')} probes from ${monitoring?.client_node ?? 'the client'}` : 'No probes in this period'}
             />
             <StatTile
               label="Mean time to resolve (MTTR)"
@@ -57,7 +62,7 @@ export default function UptimePage() {
             <TrendChart name={`Mean time to resolve per ${slice}`} kind="bar" seconds points={pick(points, 'mttr')} format={formatDuration} dimmed={trend.loading} />
           </Panel>
           <p className="text-xs text-muted">
-            Uptime is the share of HTTP probes from client that checkout answered. A gap means no data, not 0.{' '}
+            Uptime is the share of HTTP probes that the service answered. A gap means no data, not 0.{' '}
             {days ? 'This period uses the daily SLA rows: whole UTC days, without today.' : 'Times are in UTC.'}
           </p>
         </>
