@@ -22,8 +22,8 @@ include:
       - ops/tracing/compose.checkout.yaml
       # The lab (George, NW-3) is added here as lab/compose.yaml, every service in profile "lab":
       # routers, client, checkout, database, dns, exporters, probes and Prometheus (D-031,
-      # docs/team-handoff.md §4).
-      - lab/compose.yaml
+      # docs/team-handoff.md §4). lab/network.sh puts the lab of another network here (D-092).
+      - ${LAB_COMPOSE:-lab/compose.yaml}
 
     project_directory: .
 
@@ -166,6 +166,21 @@ services:
       - ./.github/scripts/incident-check.py:/e2e/incident-check.py:ro
     command: ["sh", "-c", "python -I /e2e/lab-backend-check.py && python -I /e2e/phase1_check.py"]
     networks: [management]
+
+  # Topology file in, the files of a lab that runs it out (D-092). Only lab/network.sh starts it, so the host needs no Python.
+  network-files:
+    logging: *default-logging
+    profiles: ["network-files"]
+    build:
+      context: ./scripts
+      dockerfile_inline: |
+        FROM python:3.13-alpine
+        RUN pip install --no-cache-dir PyYAML==6.0.2
+    command: ["python", "/repo/scripts/network_files.py"]
+    volumes:
+      - ./scripts:/repo/scripts:ro
+      - ./lab:/repo/lab:ro
+    network_mode: none
 
 volumes:
   platform-db-data:

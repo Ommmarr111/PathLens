@@ -26,10 +26,11 @@ builder.Services.AddDbContext<CheckoutDbContext>((services, options) =>
             services.GetRequiredService<TracingCommandInterceptor>(),
             services.GetRequiredService<DatabaseNameLookupInterceptor>()));
 
-// Traces (Guidelines §14): service.name = checkout, sent over OTLP to the Collector.
+// Traces (Guidelines §14): service.name = checkout, sent over OTLP to the Collector. On another network the same app plays
+// the service of that network, whose name comes from the standard OTEL_SERVICE_NAME variable (D-092).
 // The endpoint comes from the standard OTEL_EXPORTER_OTLP_ENDPOINT / OTEL_EXPORTER_OTLP_PROTOCOL variables (V9).
 builder.Services.AddOpenTelemetry()
-    .ConfigureResource(resource => resource.AddService("checkout"))
+    .ConfigureResource(resource => resource.AddService(builder.Configuration["OTEL_SERVICE_NAME"] ?? "checkout"))
     .WithTracing(tracing => tracing
         .AddAspNetCoreInstrumentation(options => options.Filter = context => context.Request.Path != "/health")
         .AddSource(DatabaseTracing.SourceName)

@@ -1,0 +1,83 @@
+# A network with nothing in common with topology v6: other names, two ways between the branches with the same length,
+# a second cable between two routers, and a resolver behind a router that no call of the service crosses.
+#
+#   desk - edge - core1 - farm - web1 (service shop)
+#             \ - core2 - /   \ - store - sql1
+#                         farm - far - ns1
+version: 1
+label: shop
+
+monitoring:
+  service: shop
+  client: desk
+  database: sql1
+  dns: ns1
+
+nodes:
+  - id: edge
+    type: router
+    interfaces:
+      - {id: "edge:ge-0.0.0", ip: 172.16.1.1, link: L1}
+      - {id: "edge:ge-0.0.1", ip: 172.16.2.1, link: L2}
+      - {id: "edge:ge-0.0.2", ip: 172.16.3.1, link: L3}
+  - id: core1
+    type: router
+    interfaces:
+      - {id: "core1:p1", ip: 172.16.2.2, link: L2}
+      - {id: "core1:p2", ip: 172.16.4.1, link: L4}
+      - {id: "core1:p3", ip: 172.16.40.1, link: L40}
+  - id: core2
+    type: router
+    interfaces:
+      - {id: "core2:p1", ip: 172.16.3.2, link: L3}
+      - {id: "core2:p2", ip: 172.16.5.1, link: L5}
+  - id: farm
+    type: router
+    interfaces:
+      - {id: "farm:p1", ip: 172.16.4.2, link: L4}
+      - {id: "farm:p2", ip: 172.16.5.2, link: L5}
+      - {id: "farm:p3", ip: 172.16.40.2, link: L40}
+      - {id: "farm:p4", ip: 172.16.6.1, link: L6}
+      - {id: "farm:p5", ip: 172.16.7.1, link: L7}
+      - {id: "farm:p6", ip: 172.16.9.1, link: L9}
+  - id: store
+    type: router
+    interfaces:
+      - {id: "store:p1", ip: 172.16.7.2, link: L7}
+      - {id: "store:p2", ip: 172.16.8.1, link: L8}
+  - id: far
+    type: router
+    interfaces:
+      - {id: "far:p1", ip: 172.16.9.2, link: L9}
+      - {id: "far:p2", ip: 172.16.10.1, link: L10}
+  - id: desk
+    type: host
+    interfaces:
+      - {id: "desk:eth0", ip: 172.16.1.10, link: L1}
+  - id: web1
+    type: host
+    services: [shop]
+    aliases: [shop-container]
+    interfaces:
+      - {id: "web1:eth0", ip: 172.16.6.10, link: L6}
+  - id: sql1
+    type: host
+    interfaces:
+      - {id: "sql1:eth0", ip: 172.16.8.10, link: L8}
+  - id: ns1
+    type: host
+    interfaces:
+      - {id: "ns1:eth0", ip: 172.16.10.10, link: L10}
+
+links:
+  - {id: L1, a: "edge:ge-0.0.0", b: "desk:eth0", capacity_mbps: 100, subnet: 172.16.1.0/24}
+  - {id: L2, a: "edge:ge-0.0.1", b: "core1:p1", capacity_mbps: 1000}
+  - {id: L3, a: "edge:ge-0.0.2", b: "core2:p1", capacity_mbps: 1000}
+  - {id: L4, a: "core1:p2", b: "farm:p1", capacity_mbps: 1000}
+  - {id: L5, a: "core2:p2", b: "farm:p2", capacity_mbps: 1000}
+  - {id: L40, a: "core1:p3", b: "farm:p3", capacity_mbps: 100}
+  - {id: L6, a: "farm:p4", b: "web1:eth0", capacity_mbps: 1000, subnet: 172.16.6.0/24}
+  - {id: L7, a: "farm:p5", b: "store:p1", capacity_mbps: 1000}
+  - {id: L8, a: "store:p2", b: "sql1:eth0", capacity_mbps: 1000}
+  - {id: L9, a: "farm:p6", b: "far:p1", capacity_mbps: 100}
+  - {id: L10, a: "far:p2", b: "ns1:eth0", capacity_mbps: 100}
