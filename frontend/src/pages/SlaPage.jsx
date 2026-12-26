@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { CalendarDays, Download, ShieldCheck, TrendingUp } from 'lucide-react'
 import { exportSlaReport } from '../api/client.generated.js'
-import { useSlaReport } from '../api/live.js'
+import { useSlaReport, useTopology } from '../api/live.js'
 import { problemMessage } from '../api/problems.js'
 import ErrorNote from '../components/ErrorNote.jsx'
+import NoServiceNote from '../components/NoServiceNote.jsx'
 import Panel from '../components/Panel.jsx'
 import Segmented from '../components/Segmented.jsx'
 import Stagger from '../components/Stagger.jsx'
@@ -172,11 +173,14 @@ function LoadedReport({ period }) {
 export default function SlaPage() {
   const [period, setPeriod] = useState(() => lastDays(7))
   const [yesterday] = useState(() => lastDays(1).to)
+  const topology = useTopology()
   const error = periodError(period)
   const preset = PRESETS.find(([n]) => {
     const p = lastDays(Number(n))
     return p.from === period.from && p.to === period.to
   })
+
+  if (topology.data && !topology.data.monitoring) return <NoServiceNote />
 
   return (
     <Stagger className="space-y-5">

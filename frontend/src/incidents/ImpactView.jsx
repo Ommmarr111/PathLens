@@ -5,22 +5,19 @@ import { linkRows, nodeRows } from '../lib/health.js'
 import { healthFromBundle, impactOf } from '../lib/impact.js'
 import TopologyMap from '../topology/TopologyMap.jsx'
 
-// FE-15: the suspect on the topology map, with every monitored path that crosses it highlighted.
-export default function ImpactView({ suspect, bundle }) {
-  const topology = useTopology()
-  const paths = useMonitoredPaths()
+function CurrentNetwork({ suspect, bundle, topology }) {
+  const paths = useMonitoredPaths(topology)
   const health = useMemo(() => healthFromBundle(bundle), [bundle])
-  const links = useMemo(() => linkRows(topology.data, health, null), [topology.data, health])
-  const nodes = useMemo(() => nodeRows(topology.data, health), [topology.data, health])
+  const links = useMemo(() => linkRows(topology, health, null), [topology, health])
+  const nodes = useMemo(() => nodeRows(topology, health), [topology, health])
   const impact = useMemo(
-    () => (suspect && paths.data ? impactOf(suspect, paths.data, topology.data) : null),
-    [suspect, paths.data, topology.data],
+    () => (suspect && paths.data ? impactOf(suspect, paths.data, topology) : null),
+    [suspect, paths.data, topology],
   )
   const affected = useMemo(() => impact?.paths.filter((p) => p.affected) ?? [], [impact])
 
   return (
     <div>
-      <ErrorNote error={topology.error} prefix="Topology:" />
       <ErrorNote error={paths.error} prefix="Paths:" />
       <TopologyMap
         links={links}
@@ -59,4 +56,22 @@ export default function ImpactView({ suspect, bundle }) {
       )}
     </div>
   )
+}
+
+// FE-15: the suspect on the topology map, with every monitored path that crosses it highlighted. An
+// incident of a network that has been replaced since is not drawn: the same names can mean other parts.
+export default function ImpactView({ suspect, bundle }) {
+  const { data, error } = useTopology()
+  const network = bundle?.topology.version_label
+  if (!data) return error ? <ErrorNote error={error} prefix="Topology:" /> : <p className="text-sm text-muted">Loading the network…</p>
+  if (network && network !== data.version_label) {
+    return (
+      <p className="text-sm text-muted">
+        This incident happened in the network <span className="font-mono">{network}</span>. The network loaded now is{' '}
+        <span className="font-mono">{data.version_label}</span>, so it cannot show the impact. The answers and the evidence above are
+        still complete.
+      </p>
+    )
+  }
+  return <CurrentNetwork suspect={suspect} bundle={bundle} topology={data} />
 }

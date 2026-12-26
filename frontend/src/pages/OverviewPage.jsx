@@ -2,10 +2,11 @@ import { lazy, Suspense, useMemo } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import { ArrowRight, Cable, Gauge, Route, ScrollText, Waypoints } from 'lucide-react'
-import { DEMO_PATH, useLinkMetrics, usePath, useTopology, useTopologyHealth, useTraceRecords } from '../api/live.js'
+import { useLinkMetrics, usePath, useTopology, useTopologyHealth, useTraceRecords } from '../api/live.js'
 import AnimatedNumber from '../components/AnimatedNumber.jsx'
 import ErrorNote from '../components/ErrorNote.jsx'
 import LiveBadge from '../components/LiveBadge.jsx'
+import NoServiceNote from '../components/NoServiceNote.jsx'
 import Panel from '../components/Panel.jsx'
 import PathFlow from '../components/PathFlow.jsx'
 import Stagger from '../components/Stagger.jsx'
@@ -14,6 +15,7 @@ import TraceTable from '../components/TraceTable.jsx'
 import OpenIncidentBanner from '../incidents/OpenIncidentBanner.jsx'
 import { panelVariants } from '../lib/motion.js'
 import { countBy, LINK_STATUSES, linkRows, NODE_STATUSES, nodeRows } from '../lib/health.js'
+import { mainPath } from '../lib/monitoring.js'
 
 // Loaded on its own: it brings Recharts, which the login page does not need.
 const UtilisationBars = lazy(() => import('../components/UtilisationBars.jsx'))
@@ -45,7 +47,8 @@ export default function OverviewPage() {
   const topology = useTopology()
   const health = useTopologyHealth()
   const metrics = useLinkMetrics()
-  const path = usePath()
+  const main = mainPath(topology.data?.monitoring)
+  const path = usePath(main)
   const traces = useTraceRecords(5)
 
   const links = useMemo(() => linkRows(topology.data, health.data, metrics.data), [topology.data, health.data, metrics.data])
@@ -60,7 +63,8 @@ export default function OverviewPage() {
         <div>
           <p className="mb-2 inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs text-accent-light">
             <Waypoints className="size-3.5" aria-hidden="true" />
-            Topology {topology.data?.version_label ?? '—'} · {DEMO_PATH.from} → {DEMO_PATH.to}
+            Topology {topology.data?.version_label ?? '—'}
+            {main && ` · ${main.from} → ${main.to}`}
           </p>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             <span className="text-gradient">Network-aware</span> application monitoring
@@ -76,10 +80,10 @@ export default function OverviewPage() {
       <ErrorNote error={topology.error} prefix="Topology:" />
       <ErrorNote error={health.error} prefix="Health:" />
 
-      {/* The hero: the checkout → database path, large, so a problem on it is the first thing seen. */}
+      {/* The hero: the path of the watched service, large, so a problem on it is the first thing seen. */}
       <Panel
         id="tour-path"
-        title={`Path ${DEMO_PATH.from} → ${DEMO_PATH.to}`}
+        title={main ? `Path ${main.from} → ${main.to}` : 'Path'}
         icon={Route}
         className="p-6 sm:p-8"
       >
@@ -87,7 +91,7 @@ export default function OverviewPage() {
         {path.data ? (
           <PathFlow path={path.data} linkById={linkById} nodeById={nodeById} />
         ) : (
-          !path.error && <p className="text-sm text-muted">Loading the path…</p>
+          !path.error && (topology.data && !main ? <NoServiceNote /> : <p className="text-sm text-muted">Loading the path…</p>)
         )}
       </Panel>
 

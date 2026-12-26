@@ -10,7 +10,7 @@ import {
   listSlaReports,
   listTraceRecords,
 } from './client.generated.js'
-import { MONITORED_PATHS } from '../lib/impact.js'
+import { monitoredPaths } from '../lib/monitoring.js'
 import { loadTrend } from '../lib/trend.js'
 import { usePoll } from './usePoll.js'
 
@@ -19,10 +19,7 @@ import { usePoll } from './usePoll.js'
 // Live data is polled every 5 s (D-030: plain HTTP polling, no WebSockets).
 export const LIVE_MS = 5000
 
-// The demo path of Phase 1: checkout -> database.
-export const DEMO_PATH = { from: 'checkout', to: 'database' }
-
-// GET /api/topology: static, so the last good answer is kept if a reload fails.
+// GET /api/topology: changes only when an admin loads another network, so it is loaded once per page.
 export const useTopology = () => usePoll((signal) => getTopology({ signal }), { keepOnError: true })
 
 // GET /api/topology/health every 5 s. On failure `data` is null and the map turns grey (contract).
@@ -31,9 +28,10 @@ export const useTopologyHealth = () => usePoll((signal) => getTopologyHealth({ s
 // GET /api/links/metrics (all links) every 5 s.
 export const useLinkMetrics = () => usePoll((signal) => getLinkMetrics({}, { signal }), { intervalMs: LIVE_MS })
 
-// GET /api/paths?from=…&to=…: the path only changes with the topology, so it is loaded once.
-export const usePath = ({ from, to } = DEMO_PATH) =>
-  usePoll((signal) => getPath({ from, to }, { signal }), { keepOnError: true, key: `${from}>${to}` })
+// GET /api/paths?from=…&to=…: the path only changes with the topology, so it is loaded once. `path` is
+// { from, to }, or null while the topology is loading or when the network has no such path.
+export const usePath = (path) =>
+  usePoll((signal) => (path ? getPath({ from: path.from, to: path.to }, { signal }) : null), { key: path ? `${path.from}>${path.to}` : '' })
 
 // GET /api/trace-records: default range (last 15 minutes), newest `limit` records (1 to 100).
 export const useTraceRecords = (limit = 100) =>
@@ -69,9 +67,16 @@ export const useEvidence = (id, ready) =>
 export const useAnalyses = (id, version) =>
   usePoll((signal) => (version === null ? null : listIncidentAnalyses({ incident_id: id }, { signal })), { keepOnError: true, key: `${id}|${version}` })
 
-// The paths whose traffic PathLens watches (lib/impact.js), from GET /api/paths.
-export const useMonitoredPaths = () =>
-  usePoll((signal) => Promise.all(MONITORED_PATHS.map(({ from, to }) => getPath({ from, to }, { signal }))), { keepOnError: true })
+// The paths whose traffic PathLens watches (lib/monitoring.js), from GET /api/paths, each with what it
+// `carries`. Null while `topology` is loading.
+export const useMonitoredPaths = (topology) => {
+  const wanted = monitoredPaths(topology?.monitoring)
+  return usePoll(
+    (signal) =>
+      topology && Promise.all(wanted.map(async ({ from, to, carries }) => ({ ...(await getPath({ from, to }, { signal })), carries }))),
+    { key: topology ? wanted.map((p) => `${p.from}>${p.to}`).join() : 'waiting' },
+  )
+}
 
 // Uptime and MTTR over a range, with their trend (lib/trend.js), every minute.
 export const useTrend = (rangeKey) =>

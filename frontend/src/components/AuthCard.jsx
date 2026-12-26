@@ -8,7 +8,7 @@ import Logo from './Logo.jsx'
 const LiveBackground = lazy(() => import('./LiveBackground.jsx'))
 
 const FEATURES = [
-  { icon: ScrollText, text: 'Every checkout → database call, traced end to end' },
+  { icon: ScrollText, text: 'Every database call, traced end to end' },
   { icon: Route, text: 'The exact links each call crossed, hop by hop' },
   { icon: Network, text: 'Live link health from the lab, every 5 seconds' },
   { icon: Siren, text: 'Incidents with ranked suspects and the evidence behind them' },

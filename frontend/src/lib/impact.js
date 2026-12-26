@@ -1,21 +1,14 @@
 // Impact view (FE-15, addition A3): which monitored paths and services cross a suspected link or
 // node. The hops come from GET /api/paths; nothing here is guessed from the drawing.
 
-// What the checkout service depends on in topology v6: requests come from client, every request
-// calls the database, and the database's name is looked up through dns (D-064).
-export const MONITORED_PATHS = [
-  { from: 'client', to: 'checkout', carries: 'requests to checkout' },
-  { from: 'checkout', to: 'database', carries: 'database calls' },
-  { from: 'checkout', to: 'dns', carries: 'name lookups' },
-]
-
 const nodesOf = (path) => [path.from, ...path.hops.map((h) => h.to_node)]
 const crosses = (path, kind, id) => (kind === 'link' ? path.links.includes(id) : nodesOf(path).includes(id))
 
-// `suspect` is { kind: 'link' | 'node', id }. Returns { paths, services }: every monitored path
-// with `affected`, and the services at the ends of the affected ones.
+// `suspect` is { kind: 'link' | 'node', id }, `paths` the answer of useMonitoredPaths. Returns
+// { paths, services }: every monitored path with `affected`, and the services at the ends of the
+// affected ones.
 export function impactOf(suspect, paths, topology) {
-  const rows = paths.map((path, i) => ({ ...path, carries: MONITORED_PATHS[i].carries, affected: crosses(path, suspect.kind, suspect.id) }))
+  const rows = paths.map((path) => ({ ...path, affected: crosses(path, suspect.kind, suspect.id) }))
   const affected = rows.filter((p) => p.affected)
   const ends = new Set(affected.flatMap((p) => [p.from, p.to]))
   return {

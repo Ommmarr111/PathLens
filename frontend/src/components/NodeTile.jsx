@@ -1,7 +1,8 @@
 import { AlertTriangle, Database, Globe, Laptop, Router, Server, ShoppingCart } from 'lucide-react'
 
 const ICONS = { router: Router, client: Laptop, dns: Globe, database: Database, shop: ShoppingCart, server: Server }
-// What a host is, from the words in its name and services. Any other host is a server.
+// What a host is when the network does not say it (`role`): from the words in its name and services. Any
+// other host is a server.
 const ROLES = [
   ['client', /client|user|laptop|desktop|\bpc/i],
   ['dns', /dns/i],
@@ -9,8 +10,9 @@ const ROLES = [
   ['shop', /checkout|cart|shop|store|payment/i],
 ]
 
-function roleOf({ id, type, services = [] }) {
+function roleOf({ id, type, role, services = [] }) {
   if (type === 'router') return 'router'
+  if (role) return role
   const words = [id, ...services].join(' ')
   return ROLES.find(([, pattern]) => pattern.test(words))?.[0] ?? 'server'
 }

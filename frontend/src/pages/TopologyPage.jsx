@@ -1,16 +1,20 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Cable, Network } from 'lucide-react'
-import { DEMO_PATH, useLinkMetrics, usePath, useTopology, useTopologyHealth } from '../api/live.js'
+import { Cable, CheckCircle2, FolderInput, Network } from 'lucide-react'
+import { useLinkMetrics, usePath, useTopology, useTopologyHealth } from '../api/live.js'
+import { AdminOnly } from '../auth/guards.jsx'
 import ErrorNote from '../components/ErrorNote.jsx'
 import LiveBadge from '../components/LiveBadge.jsx'
 import Metric from '../components/Metric.jsx'
 import Panel from '../components/Panel.jsx'
 import Stagger from '../components/Stagger.jsx'
 import StatusDot, { StatusLabel } from '../components/StatusDot.jsx'
+import { isDemo } from '../demo/demo.js'
 import { formatPct } from '../lib/format.js'
 import { linkRows, nodeRows } from '../lib/health.js'
+import { mainPath } from '../lib/monitoring.js'
 import LinkDetails from '../topology/LinkDetails.jsx'
+import NetworkFile from '../topology/NetworkFile.jsx'
 import TopologyMap from '../topology/TopologyMap.jsx'
 
 const LEGEND = [
@@ -20,19 +24,18 @@ const LEGEND = [
   ['unknown', 'unknown (dashed)'],
 ]
 
-export default function TopologyPage() {
+function NetworkView({ onLoadFile }) {
   const topology = useTopology()
   const health = useTopologyHealth()
   const metrics = useLinkMetrics()
-  const path = usePath()
+  const main = mainPath(topology.data?.monitoring)
+  const path = usePath(main)
   const [selected, setSelected] = useState(null)
 
   const links = useMemo(() => linkRows(topology.data, health.data, metrics.data), [topology.data, health.data, metrics.data])
   const nodes = useMemo(() => nodeRows(topology.data, health.data), [topology.data, health.data])
   const paths = useMemo(() => (path.data ? [path.data] : []), [path.data])
   const pathLinks = path.data?.links ?? []
-  // Another network may not have these two nodes; then there is no path to show, and no error.
-  const hasPath = [DEMO_PATH.from, DEMO_PATH.to].every((id) => nodes.some((n) => n.id === id))
   const selectedLink = links.find((l) => l.id === selected)
   const toggle = (id) => setSelected((s) => (s === id ? null : id))
 
@@ -40,14 +43,32 @@ export default function TopologyPage() {
     <Stagger className="space-y-5">
       <ErrorNote error={topology.error} prefix="Topology:" />
       <ErrorNote error={health.error} prefix="Health (the map is grey until it answers):" />
-      <ErrorNote error={hasPath ? path.error : null} prefix={`Path ${DEMO_PATH.from} → ${DEMO_PATH.to}:`} />
+      <ErrorNote error={path.error} prefix={`Path ${main?.from} → ${main?.to}:`} />
 
       <div className={`grid gap-5 ${selectedLink ? 'xl:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
         <Panel
           id="tour-map"
           title={`Topology ${topology.data?.version_label ?? ''}`}
           icon={Network}
-          action={<LiveBadge updatedAt={health.updatedAt} loading={health.loading} />}
+          action={
+            <div className="flex flex-wrap items-center gap-3">
+              {onLoadFile && (
+                <AdminOnly>
+                  <button
+                    type="button"
+                    onClick={onLoadFile}
+                    disabled={isDemo()}
+                    title={isDemo() ? 'Not in demo mode: it needs the back-end' : 'Show another network, from its topology file'}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-strong px-2.5 py-1 text-sm hover:bg-card disabled:cursor-not-allowed disabled:text-muted"
+                  >
+                    <FolderInput className="size-3.5" aria-hidden="true" />
+                    Load a network
+                  </button>
+                </AdminOnly>
+              )}
+              <LiveBadge updatedAt={health.updatedAt} loading={health.loading} />
+            </div>
+          }
         >
           <TopologyMap links={links} nodes={nodes} paths={paths} selected={selected} onSelect={setSelected} />
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
@@ -57,13 +78,13 @@ export default function TopologyPage() {
                 {label}
               </li>
             ))}
-            {hasPath && (
+            {main && (
               <li className="flex items-center gap-1.5">
                 <span className="flex h-2.5 w-7 items-center justify-around rounded-full bg-accent/50" aria-hidden="true">
                   <span className="size-1.5 rounded-full bg-text ring-2 ring-glow-cyan/40" />
                   <span className="size-1.5 rounded-full bg-text ring-2 ring-glow-cyan/40" />
                 </span>
-                path {DEMO_PATH.from} → {DEMO_PATH.to}
+                path {main.from} → {main.to}
               </li>
             )}
             <li>Thicker line: more capacity</li>
@@ -135,5 +156,34 @@ export default function TopologyPage() {
         </div>
       </Panel>
     </Stagger>
+  )
+}
+
+// The network that is loaded now, and for an admin the way to load another one from a file.
+export default function TopologyPage() {
+  const [choosing, setChoosing] = useState(false)
+  const [loaded, setLoaded] = useState({ times: 0, network: null })
+
+  return (
+    <div className="space-y-5">
+      {choosing && (
+        <NetworkFile
+          onClose={() => setChoosing(false)}
+          onLoaded={(network) => {
+            setChoosing(false)
+            setLoaded((l) => ({ times: l.times + 1, network }))
+          }}
+        />
+      )}
+      {!choosing && loaded.network && (
+        <p role="status" className="flex items-start gap-2 rounded-lg border border-status-ok/40 bg-status-ok/10 px-4 py-3 text-sm">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-ok" aria-hidden="true" />
+          Network {loaded.network.version_label} is loaded. It stays grey until Prometheus has measurements with the names of this
+          network.
+        </p>
+      )}
+      {/* Another key per loaded network: everything on the page is asked again. */}
+      <NetworkView key={loaded.times} onLoadFile={choosing ? null : () => setChoosing(true)} />
+    </div>
   )
 }

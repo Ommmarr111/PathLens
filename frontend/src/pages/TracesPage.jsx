@@ -41,7 +41,7 @@ export default function TracesPage() {
       </Panel>
 
       <Panel
-        title="Trace records (checkout → database calls)"
+        title="Trace records (database calls)"
         icon={ScrollText}
         action={<LiveBadge live={false} updatedAt={traces.updatedAt} loading={traces.loading} onRefresh={traces.refresh} />}
       >
