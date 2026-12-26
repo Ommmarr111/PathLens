@@ -120,6 +120,24 @@
   .path-packet-down { animation: none; top: calc(50% - 3px); }
 }
 
+/* Topology map (topology/TopologyMap.jsx): a dot grid that moves with the map, and dots that run along
+   a path in its direction. The dots are decoration; the line below them has the colour of its status. */
+.map-grid {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--color-strong) 60%, transparent) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+.map-flow path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 0 28;
+  animation: map-flow 0.9s linear infinite;
+}
+.map-flow-still path { animation: none; }
+@keyframes map-flow {
+  from { stroke-dashoffset: 28; }
+  to { stroke-dashoffset: 0; }
+}
+
 /* Guided tour (driver.js, demo/tour.js): the popover in the app's dark theme. */
 .driver-popover.pathlens-tour {
   background: color-mix(in oklab, var(--color-surface) 92%, transparent);

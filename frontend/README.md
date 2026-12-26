@@ -18,6 +18,7 @@ Run them in this folder. Node.js LTS (the CI front-end job uses `lts/*`).
 | `npm run dev` | Dev server on http://localhost:5173. Requests to `/api` go to the back-end on http://localhost:8080 |
 | `npm run build` | Production build into `dist/` |
 | `npm run lint` | ESLint, then checks that the API client matches the contract |
+| `npm test` | Unit tests (`*.test.js`) with Node's own test runner |
 | `npm run api:gen` | Regenerates the API client after the contract changes |
 | `npm run mock` | Prism mock of the contract on http://127.0.0.1:4600; `npm run dev:mock` points the dev server at it |
 
@@ -109,6 +110,23 @@ timeouts (Prometheus 5 s, Tempo 10 s), so its 504 `upstream_timeout` answer is s
 A `null` value is shown as missing (`—`), never as 0. The map takes its colours from
 `/api/topology/health` and highlights the checkout → database path (FE-4).
 
+## Topology map (FE-16)
+
+The map draws whatever `/api/topology` returns; no positions are typed anywhere (D-090).
+
+| File in `src/topology/` | What it does |
+|---|---|
+| `layout.js` | Places the nodes: searches for the drawing with the fewest crossings, short straight links and traffic from left to right. Same network, same drawing. Below 520 px it draws from top to bottom |
+| `geometry.js` | Curves of parallel links, places of the labels, direction of the dots, line widths |
+| `TopologyMap.jsx` | Cytoscape draws the links and handles zoom, drag and clicks. Height, fit and buttons |
+| `MapOverlay.jsx`, `MapTooltip.jsx` | Nodes (`src/components/NodeTile.jsx`), labels, dots along the paths, and the facts under the pointer |
+
+- Line and border colours come only from `status`; unknown is grey and dashed. Dots, path glow and pink are decoration.
+- A host's icon comes from the words in its name and services; any other host gets the server icon.
+- The wheel scrolls the page; Ctrl + wheel, a pinch or the buttons zoom. On a phone one finger scrolls the page until the
+  map is zoomed in. Nodes can be dragged; that is not saved.
+- The dots stand still with "Animation off" and with reduced motion in the OS.
+
 Demo mode (FE-7): "Explore the demo" on the login page, or `?demo=1` in the address. Requests are
 then answered by `src/demo/demoAdapter.js` with the contract's example responses
 (`src/demo/examples.js`; Phase 2 in `src/demo/phase2.js`, where the uptime and SLA numbers are made up), and a banner on every page says so. The tour is in `src/demo/tour.js`.
@@ -137,4 +155,4 @@ Defined once in `src/index.css` (`@theme`). Use the token names, never raw colou
 `background`, `surface`, `card`, `strong`, `muted`, `text`, `accent`, `accent-light`, `nav-active`,
 and the status colours `status-ok`, `status-warning`, `status-critical`, `status-unknown`
 (for example `bg-surface`, `border-strong`, `text-status-ok`). Fonts: `font-sans` (Inter), `font-mono` (JetBrains Mono).
-Cytoscape cannot read these classes: it uses the same colours as hex values from `src/theme/colors.js`.
+Cytoscape cannot read these classes: for the links of the map it uses the same colours as hex values from `src/theme/colors.js`.

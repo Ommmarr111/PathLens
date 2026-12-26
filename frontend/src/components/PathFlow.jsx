@@ -1,10 +1,8 @@
 import { Fragment } from 'react'
-import { AlertTriangle, CheckCircle2, CircleHelp, Database, Globe, Laptop, Router, Server, ShoppingCart } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CircleHelp } from 'lucide-react'
 import { formatPct } from '../lib/format.js'
+import NodeTile from './NodeTile.jsx'
 import { StatusLabel } from './StatusDot.jsx'
-
-const ICONS = { checkout: ShoppingCart, database: Database, client: Laptop, dns: Globe }
-const nodeIcon = (id, type) => ICONS[id] ?? (type === 'router' ? Router : Server)
 
 // Colours come only from `status` (D-015). Unknown, or a value we do not know, is dashed grey: never green.
 const LINE = {
@@ -19,10 +17,6 @@ const HALO = {
 const LABEL_BORDER = {
   warning: 'border-status-warning/60',
   critical: 'border-status-critical/60',
-}
-const NODE_BORDER = {
-  reachable: 'border-status-ok/50',
-  unreachable: 'border-status-critical shadow-[0_0_28px_-4px] shadow-status-critical/80',
 }
 const PROBLEM = new Set(['warning', 'critical', 'unreachable'])
 const words = (reason) => reason.replaceAll('_', ' ')
@@ -87,7 +81,6 @@ export default function PathFlow({ path, linkById, nodeById = new Map() }) {
       <Verdict links={links} nodes={nodes} />
       <ol className="flex flex-col @4xl:flex-row @4xl:items-start">
         {nodes.map((node, i) => {
-          const Icon = nodeIcon(node.id, node.type)
           const hop = path.hops[i]
           const link = links[i]
           const problem = link && PROBLEM.has(link.status)
@@ -95,13 +88,8 @@ export default function PathFlow({ path, linkById, nodeById = new Map() }) {
           return (
             <Fragment key={node.id}>
               <li className="flex shrink-0 items-center gap-4 @4xl:w-18 @4xl:flex-col @4xl:gap-2">
-                <span
-                  className={`grid size-14 shrink-0 place-items-center rounded-2xl border-2 bg-background/80 @4xl:size-16 ${
-                    NODE_BORDER[node.status] ?? 'border-dashed border-status-unknown'
-                  }`}
-                  title={`${node.id}: ${node.status}`}
-                >
-                  <Icon className="size-7 text-accent-light" aria-hidden="true" />
+                <span title={`${node.id}: ${node.status}`}>
+                  <NodeTile node={node} className="size-14 @4xl:size-16" />
                 </span>
                 <span className="font-mono text-sm font-medium">{node.id}</span>
               </li>

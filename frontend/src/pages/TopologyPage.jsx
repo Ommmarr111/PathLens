@@ -29,7 +29,10 @@ export default function TopologyPage() {
 
   const links = useMemo(() => linkRows(topology.data, health.data, metrics.data), [topology.data, health.data, metrics.data])
   const nodes = useMemo(() => nodeRows(topology.data, health.data), [topology.data, health.data])
+  const paths = useMemo(() => (path.data ? [path.data] : []), [path.data])
   const pathLinks = path.data?.links ?? []
+  // Another network may not have these two nodes; then there is no path to show, and no error.
+  const hasPath = [DEMO_PATH.from, DEMO_PATH.to].every((id) => nodes.some((n) => n.id === id))
   const selectedLink = links.find((l) => l.id === selected)
   const toggle = (id) => setSelected((s) => (s === id ? null : id))
 
@@ -37,7 +40,7 @@ export default function TopologyPage() {
     <Stagger className="space-y-5">
       <ErrorNote error={topology.error} prefix="Topology:" />
       <ErrorNote error={health.error} prefix="Health (the map is grey until it answers):" />
-      <ErrorNote error={path.error} prefix={`Path ${DEMO_PATH.from} → ${DEMO_PATH.to}:`} />
+      <ErrorNote error={hasPath ? path.error : null} prefix={`Path ${DEMO_PATH.from} → ${DEMO_PATH.to}:`} />
 
       <div className={`grid gap-5 ${selectedLink ? 'xl:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
         <Panel
@@ -46,7 +49,7 @@ export default function TopologyPage() {
           icon={Network}
           action={<LiveBadge updatedAt={health.updatedAt} loading={health.loading} />}
         >
-          <TopologyMap links={links} nodes={nodes} pathLinks={pathLinks} selected={selected} onSelect={setSelected} />
+          <TopologyMap links={links} nodes={nodes} paths={paths} selected={selected} onSelect={setSelected} />
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
             {LEGEND.map(([status, label]) => (
               <li key={status} className="flex items-center gap-1.5">
@@ -54,11 +57,17 @@ export default function TopologyPage() {
                 {label}
               </li>
             ))}
-            <li className="flex items-center gap-1.5">
-              <span className="inline-block h-2 w-5 rounded-full bg-accent/50 shadow-[0_0_8px] shadow-accent" aria-hidden="true" />
-              path {DEMO_PATH.from} → {DEMO_PATH.to}
-            </li>
-            <li className="ml-auto">Select a link for its metrics.</li>
+            {hasPath && (
+              <li className="flex items-center gap-1.5">
+                <span className="flex h-2.5 w-7 items-center justify-around rounded-full bg-accent/50" aria-hidden="true">
+                  <span className="size-1.5 rounded-full bg-text ring-2 ring-glow-cyan/40" />
+                  <span className="size-1.5 rounded-full bg-text ring-2 ring-glow-cyan/40" />
+                </span>
+                path {DEMO_PATH.from} → {DEMO_PATH.to}
+              </li>
+            )}
+            <li>Thicker line: more capacity</li>
+            <li className="ml-auto">Select a link for its metrics. Ctrl + scroll zooms, nodes can be dragged.</li>
           </ul>
         </Panel>
         <AnimatePresence>

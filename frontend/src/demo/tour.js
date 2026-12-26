@@ -48,7 +48,7 @@ const STEPS = [
     element: '#tour-map',
     popover: {
       title: 'The lab topology',
-      description: 'Routers, hosts and links with their capacity. The glow marks the demo path. Select a link for its metrics.',
+      description: 'Routers, hosts and links with their capacity. The dots run along the demo path. Select a link for its metrics.',
     },
   },
   {

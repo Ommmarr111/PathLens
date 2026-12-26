@@ -16,7 +16,7 @@ export default function ImpactView({ suspect, bundle }) {
     () => (suspect && paths.data ? impactOf(suspect, paths.data, topology.data) : null),
     [suspect, paths.data, topology.data],
   )
-  const affected = impact?.paths.filter((p) => p.affected) ?? []
+  const affected = useMemo(() => impact?.paths.filter((p) => p.affected) ?? [], [impact])
 
   return (
     <div>
@@ -25,12 +25,12 @@ export default function ImpactView({ suspect, bundle }) {
       <TopologyMap
         links={links}
         nodes={nodes}
-        pathLinks={impact?.links}
+        paths={affected}
         suspect={suspect?.id}
         label={suspect ? `Topology map: ${suspect.id} and the paths that cross it.` : 'Topology map.'}
       />
       <p className="mt-2 text-xs text-muted">
-        Pink: the suspect. Glow: affected paths. Line and border colours: health when the evidence was collected (grey dashed: unknown).
+        Pink: the suspect. Moving dots: affected paths, in the direction of the calls. Line and border colours: health when the evidence was collected (grey dashed: unknown).
       </p>
       {impact && (
         <div className="mt-4 text-sm" aria-live="polite">

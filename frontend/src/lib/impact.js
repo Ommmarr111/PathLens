@@ -12,15 +12,14 @@ export const MONITORED_PATHS = [
 const nodesOf = (path) => [path.from, ...path.hops.map((h) => h.to_node)]
 const crosses = (path, kind, id) => (kind === 'link' ? path.links.includes(id) : nodesOf(path).includes(id))
 
-// `suspect` is { kind: 'link' | 'node', id }. Returns { paths, links, services }: every monitored
-// path with `affected`, the links of the affected ones, and the services at their ends.
+// `suspect` is { kind: 'link' | 'node', id }. Returns { paths, services }: every monitored path
+// with `affected`, and the services at the ends of the affected ones.
 export function impactOf(suspect, paths, topology) {
   const rows = paths.map((path, i) => ({ ...path, carries: MONITORED_PATHS[i].carries, affected: crosses(path, suspect.kind, suspect.id) }))
   const affected = rows.filter((p) => p.affected)
   const ends = new Set(affected.flatMap((p) => [p.from, p.to]))
   return {
     paths: rows,
-    links: [...new Set(affected.flatMap((p) => p.links))],
     services: (topology?.nodes ?? []).filter((n) => ends.has(n.id)).flatMap((n) => n.services),
   }
 }
