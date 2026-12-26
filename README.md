@@ -78,9 +78,21 @@ PathLens draws and watches the network of a topology file. Two ways to load one:
   the network before you use it.
 - At start-up: `TOPOLOGY_FILE=path/to/file.yaml` in `.env`, then `docker compose --profile lab up -d`.
 
-[`lab/topology.yaml`](lab/topology.yaml) is a complete example. A new network stays grey until Prometheus has measurements with
-its node and interface names, the lab only measures its own. A network loaded in the UI stays until another one is loaded or the
-file changes.
+[`lab/topology.yaml`](lab/topology.yaml) is a complete example. A network loaded this way stays grey until Prometheus has
+measurements with its node and interface names. A network loaded in the UI stays until another one is loaded or the file changes.
+
+To really run the network of a file, with a container for every device, use one command (Git Bash on Windows). It stops what is
+running first; the stored incidents stay.
+
+```bash
+bash lab/network.sh up lab/examples/shop.yaml     # start it: every link and node gets its colour
+bash lab/network.sh break L7                      # cut a link, or: break L7 slow, break L7 lossy
+bash lab/network.sh repair L7
+bash lab/network.sh down                          # stop it; the usual command starts the normal lab again
+```
+
+After a broken link the incident opens in some seconds, and its diagnosis is there about a minute later. More in
+[`lab/README.md`](lab/README.md#another-network).
 
 ### If something goes wrong
 

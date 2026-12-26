@@ -40,6 +40,9 @@ venv/
 .DS_Store
 Thumbs.db
 
+# --- Written by lab/network.sh
+lab/generated*/
+
 # --- Local data
 *.db
 data/

@@ -5,6 +5,7 @@ Python helper scripts only, never a runtime service (Execution Plan §3).
 | Script | What it does | Owner |
 |---|---|---|
 | `platform_seed.py` | Checks `/lab/topology.yaml` and generates `/db/platform/002_seed.sql` (D-021). Tests: `python3 -m unittest discover -s scripts/tests` | Omar |
+| `network_files.py` | Turns any topology file into a lab that runs (D-092): Compose, Prometheus, blackbox and dnsmasq files. `lab/network.sh` runs it in a container: see [`lab/README.md`](../lab/README.md#another-network) | Omar |
 | `faults/fault_runner.py` | Fault runner (NW-13, D-067): injects catalogue scenarios on the running lab and appends each run to a `fault_log.json` | George, Ali |
 | `faults/burst_resolution.py` | 1 s against 5 min (NW-15): numbers and chart of the microburst runs of a `fault_log.json`, read at both resolutions | George, Ali |
 | `evaluation/collect.py` | Saves the incidents of a batch with their bundles and rules results from the running back-end (AI-6) | Raghad |

@@ -10,13 +10,9 @@ echo "::add-mask::$password"
 docker run -d --name platform-db -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=platform -p 55432:5432 postgres:17-alpine > /dev/null
 trap 'docker rm -f platform-db > /dev/null 2>&1 || true' EXIT
 
+# Over TCP: on its first start the image runs a temporary server that answers on the socket only, and then stops it.
 for _ in $(seq 1 60); do
-  docker exec platform-db pg_isready -U postgres -d platform > /dev/null 2>&1 && break
-  sleep 1
-done
-# pg_isready can answer during the image's first-start restart; wait for a real query.
-for _ in $(seq 1 60); do
-  docker exec platform-db psql -U postgres -d platform -c 'SELECT 1' > /dev/null 2>&1 && break
+  docker exec platform-db psql -h 127.0.0.1 -U postgres -d platform -c 'SELECT 1' > /dev/null 2>&1 && break
   sleep 1
 done
 

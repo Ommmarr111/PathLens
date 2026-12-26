@@ -3,7 +3,7 @@
 Lab Compose, traffic shaping (tc tbf), lab-check and fault runs. Owner: George.
 
 `topology.yaml` is fixed and reflects the built lab. It is the single source of truth for node, interface and link names. Do not copy or edit it.
-Its `label` is the name PathLens shows, and `monitoring` says which service is watched, where its users sit, and which database and DNS server it uses (D-091). To show another network, write another file: see the root README.
+Its `label` is the name PathLens shows, and `monitoring` says which service is watched, where its users sit, and which database and DNS server it uses (D-091). For another network, write another file: see [Another network](#another-network).
 
 ## Start
 
@@ -26,6 +26,19 @@ At start (D-032):
 - `checkout` and `database` (the apps) may use half a CPU core each (`cpus: 0.5`, NW-12, D-065).
 - postgres_exporter runs in R3's namespace and reads the lab database (10.0.6.10) over L6; Prometheus scrapes it at `pathlens-r3:9187` (D-037).
 - `client-load` sends about 5 `POST /checkout` per second from `client` to checkout (D-028, D-038). `docker compose stop client-load` stops it; `LOAD_INTERVAL_S` in `.env` changes the rate (0.2 s = 5 per second).
+
+## Another network
+
+`bash lab/network.sh up <topology file>` runs the network of any topology file in place of the lab (D-092). `examples/shop.yaml` is one that has nothing in common with v6.
+
+- `scripts/network_files.py` writes the files into `lab/generated/` (ignored by git): Compose, Prometheus, blackbox and dnsmasq. Images, commands, limits and scrape times are copied from the files of the lab, so a change here also reaches the other networks. It runs in a container, so the host needs no Python.
+- A router becomes three small containers (node, node_exporter, blackbox_exporter), a host one: `docker exec -it pathlens-node.<name> bash` opens a shell in it. The example takes about 38 containers and 1.2 GB with the platform.
+- The roles come from `monitoring`: the demo checkout app plays `service`, the load and the uptime probe run on `client`, PostgreSQL on `database`, dnsmasq on `dns`. Without `database`, PostgreSQL runs beside the service. Without `monitoring`, only the links are measured, and no incident opens.
+- The routes are the ways that PathLens shows (`topology_path`): the shortest, and of several the one whose link IDs come first.
+- The IPs of the file exist only inside the containers, so any range works, also the one of your own Wi-Fi.
+- `break` cuts a link, `break <link> slow` adds 200 ms, `break <link> lossy` loses 5 % of the packets, `repair` ends all three. `slow` and `lossy` need the kernel module `sch_netem`.
+- A port name can have at most 15 characters, the limit of Linux.
+- Only for the normal lab: `lab-check.sh`, the fault runner with its catalogue, and the Grafana dashboard.
 
 ## Checks
 
