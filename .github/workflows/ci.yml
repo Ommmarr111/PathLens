@@ -1,6 +1,6 @@
 # PathLens CI (Execution Plan DO-2): .NET build and test, Docker images, the trace flow
 # (DO-4), the platform database scripts (BE-A3), yamllint on topology.yaml, docker compose
-# config, front-end lint and build.
+# config, front-end lint, tests and build.
 # Jobs for parts that do not exist yet (/compose.yaml, /frontend) pass with a notice
 # until those parts are added.
 name: CI
@@ -698,6 +698,10 @@ jobs:
       - if: steps.check.outputs.present == 'true'
         name: Lint
         run: npm run lint
+
+      - if: steps.check.outputs.present == 'true'
+        name: Test
+        run: npm test
 
       - if: steps.check.outputs.present == 'true'
         name: Build
