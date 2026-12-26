@@ -108,7 +108,8 @@ Pages use the hooks in `src/api/live.js`, which call the generated client (FE-6)
 the tab is hidden. A request is cancelled after 12 s, longer than the back-end's own upstream
 timeouts (Prometheus 5 s, Tempo 10 s), so its 504 `upstream_timeout` answer is shown rather than lost.
 A `null` value is shown as missing (`—`), never as 0. The map takes its colours from
-`/api/topology/health` and highlights the checkout → database path (FE-4).
+`/api/topology/health` and highlights the path of the watched service to its database (FE-4). Which nodes those are comes
+from `monitoring` in `/api/topology` (`src/lib/monitoring.js`, D-091), so no page names a node of the lab.
 
 ## Topology map (FE-16)
 
@@ -119,10 +120,12 @@ The map draws whatever `/api/topology` returns; no positions are typed anywhere 
 | `layout.js` | Places the nodes: searches for the drawing with the fewest crossings, short straight links and traffic from left to right. Same network, same drawing. Below 520 px it draws from top to bottom |
 | `geometry.js` | Curves of parallel links, places of the labels, direction of the dots, line widths |
 | `TopologyMap.jsx` | Cytoscape draws the links and handles zoom, drag and clicks. Height, fit and buttons |
+| `NetworkFile.jsx`, `fileFormat.js` | "Load a network" (admin only): choose a file, see its problems or the network, then use it. The back-end reads and checks the file |
 | `MapOverlay.jsx`, `MapTooltip.jsx` | Nodes (`src/components/NodeTile.jsx`), labels, dots along the paths, and the facts under the pointer |
 
 - Line and border colours come only from `status`; unknown is grey and dashed. Dots, path glow and pink are decoration.
-- A host's icon comes from the words in its name and services; any other host gets the server icon.
+- The client, the database and the DNS server of the watched service have their own icons. For any other host the icon comes
+  from the words in its name and services, else it is the server icon.
 - The wheel scrolls the page; Ctrl + wheel, a pinch or the buttons zoom. On a phone one finger scrolls the page until the
   map is zoomed in. Nodes can be dragged; that is not saved.
 - The dots stand still with "Animation off" and with reduced motion in the OS.

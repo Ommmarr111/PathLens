@@ -77,7 +77,14 @@ services:
       # The AI Analysis Service. "rules" alone: the AI runs only when an admin asks for it (POST /api/analysis).
       AiService__BaseUrl: http://ai-service:8000
       Analysis__AutoAnalyzers: ${ANALYSIS_AUTO_ANALYZERS:-rules,ai}
+      # The network (D-091): read at start-up, and loaded when the file changed since the last time.
+      Topology__File: /topology/topology.yaml
     volumes:
+      - type: bind
+        source: ${TOPOLOGY_FILE:-./lab/topology.yaml}
+        target: /topology/topology.yaml
+        read_only: true
+        bind: { create_host_path: false }
       # DO-6: read-only. Filled by the demo database (database-nolab, or database-app on the lab).
       - demo-db-log:/pg-log:ro
     depends_on:

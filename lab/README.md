@@ -3,6 +3,7 @@
 Lab Compose, traffic shaping (tc tbf), lab-check and fault runs. Owner: George.
 
 `topology.yaml` is fixed and reflects the built lab. It is the single source of truth for node, interface and link names. Do not copy or edit it.
+Its `label` is the name PathLens shows, and `monitoring` says which service is watched, where its users sit, and which database and DNS server it uses (D-091). To show another network, write another file: see the root README.
 
 ## Start
 
