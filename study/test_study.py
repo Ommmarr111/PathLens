@@ -8,6 +8,7 @@ import math
 import pathlib
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -124,6 +125,9 @@ class FaultLists(unittest.TestCase):
             if not (FOLDER / file).exists():
                 continue        # not drawn yet
             with tempfile.TemporaryDirectory() as folder, mock.patch.object(networks, "FOLDER", pathlib.Path(folder)), contextlib.redirect_stdout(io.StringIO()):
+                for older in FOLDER.iterdir():      # the shapes that the second round may not repeat
+                    if older.is_dir() and not older.name.startswith(("new-", f"{kind}-")):
+                        shutil.copytree(older, pathlib.Path(folder) / older.name)
                 networks.main(["", kind, json.loads((FOLDER / file).read_text(encoding="utf-8"))["number"]])
                 again = {f.relative_to(folder): f.read_bytes() for f in pathlib.Path(folder).glob(f"{kind}-*/*")}
             self.assertEqual(again, {f.relative_to(FOLDER): f.read_bytes() for f in FOLDER.glob(f"{kind}-*/*")})
