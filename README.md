@@ -101,6 +101,7 @@ After a broken link the incident opens in some seconds, and its diagnosis is the
 | A port is already in use | Change `BACKEND_PORT`, `FRONTEND_PORT` or `GRAFANA_PORT` in `.env`, then start again |
 | Health shows `degraded` right after start | Wait 1 to 2 minutes for Tempo, then reload |
 | Every page shows an internal error after an update | The database is older than the code. Upgrade it, and keep the incidents: [`db/platform`](db/platform/README.md#an-existing-database) |
+| An incident says `slow` although nothing is broken | The computer is busy: a healthy network answers in about 5 ms, and 15 ms opens an incident. Wait some minutes after the start, close other programs, or give Docker more memory. A link broken while an incident is open gets no incident of its own |
 | A service keeps restarting | `docker compose --profile lab logs <service>` shows why |
 | Login fails | The user name must be an e-mail, exactly as `AUTH_ADMIN_USERNAME` in `.env`. Users are created only on a new database volume: after changing them, `docker compose down -v` |
 | `E2E NOT OK` | The `FAIL` lines name the step. Run `bash scripts/e2e/e2e.sh` again once Tempo is ready |
